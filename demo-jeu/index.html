@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Attrape-étoiles</title>
+<meta name="claude:search" content="Un petit jeu d'arcade 2D en français : on déplace un renard astronaute pour attraper des étoiles qui tombent et éviter les météores. Ciel nocturne violet profond, sprites dessinés en canvas, score et vies. Commandes au clavier, à la souris ou au doigt. Démo de jeu de départ, genre jeu d'attrape.">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#170b33;--ink:#f6f0ff;--acc:#ffcf3f;--sup:#ff6b8a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:flex;flex-direction:column;align-items:center}
+header{width:100%;max-width:720px;padding:16px;display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.05;margin:0;font-weight:700}
+#hud{font-size:20px;display:flex;gap:18px}
+#hud b{color:var(--acc)}
+main{width:100%;max-width:720px;padding:0 16px;position:relative}
+canvas{display:block;width:100%;aspect-ratio:3/4;max-height:72vh;border-radius:18px;background:#0d0620;touch-action:none;box-shadow:0 0 0 4px #2d1760,0 20px 60px #0008}
+#ov{position:absolute;inset:0 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;border-radius:18px;background:#0d0620cc}
+#ov h2{margin:0;font-size:36px}
+#ov p{margin:0;max-width:30ch}
+button{font:inherit;font-size:20px;font-weight:700;min-height:48px;padding:0 28px;border:0;border-radius:999px;background:var(--acc);color:#2a1300;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+footer{padding:14px 16px 24px;font-size:14px;opacity:.75;text-align:center}
+</style>
+</head>
+<body>
+<header><h1>Attrape-étoiles</h1><div id="hud">Score <b id="sc">0</b> Vies <b id="lv">3</b></div></header>
+<main>
+<canvas id="c" width="480" height="640"></canvas>
+<div id="ov"><h2 id="ot">Prêt ?</h2><p id="op">Attrape les étoiles ⭐, évite les météores. Flèches, souris ou doigt pour bouger.</p><button id="go">Jouer</button></div>
+</main>
+<footer>Démo de jeu de départ, à porter en Godot (GDScript) ou en Blazor (C#).</footer>
+<script>
+{
+const cv=document.getElementById('c'),x=cv.getContext('2d'),W=480,H=640;
+const sc=document.getElementById('sc'),lv=document.getElementById('lv'),ov=document.getElementById('ov');
+const stars=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.6+.3,s:Math.random()*.4+.1}));
+let p,items,score,lives,t,run=false,keys={},target=null,last=0;
+function reset(){p={x:W/2,y:H-70,v:0};items=[];score=0;lives=3;t=0;hud()}
+function hud(){sc.textContent=score;lv.textContent=lives}
+function spawn(){const bad=Math.random()<.3+Math.min(t/6000,.25);items.push({x:30+Math.random()*(W-60),y:-30,vy:2+Math.random()*2+t/2500,bad,a:0})}
+function fox(){const{x:px,y:py}=p;x.save();x.translate(px,py);x.rotate(p.v*.03);
+ x.fillStyle='#ff8a3d';x.beginPath();x.ellipse(0,10,26,22,0,0,7);x.fill();
+ x.fillStyle='#fff';x.beginPath();x.ellipse(0,16,14,12,0,0,7);x.fill();
+ x.fillStyle='#ff8a3d';x.beginPath();x.moveTo(-22,-8);x.lineTo(-14,-34);x.lineTo(-4,-12);x.moveTo(22,-8);x.lineTo(14,-34);x.lineTo(4,-12);x.fill();
+ x.strokeStyle='#bfe9ff';x.lineWidth=3;x.fillStyle='#bfe9ff44';x.beginPath();x.arc(0,-4,26,0,7);x.fill();x.stroke();
+ x.fillStyle='#ff8a3d';x.beginPath();x.ellipse(0,-2,17,14,0,0,7);x.fill();
+ x.fillStyle='#1a0d2e';x.beginPath();x.arc(-6,-5,3,0,7);x.arc(6,-5,3,0,7);x.fill();x.beginPath();x.arc(0,2,2.5,0,7);x.fill();
+ x.fillStyle='#7ad7ff';x.fillRect(-30,22,10,8);x.fillRect(20,22,10,8);x.restore()}
+function star(o){x.save();x.translate(o.x,o.y);x.rotate(o.a);x.fillStyle='#ffcf3f';x.shadowColor='#ffcf3f';x.shadowBlur=16;x.beginPath();
+ for(let i=0;i<10;i++){const r=i%2?8:18,a=i*Math.PI/5-Math.PI/2;x.lineTo(Math.cos(a)*r,Math.sin(a)*r)}x.fill();x.restore()}
+function rock(o){x.save();x.translate(o.x,o.y);x.rotate(o.a);x.fillStyle='#ff6b8a33';x.beginPath();x.ellipse(0,-22,10,24,0,0,7);x.fill();
+ x.fillStyle='#8d6e8f';x.beginPath();[[18,0],[10,14],[-8,17],[-18,4],[-12,-13],[6,-16]].forEach(([a,b])=>x.lineTo(a,b));x.fill();
+ x.fillStyle='#5e4562';x.beginPath();x.arc(-4,-2,5,0,7);x.arc(8,6,3,0,7);x.fill();x.restore()}
+function draw(){const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0d0620');g.addColorStop(1,'#3a1670');x.fillStyle=g;x.fillRect(0,0,W,H);
+ x.fillStyle='#fff';stars.forEach(s=>{x.globalAlpha=.5+s.r/4;x.beginPath();x.arc(s.x,s.y,s.r,0,7);x.fill()});x.globalAlpha=1;
+ x.fillStyle='#ffe7a8';x.beginPath();x.arc(390,90,38,0,7);x.fill();x.fillStyle='#e9cf8a';x.beginPath();x.arc(378,80,8,0,7);x.arc(402,104,6,0,7);x.fill();
+ x.fillStyle='#24104a';x.beginPath();x.moveTo(0,H);for(let i=0;i<=W;i+=40)x.lineTo(i,H-28-Math.sin(i*.04)*12);x.lineTo(W,H);x.fill();
+ items.forEach(o=>o.bad?rock(o):star(o));fox()}
+function step(dt){t+=dt;const k=dt/16;stars.forEach(s=>{s.y+=s.s*k;if(s.y>H)s.y=0});
+ let dir=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.q||keys.a?1:0);
+ if(target!==null&&!dir){const d=target-p.x;dir=Math.abs(d)>6?Math.sign(d):0}
+ p.v+=(dir*7-p.v)*.25*k;p.x=Math.max(30,Math.min(W-30,p.x+p.v*k));
+ if(Math.random()<.035*k+t/400000)spawn();
+ items.forEach(o=>{o.y+=o.vy*k;o.a+=.05*k;
+  if(Math.hypot(o.x-p.x,o.y-p.y)<36){o.dead=1;if(o.bad){lives--;}else score+=10;hud()}
+  if(o.y>H+30)o.dead=1});
+ items=items.filter(o=>!o.dead);if(lives<=0)end()}
+function loop(ts){if(!run)return;const dt=Math.min(ts-last,40);last=ts;step(dt);draw();requestAnimationFrame(loop)}
+function start(){reset();ov.style.display='none';run=true;last=performance.now();requestAnimationFrame(loop)}
+function end(){run=false;document.getElementById('ot').textContent='Partie terminée';document.getElementById('op').textContent='Ton score : '+score+' points. On remet ça ?';document.getElementById('go').textContent='Rejouer';ov.style.display='flex'}
+function pos(e){const r=cv.getBoundingClientRect();target=(e.clientX-r.left)/r.width*W}
+cv.addEventListener('pointerdown',pos);cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)pos(e)});
+cv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')target=null});
+addEventListener('keydown',e=>{keys[e.key]=1;target=null;if(e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key]=0);
+document.getElementById('go').addEventListener('click',start);
+reset();items=[{x:120,y:200,vy:0,bad:0,a:.2},{x:300,y:320,vy:0,bad:1,a:.5},{x:220,y:120,vy:0,bad:0,a:0},{x:380,y:430,vy:0,bad:0,a:.4}];draw();
+}
+</script>
+</body>
+</html>
