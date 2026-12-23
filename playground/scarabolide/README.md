@@ -8,9 +8,17 @@ L'arène, le ballon, les vitesses, les sauts, les pirouettes et le boost reprenn
 
 ## Réglages
 
-Au doigt, deux boutons ronds L1 et R1 près du pouce permettent de faire des tonneaux en boostant ; l'entraînement Voltige (anneaux en l'air) sert à les travailler.
-
 Les valeurs par défaut sont celles, courantes, des joueurs confirmés du genre (champ de vision 110, distance 270, hauteur 110, angle −4, sans tremblement). Caméra, sensibilités, zones mortes, taille et opacité des boutons tactiles se règlent dans le jeu. L'écran Match propose des options spéciales (boost, gravité, ballon, démolitions, vitesse, limite de buts) ; un match ainsi modifié ne compte pas pour le rang.
+
+## Manette
+
+Au doigt, les commandes sont placées comme sur une vraie manette : L2 et R2 aux coins avec L1 et R1 dessous, croix directionnelle et stick gauche à gauche, △ ○ ✕ □ et stick droit à droite, Share et Options de chaque côté du score (au centre du panneau quand le téléphone est tenu droit).
+
+- La croix envoie des messages rapides : une direction pour le thème, une autre pour la phrase.
+- Share maintenu affiche le tableau des scores (nouveau ballon en entraînement libre).
+- Le stick droit regarde autour ; tenu sans bouger, il regarde derrière (R3).
+- Des boutons de tonneau en plus, près du pouce, s'activent dans Réglages.
+- Les vibrations suivent les frappes, les buts et les démolitions (téléphone Android et manette branchée).
 
 ## Lancer
 

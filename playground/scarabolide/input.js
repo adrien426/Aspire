@@ -1,43 +1,70 @@
 'use strict';
 // Manette tactile, clavier et vraie manette : tout aboutit au même état PAD.
-const PAD = { x: 0, y: 0, lx: 0, ly: 0, cross: 0, circle: 0, square: 0, tri: 0, l1: 0, r1: 0, l2: 0, r2: 0, r3: 0, opt: 0 };
+const PAD = { x: 0, y: 0, lx: 0, ly: 0, cross: 0, circle: 0, square: 0, tri: 0, l1: 0, r1: 0, l2: 0, r2: 0, r3: 0, opt: 0, share: 0, up: 0, down: 0, left: 0, right: 0 };
 const PADSRC = { touch: { ...PAD }, keys: { ...PAD }, gp: { ...PAD } };
 let device = matchMedia('(pointer:coarse)').matches ? 'touch' : 'keys';
 const setDevice = d => { if (d !== device) { device = d; document.body.dataset.device = d; } };
 document.body.dataset.device = device;
 
 {
-  const pad = document.getElementById('pad'), base = document.getElementById('stick'), knob = document.getElementById('knob');
-  const btns = [...pad.querySelectorAll('[data-b]')], T = PADSRC.touch, ptr = new Map(); let boxes = [];
-  const measure = () => { boxes = btns.filter(e => e.offsetParent !== null || getComputedStyle(e).display !== 'none').map(e => { const r = e.getBoundingClientRect(); return { e, k: e.dataset.b, x: r.left + r.width / 2, y: r.top + r.height / 2, hw: r.width / 2, hh: r.height / 2, round: e.classList.contains('face') }; }); };
-  const inside = (b, x, y) => b.round ? Math.hypot(x - b.x, y - b.y) < b.hw * 1.46 : // les zones se chevauchent : un pouce entre rond et croix presse les deux
-     Math.abs(x - b.x) < b.hw + 8 && Math.abs(y - b.y) < b.hh + 8;
+  const $i = id => document.getElementById(id);
+  const pad = $i('pad'), base = $i('stick'), knob = $i('knob'), rbase = $i('rstick'), rknob = $i('rknob'), dpad = $i('dpad');
+  const btns = [...pad.querySelectorAll('[data-b]')], T = PADSRC.touch, ptr = new Map(); let boxes = [], cross = null;
+  const mid = e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, hw: r.width / 2, hh: r.height / 2 }; };
+  const measure = () => {
+    boxes = btns.filter(e => e.getClientRects().length).map(e => ({ e, k: e.dataset.b, ...mid(e), round: e.classList.contains('face'), dp: e.classList.contains('dp'), slim: e.classList.contains('sh') }));
+    cross = dpad.getClientRects().length ? mid(dpad) : null;
+  };
+  // croix directionnelle : une seule direction à la fois, celle de la branche sous le doigt
+  const way = (x, y) => {
+    if (!cross) return '';
+    const dx = x - cross.x, dy = y - cross.y, far = Math.max(Math.abs(dx), Math.abs(dy)), off = Math.min(Math.abs(dx), Math.abs(dy)), arm = cross.hw / 3;
+    if (far > cross.hw + 10 || far < arm * 0.5 || off > arm + 6) return '';
+    return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+  };
+  const inside = (b, x, y) => b.dp ? way(x, y) === b.k
+    : b.round ? Math.hypot(x - b.x, y - b.y) < b.hw * 1.46 // les zones se chevauchent : un pouce entre rond et croix presse les deux
+      : Math.abs(x - b.x) < b.hw + 8 && Math.abs(y - b.y) < b.hh + (b.slim ? 2 : 8);
   const update = () => {
-    const now = {}; // L1 et R1 existent en double (en haut et près du pouce) : l'un ou l'autre suffit
+    const now = {}; // L1 et R1 peuvent exister en double (en haut et près du pouce) : l'un ou l'autre suffit
     for (const b of boxes) { let on = false; for (const p of ptr.values()) if (!p.stick && !p.look && inside(b, p.x, p.y)) on = true; b.e.classList.toggle('on', on); now[b.k] = now[b.k] || on; }
     for (const k in now) if (T[k] !== +now[k]) { T[k] = +now[k]; if (now[k] && window.SET?.vib && navigator.vibrate) navigator.vibrate(8); }
   };
+  // pousse le champignon d'un stick et rend la direction, entre -1 et 1
+  const push = (p, el, R, travel) => { let dx = p.x - p.ox, dy = p.y - p.oy; const m = Math.hypot(dx, dy); if (m > R) { dx *= R / m; dy *= R / m; } el.style.transform = `translate(${dx * travel / R}px,${dy * travel / R}px)`; return [dx / R, -dy / R]; };
   const stick = p => {
-    const R = base.offsetWidth * 0.42; let dx = p.x - p.ox, dy = p.y - p.oy; const m = Math.hypot(dx, dy);
-    if (m > R) { p.ox += dx * (1 - R / m); p.oy += dy * (1 - R / m); dx *= R / m; dy *= R / m; }
-    T.x = dx / R; T.y = -dy / R; knob.style.transform = `translate(${dx}px,${dy}px)`;
+    const R = base.offsetWidth * 0.42, dx = p.x - p.ox, dy = p.y - p.oy, m = Math.hypot(dx, dy);
+    if (m > R) { p.ox += dx * (1 - R / m); p.oy += dy * (1 - R / m); } // le centre suit le pouce qui déborde
+    [T.x, T.y] = push(p, knob, R, R);
   };
+  const look = p => { [T.lx, T.ly] = push(p, rknob, p.R, rbase.offsetWidth * 0.3); };
+  // stick droit posé sans bouger : R3, le regard arrière
+  const unhold = p => { clearTimeout(p.timer); if (T.r3) { T.r3 = 0; rknob.classList.remove('on'); } };
   pad.addEventListener('pointerdown', e => {
     e.preventDefault(); if (e.pointerType === 'touch') setDevice('touch'); measure();
-    const p = { x: e.clientX, y: e.clientY }; pad.setPointerCapture?.(e.pointerId);
-    const onBtn = boxes.some(b => inside(b, p.x, p.y)), r = pad.getBoundingClientRect();
-    if (!onBtn && p.x < r.left + r.width * 0.48 && ![...ptr.values()].some(q => q.stick)) {
-      const b = base.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2, near = Math.hypot(p.x - cx, p.y - cy) < b.width * 0.75;
-      p.stick = true; p.ox = near ? cx : p.x; p.oy = near ? cy : p.y;
-      stick(p);
-    } else if (!onBtn) { p.look = true; p.ox = p.x; p.oy = p.y; } // glisser à droite, hors des boutons : regarder autour
-    ptr.set(e.pointerId, p); update();
+    const p = { x: e.clientX, y: e.clientY }; pad.setPointerCapture?.(e.pointerId); ptr.set(e.pointerId, p);
+    if (!boxes.some(b => inside(b, p.x, p.y))) {
+      const r = pad.getBoundingClientRect(), busy = k => [...ptr.values()].some(q => q !== p && q[k]);
+      const on = (el, k) => { const c = mid(el); return el.getClientRects().length && Math.hypot(p.x - c.x, p.y - c.y) < c.hw * k; };
+      if (on(rbase, 1.3) && !busy('look')) {
+        p.look = true; p.ox = p.x; p.oy = p.y; p.R = rbase.offsetWidth * 0.42;
+        p.timer = setTimeout(() => { if (ptr.get(e.pointerId) === p) { T.r3 = 1; rknob.classList.add('on'); } }, 230);
+      } else if ((on(base, 1.5) || p.x < r.left + r.width * 0.45) && !busy('stick')) {
+        const c = mid(base), near = on(base, 1.5); p.stick = true; p.ox = near ? c.x : p.x; p.oy = near ? c.y : p.y; stick(p);
+      } else if (!busy('look')) { p.look = true; p.ox = p.x; p.oy = p.y; p.R = 110; } // glisser ailleurs : regarder autour
+    }
+    update();
   });
-  pad.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY; if (p.stick) stick(p); else if (p.look) { T.lx = clamp((p.x - p.ox) / 110, -1, 1); T.ly = clamp((p.oy - p.y) / 110, -1, 1); } else update(); });
-  const up = e => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.stick) { T.x = T.y = 0; knob.style.transform = ''; } if (p.look) T.lx = T.ly = 0; update(); };
+  pad.addEventListener('pointermove', e => {
+    const p = ptr.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY;
+    if (p.stick) stick(p); else if (p.look) { if (Math.hypot(p.x - p.ox, p.y - p.oy) > 9) unhold(p); if (!T.r3) look(p); } else update();
+  });
+  const up = e => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.stick) { T.x = T.y = 0; knob.style.transform = ''; } if (p.look) { unhold(p); T.lx = T.ly = 0; rknob.style.transform = ''; } update(); };
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, up);
   pad.addEventListener('contextmenu', e => e.preventDefault());
   document.addEventListener('touchmove', e => { if (e.cancelable && e.target.closest('#pad,canvas')) e.preventDefault(); }, { passive: false });
+  // un menu s'ouvre : plus aucun doigt ne compte
+  window.padReset = () => { for (const p of ptr.values()) unhold(p); ptr.clear(); for (const k in T) T[k] = 0; knob.style.transform = rknob.style.transform = ''; btns.forEach(e => e.classList.remove('on')); };
 }
 
 // souris : glisser sur l'image pour regarder autour, ou tourner la voiture dans les menus
@@ -48,7 +75,7 @@ document.body.dataset.device = device;
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { m = null; PADSRC.keys.lx = PADSRC.keys.ly = 0; });
 }
 
-const KEYMAP = { Space: 'cross', ShiftLeft: 'circle', ShiftRight: 'circle', ControlLeft: 'square', KeyC: 'tri', KeyQ: 'l1', KeyE: 'r1', KeyV: 'r3' };
+const KEYMAP = { Space: 'cross', ShiftLeft: 'circle', ShiftRight: 'circle', ControlLeft: 'square', KeyC: 'tri', KeyQ: 'l1', KeyE: 'r1', KeyV: 'r3', Tab: 'share', Digit1: 'up', Digit2: 'left', Digit3: 'right', Digit4: 'down' };
 const held = new Set();
 const keyState = () => {
   const K = PADSRC.keys, h = c => held.has(c); for (const k in K) if (k !== 'lx' && k !== 'ly') K[k] = 0;
@@ -59,7 +86,7 @@ const keyState = () => {
 addEventListener('keydown', e => {
   if (e.target.matches?.('input,select')) return;
   if (document.body.dataset.ui) { if (e.code === 'Escape') window.onOptions?.(); return; }
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) window.onOptions?.(); return; }
   setDevice('keys'); held.add(e.code); keyState();
 });
@@ -73,15 +100,15 @@ function pollPads() {
   for (const k in P) P[k] = 0;
   if (g) {
     const b = n => g.buttons[n]?.value || +(g.buttons[n]?.pressed || 0), dz = v => Math.abs(v) < 0.14 ? 0 : v;
-    P.x = dz(g.axes[0] || 0) || b(15) - b(14); P.y = -dz(g.axes[1] || 0) || b(12) - b(13);
+    P.x = dz(g.axes[0] || 0); P.y = -dz(g.axes[1] || 0);
     P.lx = dz(g.axes[2] || 0); P.ly = -dz(g.axes[3] || 0);
-    ['cross', 'circle', 'square', 'tri', 'l1', 'r1', 'l2', 'r2'].forEach((k, n) => P[k] = b(n)); P.opt = b(9); P.r3 = b(11);
+    ['cross', 'circle', 'square', 'tri', 'l1', 'r1', 'l2', 'r2', 'share', 'opt'].forEach((k, n) => P[k] = b(n)); P.r3 = b(11); ['up', 'down', 'left', 'right'].forEach((k, n) => P[k] = b(12 + n));
     if (Object.values(P).some(v => Math.abs(v) > 0.3)) setDevice('gp');
     const hit = k => P[k] > 0.5 && !(gpPrev[k] > 0.5);
     if (hit('opt')) window.onOptions?.();
     if (document.body.dataset.ui) {
       // navigation des menus à la manette
-      const dir = P.y > 0.5 || P.x < -0.5 ? -1 : P.y < -0.5 || P.x > 0.5 ? 1 : 0;
+      const dir = P.y > 0.5 || P.x < -0.5 || P.up || P.left ? -1 : P.y < -0.5 || P.x > 0.5 || P.down || P.right ? 1 : 0;
       if (dir && !gpPrev.dir) { const L = [...document.querySelectorAll('.screen:not([hidden]) :is(button,input,select,summary)')].filter(e => e.offsetParent), i = L.indexOf(document.activeElement); L[(i + dir + L.length) % L.length]?.focus(); }
       gpPrev.dir = dir;
       if (hit('cross')) document.activeElement?.click?.();
@@ -91,6 +118,15 @@ function pollPads() {
   }
   const lock = document.body.dataset.ui;
   for (const k in PAD) { let v = 0; for (const s in PADSRC) if (Math.abs(PADSRC[s][k]) > Math.abs(v)) v = PADSRC[s][k]; PAD[k] = lock ? 0 : v; }
+}
+
+// vibrations : le moteur du téléphone au tactile, ceux de la manette branchée sinon
+function rumble(ms, strong = 0.6) {
+  if (!window.SET?.vib) return;
+  try {
+    if (device === 'touch') navigator.vibrate?.(ms);
+    else if (device === 'gp') [...navigator.getGamepads()].find(p => p && p.connected)?.vibrationActuator?.playEffect('dual-rumble', { duration: Math.max(90, ms), strongMagnitude: strong, weakMagnitude: strong * 0.7 })?.catch(() => {});
+  } catch { /* vibrations refusées ici */ }
 }
 
 // Sons synthétisés

@@ -23,11 +23,11 @@ const QUAL = [
   { name: 'Ultra', dpr: 2, sh: 2048, post: true, tuft: 15000, crowd: 1, tree: 1 }
 ];
 // réglages conseillés : ceux, courants, des joueurs confirmés du genre (champ 110, recul 270, hauteur 110, angle -4, sans tremblement)
-const CFG = { fov: 110, dist: 270, height: 110, angle: -4, stiff: 0.45, swivel: 5, trans: 1.2, shake: false, sens: 1.2, airSens: 1.2, dz: 0.08, dzDodge: 0.5, btnSize: 100, btnOpa: 100, rollKeys: true, auto: true };
+const CFG = { fov: 110, dist: 270, height: 110, angle: -4, stiff: 0.45, swivel: 5, trans: 1.2, shake: false, sens: 1.2, airSens: 1.2, dz: 0.08, dzDodge: 0.5, btnSize: 100, btnOpa: 100, rollKeys: false, auto: true };
 const RULES = { goals: '0', mBoost: 'normal', mPower: '1', mGrav: '1', mSize: '1', mWeight: '1', mBounce: '0.6', mDemo: 'normal', mSpeed: '1' };
-const DEF = { v: 3, size: '2', level: 'normal', time: '5', mood: 'auto', car: 'cetoine', livery: 'course', accent: 'ivoire', rim: 'cinq', finish: 'vernis', quality: 'auto', ...CFG, ...RULES, sound: true, vib: true, ballcam: true };
-const SAVED = store.get('set', {}); if (!(SAVED.v >= 2)) delete SAVED.time; if (SAVED.v !== 3) delete SAVED.sens; // d'anciens réglages ne masquent pas les nouvelles valeurs conseillées
-const SET = window.SET = { ...DEF, ...SAVED, v: 3 };
+const DEF = { v: 4, size: '2', level: 'normal', time: '5', mood: 'auto', car: 'cetoine', livery: 'course', accent: 'ivoire', rim: 'cinq', finish: 'vernis', quality: 'auto', ...CFG, ...RULES, sound: true, vib: true, ballcam: true };
+const SAVED = store.get('set', {}); if (!(SAVED.v >= 2)) delete SAVED.time; if (!(SAVED.v >= 3)) delete SAVED.sens; if (!(SAVED.v >= 4)) delete SAVED.rollKeys; // d'anciens réglages ne masquent pas les nouvelles valeurs conseillées
+const SET = window.SET = { ...DEF, ...SAVED, v: 4 };
 for (const [k, o] of Object.entries({ car: CHASSIS, livery: LIVERY, accent: ACCENTS, rim: RIMS, finish: FINISH, level: LEVELS, mood: SKIES })) if (!(SET[k] in o)) SET[k] = DEF[k];
 for (const [k, [, opts]] of Object.entries(MUT)) if (!opts.some(o => o[0] === SET[k])) SET[k] = DEF[k];
 const special = () => Object.keys(RULES).some(k => SET[k] !== RULES[k]) || SET.time === '0';
@@ -50,6 +50,14 @@ const RINGS = [[0, 9, -62], [18, 18, -28], [0, 28, 8], [-30, 32, 40], [-56, 22, 
 const BOTS = ['Bourdon', 'Cigale', 'Hanneton', 'Luciole', 'Criquet', 'Libellule'];
 const LOOKS = [{ livery: 'lame', accent: 'noir', rim: 'turbine', finish: 'metal' }, { livery: 'bandes', accent: 'ivoire', rim: 'multi', finish: 'vernis' }, { livery: 'alveoles', accent: 'noir', rim: 'cinq', finish: 'mat' }, { livery: 'uni', accent: 'noir', rim: 'turbine', finish: 'metal' }, { livery: 'lame', accent: 'ivoire', rim: 'cinq', finish: 'vernis' }, { livery: 'bandes', accent: 'noir', rim: 'multi', finish: 'vernis' }];
 const CHAT = { but: ['Bien joué !', 'Quel but !', 'Superbe !'], encaisse: ['On se reprend.', 'Pas de chance.', 'Je couvre.'], arret: ['Quel arrêt !', 'Merci !'], passe: ['Belle passe !'] };
+// messages rapides : une branche de la croix choisit le thème, une seconde la phrase
+const DIRS = ['up', 'left', 'right', 'down'], ARROWS = { up: '▲', left: '◀', right: '▶', down: '▼' };
+const QUICK = {
+  up: ['Infos', { up: 'Je la prends !', left: 'Je reste derrière.', right: 'À toi !', down: 'Besoin de boost !' }],
+  left: ['Bravo', { up: 'Joli tir !', left: 'Belle passe !', right: 'Bien défendu !', down: 'Merci !' }],
+  right: ['Réactions', { up: 'Oh là là !', left: 'Presque !', right: 'Waouh !', down: 'C’était chaud !' }],
+  down: ['Excuses', { up: 'Oups…', left: 'Désolé !', right: 'Pour moi.', down: 'Pas grave !' }]
+};
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, coarse = matchMedia('(pointer:coarse)').matches;
 
 // ---------- scène ----------
@@ -93,6 +101,18 @@ let me = null, camSnap = true;
 const GLOW = TEAMS.map(t => new THREE.Color(t.glow)), GLOWL = TEAMS.map(t => lin(t.glow)), AMBER = new THREE.Color(1, 0.4, 0.07), SMOKE = new THREE.Color(0.52, 0.52, 0.56), DUST = new THREE.Color(0.2, 0.25, 0.1), WHITE = new THREE.Color(1, 0.97, 0.9);
 function line(box, parts, ms) { if (G.demo) return; const d = document.createElement('div'), F = $(box); for (const [bold, s] of parts) { const e = document.createElement(bold ? 'b' : 'span'); e.textContent = s; d.append(e); } F.append(d); while (F.children.length > 3) F.firstChild.remove(); setTimeout(() => d.remove(), ms); }
 const toast = (s, ms = 1700) => line('feed', [[0, s]], ms);
+const Q = { cat: null, until: 0, sent: [] };
+const closeQuick = () => { Q.cat = null; $('quick').hidden = true; };
+function quick(dir) {
+  const now = performance.now();
+  if (!Q.cat || now > Q.until) {
+    const [title, L] = QUICK[dir]; Q.cat = dir; Q.until = now + 3000;
+    $('quick').innerHTML = `<b>${title}</b>` + DIRS.map(d => `<div><i>${ARROWS[d]}</i>${L[d]}</div>`).join(''); $('quick').hidden = false; return;
+  }
+  const s = QUICK[Q.cat][1][dir]; closeQuick();
+  Q.sent = Q.sent.filter(t => now - t < 4000); if (Q.sent.length >= 3) return toast('Doucement avec les messages');
+  Q.sent.push(now); line('chat', [[1, 'Toi : '], [0, s]], 2600);
+}
 function say(kind, team, not) { const L = G.cars.filter(c => !c.human && c !== not && c.team === team); if (!L.length || Math.random() < 0.35) return; const c = pick(L), s = pick(CHAT[kind]); setTimeout(() => line('chat', [[1, c.name + ' : '], [0, s]], 2200), 500 + Math.random() * 900); }
 const big = (s = '', sub = '') => { $('big').textContent = s; if (sub) { const e = document.createElement('small'); e.textContent = sub; $('big').append(e); } };
 const myLook = () => ({ livery: SET.livery, accent: SET.accent, rim: SET.rim, finish: SET.finish });
@@ -114,7 +134,7 @@ function setup(o) {
   }
   me = G.cars[0]; big(); $('feed').textContent = $('chat').textContent = ''; W.drawAds();
   if (o.drill) drillNext(); else { G.intro = calm || o.keep ? 0 : 2.8; kickoff(); if (G.intro) big('', `${TEAMS[0].name} contre ${TEAMS[1].name}, stade La Ruche`); }
-  if (device === 'touch' && SET.rollKeys && !store.get('hint', {}).roll) { store.set('hint', { roll: 1 }); setTimeout(() => toast('En l’air : les boutons ronds L1 et R1 près du pouce font les tonneaux', 4500), 1500); }
+  if (device === 'touch' && !store.get('hint', {}).pad) { store.set('hint', { pad: 1 }); setTimeout(() => toast('L1 et R1 en haut : tonneaux. La croix : messages', 4500), 1500); }
   hud(true); renderer.compile(scene, cam);
 }
 // engagements : deux en diagonale, deux en retrait, un au fond (côté -z ; l'autre équipe en symétrie centrale)
@@ -172,7 +192,7 @@ function onTouch(c, s) {
   const hard = s * 0.5; // échelle des effets
   if (hard > 3) {
     const p = _d.copy(c.p).lerp(ball.p, 0.5); SND.hit(hard); fx.burst(p, Math.min(26, 4 + hard * 0.8 | 0), 7 + hard * 0.45, WHITE, 0.35, 0.3, 0.04, 14); if (hard > 14) { fx.emit(p.x, p.y, p.z, 0, 0, 0, WHITE, 0.16, 2.2, 6.5, Math.min(0.9, hard / 34)); fx.smoke(p, 4, 3.5, SMOKE, 0.5, 1.6, 0.2); }
-    if (c.human) { G.shake = Math.min(0.5, hard / 70); if (SET.vib && navigator.vibrate && device === 'touch') navigator.vibrate(Math.min(35, hard)); }
+    if (c.human) { G.shake = Math.min(0.5, hard / 70); rumble(Math.min(35, hard) | 0, clamp(hard / 30, 0.2, 1)); }
   }
   G.kick = false; c.st.touche++;
   const flip = c.u.y < -0.35; G.lastTouch = { c, y: c.p.y, z: c.p.z, air: !c.grounded, flip };
@@ -191,7 +211,7 @@ function afterTouch() {
   if (PRED.goal === -own && G.t - (s.c.lastShot ?? -9) > 2) { s.c.lastShot = G.t; award(s.c, 'tir', 20, 'Tir cadré'); }
 }
 function goal(z) {
-  const team = z > 0 ? 0 : 1, side = Math.sign(z);
+  const team = z > 0 ? 0 : 1, side = Math.sign(z); rumble(380, 1);
   if (G.drill !== 'arrets') explode(ball.p, team, side);
   if (G.drill && G.drill !== 'libre') { ballM.visible = false; return drillEnd(G.drill === 'arrets' ? false : team === 0); }
   G.score[team]++;
@@ -214,7 +234,7 @@ function explode(p, team, side) {
   G.shake = 1; post.fc.copy(GLOW[team]); post.flash = 0.55; boom.fire(p, GLOWL[team], 1.7, side); fx.burst(p, 150, 55, GLOW[team], 1.2, 0.95, 0.08, 14); fx.burst(p, 100, 32, AMBER, 1, 0.85, 0.08, 18); fx.smoke(p, 30, 16, SMOKE, 1.8, 6, 0.45); G.lamp = 1;
 }
 function demolish(v, by) {
-  v.dead = 3; v.mesh.visible = false; boom.fire(v.p, GLOWL[v.team], 0.55); fx.burst(v.p, 60, 18, AMBER, 0.8, 0.5, 0.05); fx.smoke(v.p, 16, 6, SMOKE, 1.4, 2.6, 0.6); SND.puff(0.9, 1800, 0.7); SND.tone(110, 0.5, 'sine', 0.6, 30); if (v.human || by.human) G.shake = 0.8;
+  v.dead = 3; v.mesh.visible = false; boom.fire(v.p, GLOWL[v.team], 0.55); fx.burst(v.p, 60, 18, AMBER, 0.8, 0.5, 0.05); fx.smoke(v.p, 16, 6, SMOKE, 1.4, 2.6, 0.6); SND.puff(0.9, 1800, 0.7); SND.tone(110, 0.5, 'sine', 0.6, 30); if (v.human || by.human) { G.shake = 0.8; rumble(v.human ? 260 : 140, 1); }
   award(by, 'demo', 20); toast(v.human ? `${by.name} t’a pulvérisé` : by.human ? `Tu pulvérises ${v.name}` : `${by.name} pulvérise ${v.name}`);
 }
 
@@ -344,8 +364,13 @@ function dropHero() { if (HERO.g) { scene.remove(HERO.g); freeCar(HERO.g); HERO.
 function hero() { dropHero(); const g = HERO.g = carMesh(SET.car, 0, { ...myLook(), big: true }); g.position.set(0, REST, -CHASSIS[SET.car].ox); animCar(g, { vf: 0, steer: 0.55, boost: false, air: false }, 1, 0); scene.add(g); if (!HERO.b) HERO.b = blob(); }
 window.onDrag = dx => { if (G.phase === 'menu') { HERO.yaw -= dx * 0.008; HERO.idle = 4; } };
 // décale l'image pour que la voiture occupe la place laissée libre par le panneau
+// Share et Options se placent de part et d'autre du score
+const flank = () => { const w = $('score').offsetWidth; if (w) document.documentElement.style.setProperty('--half', w / 2 + 'px'); };
 function layout() {
+  flank();
   const t = document.querySelector('h1'); t.style.fontSize = ''; if (t.offsetWidth && t.scrollWidth > t.clientWidth) t.style.fontSize = parseFloat(getComputedStyle(t).fontSize) * t.clientWidth / t.scrollWidth * 0.99 + 'px'; // le titre tient toujours sur une ligne
+  // tenu droit : les sticks s'écartent quand ils tiennent sous les symboles
+  const pad = $('pad'); if (!pad.hidden) pad.classList.toggle('sym', innerHeight > innerWidth && $('rstick').getBoundingClientRect().top > $('faces').getBoundingClientRect().bottom + 4);
   const p = document.querySelector('.screen:not([hidden]) .panel'), w = $('view').clientWidth, h = $('view').clientHeight; OFF.tx = OFF.ty = 0; if (!p) return;
   const r = p.getBoundingClientRect(); if (r.width > w * 0.8) OFF.ty = r.top > h * 0.18 ? (h - r.top) / 2 : 0; else OFF.tx = -r.right / 2;
 }
@@ -429,7 +454,7 @@ function hud(force) {
   const s = G.timed && !G.over ? Math.ceil(G.clock) : Math.floor(G.clock), clock = G.drill === 'libre' ? 'Libre' : G.drill === 'voltige' ? `${Math.floor(G.t0)} s` : G.drill ? `${Math.min(G.n, 10)}/10` : (G.over ? '+' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), sc = !G.drill || G.drill === 'libre' ? G.score : G.drill === 'voltige' ? [G.ok, 10 - G.ok] : [G.ok, G.n - G.ok];
   // en entraînement, le tableau compte des essais et non des équipes
   const tn = G.drill === 'voltige' ? ['Passés', 'Restants'] : G.drill && G.drill !== 'libre' ? ['Réussis', 'Ratés'] : [TEAMS[0].name, TEAMS[1].name];
-  if (HC.tn !== tn[0]) { HC.tn = tn[0]; document.querySelectorAll('#score .tn').forEach((e, k) => { e.textContent = tn[k]; }); }
+  if (HC.tn !== tn[0]) { HC.tn = tn[0]; document.querySelectorAll('#score .tn').forEach((e, k) => { e.textContent = tn[k]; }); flank(); }
   put('sA', sc[0]); put('sB', sc[1]); put('clock', clock); $('clock').classList.toggle('low', G.timed && !G.over && !G.drill && s <= 30);
   document.body.classList.toggle('replay', G.phase === 'replay');
   put('info', G.phase === 'replay' ? 'Ralenti · ✕ pour passer' : me?.dead > 0 ? 'Retour en jeu…' : '');
@@ -444,6 +469,7 @@ function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.hidden = s.id !== id); current = id;
   if (id) { document.body.dataset.ui = '1'; if (device === 'gp') document.querySelector(`#${id} button`)?.focus(); } else delete document.body.dataset.ui;
   const live = !G.demo && G.phase !== 'end' && (!id || id === 'pause' || (id === 'settings' && setFrom === 'pause')); $('hud').hidden = !live; $('pad').hidden = !live || !!id; document.body.classList.toggle('playing', live);
+  if (id) { window.padReset?.(); closeQuick(); $('board').hidden = true; }
   if (id === 'stats') drawStats(); if (id === 'home') playSub(); layout();
 }
 function launch(o) {
@@ -467,18 +493,18 @@ const drawSetup = () => {
 drawSetup();
 $('garageOpts').innerHTML = seg('car', 'Voiture', names(CHASSIS)) + '<p class="note" id="carNote"></p>' + seg('livery', 'Livrée', LIVERY) + seg('accent', 'Couleur secondaire', names(ACCENTS), ACCENTS) + seg('rim', 'Jantes', RIMS) + seg('finish', 'Peinture', FINISH);
 $('drills').innerHTML = Object.entries(DRILLS).map(([k, d]) => `<button data-drill="${k}">${d.name}<small>${d.note}</small></button>`).join('');
-$('helpKeys').innerHTML = keys([['✕ Croix', 'Saut, deux fois pour un double saut ou une pirouette', 'Espace'], ['○ Rond', 'Boost, consomme la jauge', 'Maj'], ['□ Carré', 'Glisse au sol, tonneau en l’air', 'Ctrl'], ['△ Triangle', 'Caméra ballon ou voiture', 'C'], ['R2 et L2', 'Accélérer, freiner et reculer', 'Z et S'], ['L1 et R1', 'Tonneau à gauche, à droite. Au doigt, aussi les deux boutons ronds près du pouce', 'A et E'], ['Stick gauche', 'Diriger ; en l’air, incliner le nez', 'ZQSD ou flèches'], ['Stick droit', 'Regarder autour. Au doigt, glisse sur la moitié droite de l’image', 'glisser à la souris'], ['Options', 'Pause', 'Échap']]);
+$('helpKeys').innerHTML = keys([['✕ Croix', 'Saut, deux fois pour un double saut ou une pirouette', 'Espace'], ['○ Rond', 'Boost, consomme la jauge', 'Maj'], ['□ Carré', 'Glisse au sol, tonneau en l’air avec le stick', 'Ctrl'], ['△ Triangle', 'Caméra ballon ou voiture', 'C'], ['R2 et L2', 'Accélérer, freiner et reculer', 'Z et S'], ['L1 et R1', 'Tonneau à gauche, à droite', 'A et E'], ['Stick gauche', 'Diriger ; en l’air, incliner le nez. Au doigt, pose le pouce n’importe où à gauche', 'ZQSD ou flèches'], ['Stick droit et R3', 'Regarder autour ; R3 regarde derrière (au doigt : tiens le stick sans le bouger)', 'souris, et V'], ['Croix directionnelle', 'Messages rapides : une direction pour le thème, une autre pour la phrase', '1 à 4'], ['Share', 'Maintenu : tableau des scores. En entraînement libre : nouveau ballon', 'Tab'], ['Options', 'Pause', 'Échap']]);
 $('helpTech').innerHTML = keys([['Tonneau', 'En l’air, maintiens L1 ou R1, ou □ avec le stick. Avec ○ en même temps pour voler en vrille.'], ['Pirouette', '✕, puis une direction et ✕. Gagne de la vitesse et frappe plus fort.'], ['Aérien', '✕ en tirant le stick vers le bas, puis ○ pour voler vers le ballon.'], ['Aérien rapide', '✕ maintenu, ○, puis ✕ sans direction pour monter plus vite.'], ['Dribble', 'Laisse le ballon se poser sur ton toit et garde la même vitesse que lui.'], ['Flick', 'En dribble : ✕, puis une direction et ✕.'], ['Demi-tour salto', 'Stick bas, ✕ ✕, puis stick haut aussitôt et □ avec une direction pour te redresser.'], ['Atterrissage lancé', 'Petit saut, incline-toi, puis pirouette juste avant de toucher le sol.'], ['Pirouette rechargée', 'En l’air, touche le ballon avec les quatre roues.'], ['Double touche', 'Vise la vitre au-dessus du but, puis reprends le rebond.'], ['Pulvérisation', 'Percute un adversaire de face à pleine vitesse. Il revient 3 secondes plus tard.']]);
 const fmt = v => String(v).replace('.', ',').replace('-', '−');
 const range = (k, label, min, max, step) => `<label class="rg" for="${k}">${label} <output id="o-${k}">${fmt(SET[k])}</output></label><input type="range" id="${k}" min="${min}" max="${max}" step="${step}" value="${SET[k]}">`;
 const check = (k, label) => `<label class="chk"><input type="checkbox" id="${k}" ${SET[k] ? 'checked' : ''}>${label}</label>`;
 const drawSettings = () => {
   $('settingsBody').innerHTML = '<h3>Caméra</h3>' + range('fov', 'Champ de vision', 60, 110, 1) + range('dist', 'Distance', 100, 400, 10) + range('height', 'Hauteur', 40, 200, 10) + range('angle', 'Angle', -15, 0, 1) + range('stiff', 'Rigidité', 0, 1, 0.05) + range('swivel', 'Vitesse de pivot (stick droit)', 1, 10, 0.5) + range('trans', 'Vitesse de transition', 1, 2, 0.1) + check('shake', 'Tremblement de la caméra') +
-    '<h3>Manette</h3>' + range('sens', 'Sensibilité au volant', 0.6, 2.5, 0.1) + range('airSens', 'Sensibilité en l’air', 0.6, 2.5, 0.1) + range('dz', 'Zone morte du stick', 0, 0.3, 0.01) + range('dzDodge', 'Zone morte de pirouette', 0.2, 0.9, 0.05) + range('btnSize', 'Taille des boutons tactiles, en %', 80, 130, 5) + range('btnOpa', 'Opacité des boutons tactiles, en %', 40, 100, 5) + check('rollKeys', 'Boutons de tonneau près du pouce') + check('auto', 'Accélération automatique au tactile') + check('vib', 'Vibrations (Android)') +
+    '<h3>Manette</h3>' + range('sens', 'Sensibilité au volant', 0.6, 2.5, 0.1) + range('airSens', 'Sensibilité en l’air', 0.6, 2.5, 0.1) + range('dz', 'Zone morte du stick', 0, 0.3, 0.01) + range('dzDodge', 'Zone morte de pirouette', 0.2, 0.9, 0.05) + range('btnSize', 'Taille des boutons tactiles, en %', 80, 130, 5) + range('btnOpa', 'Opacité des boutons tactiles, en %', 40, 100, 5) + check('rollKeys', 'Ajouter des boutons de tonneau près du pouce') + check('auto', 'Accélération automatique au tactile') + check('vib', 'Vibrations (téléphone Android, manette)') +
     '<h3>Image et son</h3>' + seg('quality', 'Qualité de l’image', [['auto', 'Auto'], ...QUAL.map((q, k) => [String(k), q.name])]) + check('sound', 'Son') + '<button data-reset="cfg">Revenir aux réglages conseillés</button><button data-to="credits">Crédits</button>';
 };
 drawSettings();
-const padStyle = () => { const s = document.documentElement.style; s.setProperty('--ps', SET.btnSize / 100); s.setProperty('--po', SET.btnOpa / 100); $('pad').classList.toggle('noroll', !SET.rollKeys); };
+const padStyle = () => { const s = document.documentElement.style; s.setProperty('--ps', SET.btnSize / 100); s.setProperty('--po', SET.btnOpa / 100); $('pad').classList.toggle('noroll', !SET.rollKeys); document.body.classList.toggle('rolls', SET.rollKeys); };
 padStyle();
 $('modelCredit').textContent = ASSETS.credit;
 const note = () => { const c = CHASSIS[SET.car], n = v => v.toFixed(2).replace('.', ','); $('carNote').textContent = `${c.note} ${n(c.l)} × ${n(c.w)} × ${n(c.h)} m.`; }; note();
@@ -529,8 +555,20 @@ function play(dt) {
   }
   if (G.phase !== 'replay') sync(dt);
 }
-const eV = new V3();
+const eV = new V3(), before = {};
+function buttons() {
+  // ce qui ne sert pas à conduire : croix, Share, Options
+  const hit = k => PAD[k] > 0.5 && !(before[k] > 0.5), playing = !current && !G.demo && G.phase !== 'end';
+  if (PADSRC.touch.opt && !before.tOpt) window.onOptions();
+  before.tOpt = PADSRC.touch.opt;
+  if (playing) { const d = DIRS.find(hit); if (d) quick(d); if (hit('share') && G.drill === 'libre') drillNext(); }
+  if (Q.cat && (current || performance.now() > Q.until)) closeQuick();
+  const board = playing && !G.drill && PAD.share > 0.5;
+  if (board === $('board').hidden) { if (board) $('board').innerHTML = table(); $('board').hidden = !board; }
+  for (const k of [...DIRS, 'share']) before[k] = PAD[k];
+}
 function update(dt) {
+  buttons();
   if (PAD.tri > 0.5 && !triPrev && me && !current) { SET.ballcam = !SET.ballcam; store.set('set', SET); toast(SET.ballcam ? 'Caméra ballon' : 'Caméra voiture', 900); } triPrev = PAD.tri > 0.5;
   if (!PAD.cross) G.skip = false; else if (G.phase !== 'replay') G.skip = true; // ne pas passer le ralenti avec un appui déjà tenu
   if (!G.paused) {
@@ -548,6 +586,7 @@ function update(dt) {
   const f = _e.set(0, 0, -1).applyQuaternion(cam.quaternion).setY(0).normalize(); aimSun(W, eV.copy(cam.position).addScaledVector(f, 15).setY(0)); W.tuftU.focus.value.set(cam.position.x + f.x * 9, cam.position.z + f.z * 9); W.tuftU.time.value = calm ? 0 : clockT;
   post.speed += ((me && me.sonic && G.phase === 'play' && !calm ? 1 : 0) - post.speed) * (1 - Math.exp(-5 * dt)); post.flash *= Math.exp(-5 * dt); G.lamp = (G.lamp || 0) * Math.exp(-1.2 * dt); for (const g of W.goals) g.lm.color.copy(g.base).multiplyScalar(1 + G.lamp * (1 + Math.sin(clockT * 26)) * 1.5);
   $('bReset').hidden = G.drill !== 'libre';
+  put('bShare', G.drill === 'libre' ? 'BALLON' : 'SHARE');
   if (G.drill === 'voltige' && gates[G.n]) gates[G.n].scale.setScalar(1 + 0.035 * Math.sin(clockT * 6));
   hud(); SND.frame(me, !G.demo && !G.paused && G.phase !== 'end', G.hype);
 }

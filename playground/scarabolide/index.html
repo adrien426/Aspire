@@ -15,7 +15,9 @@
     <div id="score"><span class="tn ta">Grenat</span><b id="sA" class="ta">0</b><span id="clock">5:00</span><b id="sB" class="tb">0</b><span class="tn tb">Citrine</span></div>
     <p id="info"></p>
     <div id="feed" aria-live="polite"></div>
+    <div id="quick" hidden></div>
     <div id="chat"></div>
+    <div id="board" hidden></div>
     <div id="big" aria-live="assertive"></div>
     <div id="arrow" hidden></div>
     <div id="gauge"><b id="gv">33</b><span>boost</span></div>
@@ -24,9 +26,11 @@
 </main>
 
 <div id="pad" hidden aria-label="Manette tactile">
-  <div class="sh l2" data-b="l2">L2<small>frein</small></div><div class="sh l1" data-b="l1">L1</div>
-  <div class="sh r1" data-b="r1">R1</div><div class="sh r2" data-b="r2">R2<small>gaz</small></div>
-  <div id="stick"><div id="knob"></div></div>
+  <div class="sh l2" data-b="l2">L2<small>frein</small></div><div class="sh l1" data-b="l1">L1<small>tonneau</small></div>
+  <div class="sh r2" data-b="r2">R2<small>gaz</small></div><div class="sh r1" data-b="r1">R1<small>tonneau</small></div>
+  <div class="mid share" id="bShare" data-b="share">SHARE</div><div class="mid opt" data-b="opt">OPTIONS</div>
+  <div id="dpad"><div class="dp du" data-b="up"></div><div class="dp dl" data-b="left"></div><div class="dp dr" data-b="right"></div><div class="dp dd" data-b="down"></div></div>
+  <div id="stick" class="stk"><div id="knob" class="knob"></div></div>
   <div id="faces">
     <div class="face tri" data-b="tri"><svg viewBox="0 0 24 24"><path d="M12 4 21 19H3Z"/></svg><small>caméra</small></div>
     <div class="face sq" data-b="square"><svg viewBox="0 0 24 24"><path d="M5 5H19V19H5Z"/></svg><small>glisse</small></div>
@@ -35,6 +39,7 @@
     <div class="face roll rl" data-b="l1"><svg viewBox="0 0 24 24"><path d="M6 8a7 7 0 1 1-1 6M6 3v5h5"/></svg><small>L1</small></div>
     <div class="face roll rr" data-b="r1"><svg viewBox="0 0 24 24"><path d="M18 8a7 7 0 1 0 1 6M18 3v5h-5"/></svg><small>R1</small></div>
   </div>
+  <div id="rstick" class="stk"><div id="rknob" class="knob">R3</div></div>
 </div>
 
 <section class="screen" id="home">
