@@ -106,11 +106,11 @@ const SND = {
   },
   frame(car, live, hype) {
     if (!this.ctx) return; const t = this.ctx.currentTime, s = (p, v) => p.setTargetAtTime(v, t, 0.06), on = this.on && live;
-    const sp = car ? car.v.length() / 37 : 0; s(this.eng.o.frequency, 52 + sp * 120); s(this.eng.o2.frequency, 26.5 + sp * 60); s(this.eng.lp.frequency, 250 + sp * 900);
+    const sp = car ? car.v.length() / 72 : 0; s(this.eng.o.frequency, 52 + sp * 120); s(this.eng.o2.frequency, 26.5 + sp * 60); s(this.eng.lp.frequency, 250 + sp * 900);
     s(this.eng.g.gain, on ? 0.07 : 0); s(this.jet.g.gain, on && car?.boosting ? 0.16 : 0); s(this.crowd.g.gain, on ? 0.03 + hype * 0.22 : 0);
   },
   tone(f, d = 0.15, type = 'sine', vol = 0.3, to = f, at = 0) { if (!this.ctx || !this.on) return; const A = this.ctx, t = A.currentTime + at, o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g).connect(this.out); o.start(t); o.stop(t + d); },
-  hit(s) { const v = clamp(s / 35, 0.05, 1); this.tone(190, 0.2, 'sine', v * 0.8, 55); this.tone(900, 0.05, 'triangle', v * 0.25, 300); },
+  hit(s) { const v = clamp(s / 40, 0.05, 1); this.tone(190, 0.2, 'sine', v * 0.8, 55); this.tone(900, 0.05, 'triangle', v * 0.25, 300); },
   // souffle : bruit filtré, pour les explosions et les pirouettes
   puff(d = 0.5, f = 900, vol = 0.4, to = 80) { if (!this.ctx || !this.on) return; const A = this.ctx, t = A.currentTime, s = A.createBufferSource(), l = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.noise; l.type = 'lowpass'; l.frequency.setValueAtTime(f, t); l.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(l).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + d); },
   // corne de stade puis arpège

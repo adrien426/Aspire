@@ -12,17 +12,17 @@
   const box = (w, h, l, x, y, z, rz = 0) => new THREE.BoxGeometry(w, h, l).rotateZ(rz).translate(x, y, z);
 
   // ---------- but : montants, arceaux arrière, rails au sol ----------
-  const X = AR.GW + 0.2, H = AR.GH + 0.1, Z = 6.88, frame = [bar(V(-X, H + 0.05, 0), V(X, H + 0.05, 0), 0.15), bar(V(-X, H, Z), V(X, H, Z), 0.07), bar(V(-X, 0.06, Z), V(X, 0.06, Z), 0.07)];
-  for (const x of [-X, X]) frame.push(bar(V(x, 0, 0), V(x, H, 0), 0.2), new THREE.SphereGeometry(0.2, 14, 8).translate(x, H, 0), bar(V(x, H, 0), V(x, H, Z), 0.07), bar(V(x, 0, Z), V(x, H, Z), 0.07), bar(V(x, 0.06, 0), V(x, 0.06, Z), 0.07));
+  const X = AR.GW + 0.55, H = AR.GH + 0.45, Z = AR.GD - 0.2, frame = [bar(V(-X, H, 0), V(X, H, 0), 0.45), bar(V(-X, H, Z), V(X, H, Z), 0.2), bar(V(-X, 0.16, Z), V(X, 0.16, Z), 0.2)];
+  for (const x of [-X, X]) frame.push(bar(V(x, 0, 0), V(x, H, 0), 0.55), new THREE.SphereGeometry(0.55, 14, 8).translate(x, H, 0), bar(V(x, H, 0), V(x, H, Z), 0.2), bar(V(x, 0, Z), V(x, H, Z), 0.2), bar(V(x, 0.16, 0), V(x, 0.16, Z), 0.2));
   ASSETS.cage = merge(frame.map(g => [g]));
   // filet : mailles souples, légèrement creusées par leur poids
   const cords = [], sheet = (nu, nv, at) => {
-    const cord = (n, f) => { const L = []; for (let k = 0; k <= n; k++) L.push(at(...f(k / n))); cords.push([new THREE.TubeGeometry(new THREE.CatmullRomCurve3(L), n, 0.021, 3)]); };
-    for (let i = 0; i <= nu; i++) cord(5, t => [i / nu, t]); for (let j = 0; j <= nv; j++) cord(7, t => [t, j / nv]);
+    const cord = (n, f) => { const L = []; for (let k = 0; k <= n; k++) L.push(at(...f(k / n))); cords.push([new THREE.TubeGeometry(new THREE.CatmullRomCurve3(L), n, 0.06, 3)]); };
+    for (let i = 0; i <= nu; i++) cord(6, t => [i / nu, t]); for (let j = 0; j <= nv; j++) cord(9, t => [t, j / nv]);
   }, sag = (u, v) => Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
-  sheet(32, 12, (u, v) => V((u * 2 - 1) * X, v * H, Z - 0.02 + 0.34 * sag(u, v)));
-  sheet(32, 11, (u, v) => V((u * 2 - 1) * X, H - 0.3 * sag(u, v), v * Z));
-  for (const s of [-1, 1]) sheet(11, 12, (u, v) => V(s * (X + 0.26 * sag(u, v)), v * H, u * Z));
+  sheet(40, 14, (u, v) => V((u * 2 - 1) * X, v * H, Z - 0.05 + 0.2 * sag(u, v)));
+  sheet(40, 18, (u, v) => V((u * 2 - 1) * X, H - 0.9 * sag(u, v), v * Z));
+  for (const s of [-1, 1]) sheet(18, 14, (u, v) => V(s * (X + 0.7 * sag(u, v)), v * H, u * Z));
   ASSETS.filet = merge(cords);
 
   // ---------- chalet : soubassement de pierre, étage de rondins, toit à deux pans, balcon ----------

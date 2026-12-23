@@ -100,7 +100,7 @@ class Boom {
 // Halos des projecteurs, en un seul appel de dessin
 function lampHalos(scene, W) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(W.halos.flatMap(h => h.slice(0, 3)), 3));
-  const u = { h: { value: 400 }, k: { value: 1 } }, m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'uniform float h;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(13.*h*projectionMatrix[1][1]*.5/max(1.,-p.z),h*.5);}', fragmentShader: 'uniform float k;void main(){vec2 u=gl_PointCoord-.5;float r=length(u)*2.,a=pow(max(0.,1.-r),3.)*.55+max(0.,1.-r)*exp(-abs(u.y)*60.)*.22;gl_FragColor=vec4(vec3(1.,.95,.85)*a*k,1.);}' })); m.frustumCulled = false; m.renderOrder = 6; scene.add(m); return u;
+  const u = { h: { value: 400 }, k: { value: 1 } }, m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'uniform float h;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(24.*h*projectionMatrix[1][1]*.5/max(1.,-p.z),h*.5);}', fragmentShader: 'uniform float k;void main(){vec2 u=gl_PointCoord-.5;float r=length(u)*2.,a=pow(max(0.,1.-r),3.)*.55+max(0.,1.-r)*exp(-abs(u.y)*60.)*.22;gl_FragColor=vec4(vec3(1.,.95,.85)*a*k,1.);}' })); m.frustumCulled = false; m.renderOrder = 6; scene.add(m); return u;
 }
 
 // Finition d'image : copie de l'écran, halo sur deux échelles, flou radial, contraste, vignettage.

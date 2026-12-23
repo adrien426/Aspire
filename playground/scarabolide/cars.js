@@ -388,7 +388,8 @@ function carMesh(type, team, look = {}) {
   const flaps = []; const z1 = type === 'lucane' ? 1.18 : type === 'mante' ? 1.3 : c.zr + 0.12, z0 = z1 - 0.42;
   B.flaps = B.flaps || [1, -1].map(s => { const K = new Kit(), piv = c.body(z1, s * 0.36); K.grid('paint', 6, 4, (i, j) => { const z = lerp(z0, z1, i / 6), q = s * lerp(0.27, 0.46, j / 4), p = c.body(z, q), n = B.normal((a, b) => c.body(a, b), z, q), k = n.y < 0 ? -0.014 : 0.014; return [p[0] + n.x * k - piv[0], p[1] + n.y * k - piv[1], p[2] + n.z * k - piv[2], p[3], p[4]]; }, () => [0, 1, 0]); const g = K.build(M, false); g.position.set(piv[0], piv[1], piv[2]); return { g, s }; });
   for (const e of B.flaps) { const g = e.g.clone(); g.children.forEach(m => { m.material = M[m.name]; }); body.add(g); flaps.push({ g, s: e.s }); }
-  G.add(body); const box = CHASSIS[type]; const root = new THREE.Group(); G.position.y = -(box.h / 2 + CLEAR); root.add(G);
+  // la carrosserie dessinée est mise à l'échelle de son gabarit de collision, les roues sous le centre de gravité
+  G.add(body); const box = CHASSIS[type], sz = box.l / box.vis[2]; const root = new THREE.Group(); G.scale.set(box.w / box.vis[0] * 0.95, sz, sz); G.position.set(0, -REST, box.ox); root.add(G);
   // flammes
   const jets = []; const F = { cetoine: [[0.13, 0.36, 0.1], [-0.13, 0.36, 0.1]], carabe: [[0, 0.46, 0.15], [0.33, 0.44, 0.08], [-0.33, 0.44, 0.08]], frelon: [[0, 0.4, 0.17]], mante: [[0.4, 0.33, 0.12], [-0.4, 0.33, 0.12]], lucane: [[0.3, 0.46, 0.12], [-0.3, 0.46, 0.12]] }[type];
   for (const [x, y, r] of F) { const j = new THREE.Mesh(FLAME.geo(), FLAME.mat()); j.position.set(x, y, -c.H - 0.12); j.scale.set(r * 1.15, r * 1.15, r * 9); j.userData.r = r; body.add(j); jets.push(j); }
