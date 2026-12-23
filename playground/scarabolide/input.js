@@ -138,14 +138,17 @@ const SND = {
       const A = this.ctx = new (window.AudioContext || window.webkitAudioContext)(), out = this.out = A.createGain(); out.gain.value = 0.5; out.connect(A.destination);
       const nb = this.noise = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d = nb.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1;
       const loop = (type, f, q) => { const s = A.createBufferSource(), fl = A.createBiquadFilter(), g = A.createGain(); s.buffer = nb; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start(); return { g, fl }; };
-      this.crowd = loop('bandpass', 700, 0.6); this.jet = loop('bandpass', 1500, 0.8);
+      this.crowd = loop('bandpass', 700, 0.6); this.jet = loop('bandpass', 1500, 0.8); this.roar = loop('lowpass', 230, 1.1);
       const o = A.createOscillator(), o2 = A.createOscillator(), lp = A.createBiquadFilter(), g = A.createGain(); o.type = 'sawtooth'; o2.type = 'square'; lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0; o.connect(lp); o2.connect(lp); lp.connect(g).connect(out); o.start(); o2.start(); this.eng = { o, o2, lp, g };
     } catch { this.ctx = null; }
   },
   frame(car, live, hype) {
     if (!this.ctx) return; const t = this.ctx.currentTime, s = (p, v) => p.setTargetAtTime(v, t, 0.06), on = this.on && live;
     const sp = car ? car.v.length() / 72 : 0; s(this.eng.o.frequency, 52 + sp * 120); s(this.eng.o2.frequency, 26.5 + sp * 60); s(this.eng.lp.frequency, 250 + sp * 900);
-    s(this.eng.g.gain, on ? 0.07 : 0); s(this.jet.g.gain, on && car?.boosting ? 0.16 : 0); s(this.crowd.g.gain, on ? 0.03 + hype * 0.22 : 0);
+    s(this.eng.g.gain, on ? 0.07 : 0);
+    // nitro : souffle aigu, grondement et claquement à l'allumage
+    const burn = on && !!car?.boosting; if (burn && !this.was) this.puff(0.26, 3400, 0.32, 260); this.was = burn;
+    s(this.jet.fl.frequency, 1300 + sp * 900); s(this.jet.g.gain, burn ? 0.13 : 0); s(this.roar.g.gain, burn ? 0.34 : 0); s(this.crowd.g.gain, on ? 0.03 + hype * 0.22 : 0);
   },
   tone(f, d = 0.15, type = 'sine', vol = 0.3, to = f, at = 0) { if (!this.ctx || !this.on) return; const A = this.ctx, t = A.currentTime + at, o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g).connect(this.out); o.start(t); o.stop(t + d); },
   hit(s) { const v = clamp(s / 40, 0.05, 1); this.tone(190, 0.2, 'sine', v * 0.8, 55); this.tone(900, 0.05, 'triangle', v * 0.25, 300); },

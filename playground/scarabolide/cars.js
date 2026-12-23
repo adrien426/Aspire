@@ -405,20 +405,29 @@ function carMesh(type, team, look = {}) {
   G.add(body); const box = CHASSIS[type], sz = box.l / box.vis[2]; const root = new THREE.Group(); G.scale.set(box.w / box.vis[0] * 0.95, sz, sz); G.position.set(0, -REST, box.ox); root.add(G);
   // flammes
   const jets = []; const F = { cetoine: [[0.13, 0.36, 0.1], [-0.13, 0.36, 0.1]], carabe: [[0, 0.46, 0.15], [0.33, 0.44, 0.08], [-0.33, 0.44, 0.08]], frelon: [[0, 0.4, 0.17]], mante: [[0.4, 0.33, 0.12], [-0.4, 0.33, 0.12]], lucane: [[0.3, 0.46, 0.12], [-0.3, 0.46, 0.12]] }[type];
-  for (const [x, y, r] of F) { const j = new THREE.Mesh(FLAME.geo(), FLAME.mat()); j.position.set(x, y, -c.H - 0.12); j.scale.set(r * 1.15, r * 1.15, r * 9); j.userData.r = r; body.add(j); jets.push(j); }
+  for (const [x, y, r] of F) {
+    const j = { r, x, o: new THREE.Mesh(FLAME.geo(), FLAME.outer()), c: new THREE.Mesh(FLAME.geo(), FLAME.core()), h: new THREE.Sprite(FLAME.halo()) };
+    for (const [m, w] of [[j.o, 1.25], [j.c, 0.62]]) { m.position.set(x, y, -c.H - 0.12); m.scale.set(r * w, r * w, r * 12); }
+    j.h.position.set(x, y, -c.H - 0.2); body.add(j.o, j.c, j.h); j.o.visible = j.c.visible = j.h.visible = false; jets.push(j);
+  }
   root.userData = { wheels, flaps, jets, body, glow: M.glow, open: 0, roll: 0, pitch: 0, lean: 0, vf: 0, own: [M.paint, M.glow], tex: M.paint.map };
   return root;
 }
-// flamme : cône ouvert, dégradé du blanc à l'ambre, animé dans le shader
+// flammes de nitro : panache ambre, cœur blanc bleuté à « diamants de choc » et halo à la tuyère
 const FLAME = {
-  g: null, m: null, t: { value: 0 },
+  g: null, o: null, c: null, s: null, t: { value: 0 },
   geo() { if (!this.g) { const g = this.g = new THREE.CylinderGeometry(0.12, 1, 1, 14, 10, true); g.rotateX(-Math.PI / 2); g.translate(0, 0, -0.5); } return this.g; },
-  mat() {
-    return this.m || (this.m = new THREE.ShaderMaterial({
+  make(body) {
+    return new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { t: this.t },
       vertexShader: 'uniform float t;varying float k;varying float f;void main(){vec3 p=position;k=-p.z;float w=sin(k*18.-t*70.)*.1+sin(k*41.-t*113.)*.06;p.xy*=1.+w*k+.35*sin(k*3.14);vec4 mv=modelViewMatrix*vec4(p,1.);vec3 n=normalize(normalMatrix*vec3(p.xy,0.));f=abs(dot(n,normalize(-mv.xyz)));gl_Position=projectionMatrix*mv;}',
-      fragmentShader: 'varying float k;varying float f;void main(){vec3 c=mix(vec3(2.6,2.2,1.6),vec3(2.4,.75,.08),smoothstep(0.,.45,k));c=mix(c,vec3(.9,.08,.02),smoothstep(.4,1.,k));float a=pow(1.-k,1.3)*(.25+.75*f);gl_FragColor=vec4(c*a,1.);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}'
-    }));
+      fragmentShader: 'uniform float t;varying float k;varying float f;void main(){' + body + '\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}'
+    });
+  },
+  outer() { return this.o || (this.o = this.make('vec3 c=mix(vec3(2.6,1.7,.6),vec3(2.5,.75,.05),smoothstep(0.,.3,k));c=mix(c,vec3(1.1,.1,.02),smoothstep(.35,1.,k));float a=pow(1.-k,1.7)*(.12+.88*f*f)*(.74+.26*sin(k*27.-t*64.));gl_FragColor=vec4(c*a,1.);')); },
+  core() { return this.c || (this.c = this.make('vec3 c=mix(vec3(1.1,2.1,4.2),vec3(3.4,3.,2.),smoothstep(.03,.4,k));c=mix(c,vec3(2.8,1.2,.2),smoothstep(.5,1.,k));float d=pow(abs(sin(k*16.-.7+sin(t*50.)*.22)),12.)*(1.-k);float a=pow(1.-k,.9)*(.35+.65*f);gl_FragColor=vec4(c*a+vec3(1.6,1.8,2.4)*d*f,1.);')); },
+  halo() {
+    return this.s || (this.s = new THREE.SpriteMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,244,225,1)'); r.addColorStop(0.22, 'rgba(255,170,60,.62)'); r.addColorStop(0.6, 'rgba(255,90,10,.14)'); r.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }) }));
   }
 };
 function freeCar(g) { for (const m of g.userData.own) m.dispose(); g.userData.tex.dispose(); }
@@ -432,6 +441,13 @@ function animCar(g, s, dt, t) {
   u.body.rotation.set(u.pitch, 0, u.lean); u.body.position.y += ((s.air ? 0.05 : 0) - u.body.position.y) * k;
   u.roll += s.vf * dt / 0.44;
   for (const w of u.wheels) { w.r.rotation.x = w.s * u.roll; if (w.front) w.p.rotation.y = -s.steer * 0.42; w.p.position.y += ((s.air ? w.y - 0.07 : w.y) - w.p.position.y) * k; }
-  for (const j of u.jets) { j.visible = !!s.boost; if (s.boost) j.scale.z = j.userData.r * (8.5 + Math.sin(t * 60 + j.position.x * 9) * 1.2 + (s.vf > 30 ? 3 : 0)); }
+  // allumage : un éclat bref au moment où le nitro part
+  u.kick = s.boost && !u.was ? 1 : (u.kick || 0) * Math.exp(-11 * dt); u.was = !!s.boost;
+  for (const j of u.jets) {
+    j.o.visible = j.c.visible = j.h.visible = !!s.boost; if (!s.boost) continue;
+    const fast = s.vf > 30 ? 4 : 0;
+    j.o.scale.z = j.r * (17 + Math.sin(t * 60 + j.x * 9) * 2 + fast); j.c.scale.z = j.r * (6.4 + Math.sin(t * 83 + j.x * 5) * 0.8 + fast * 0.3);
+    j.h.scale.setScalar(j.r * (6.2 + Math.sin(t * 47 + j.x * 3) * 0.7) * (1 + u.kick * 0.9));
+  }
   const h = s.boost ? 3 : 0.5; u.glow.color.setRGB(1.9 * h, 0.85 * h, 0.2 * h);
 }
