@@ -154,17 +154,20 @@ function buildWorld(scene, renderer) {
 
   // brins d'herbe en relief autour de la caméra
   const nT = 15000, tg = new THREE.InstancedBufferGeometry(), tp = [], tc = [], ST = 26;
-  for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.4, c = Math.cos(a), q = Math.sin(a), o = 0.035, h = 0.012; tp.push(o * q - h * c, 0, -o * c - h * q, o * q + h * c, 0, -o * c + h * q, o * q * 2.7 + h * q, 1, -o * c * 2.7); tc.push(0.42, 0.42, 1.5); }
+  for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.4, c = Math.cos(a), q = Math.sin(a), o = 0.035, h = 0.012; tp.push(o * q - h * c, 0, -o * c - h * q, o * q + h * c, 0, -o * c + h * q, o * q * 2.7 + h * q, 1, -o * c * 2.7); tc.push(0.6, 0.6, 1.3); }
   tg.setAttribute('position', F32(tp, 3)); tg.setAttribute('normal', F32(tp.map((_, k) => +(k % 3 === 1)), 3)); tg.setAttribute('shade', F32(tc, 1)); const off = new Float32Array(nT * 4); for (let k = 0; k < off.length; k++) off[k] = Math.random(); tg.setAttribute('off', new THREE.InstancedBufferAttribute(off, 4)); tg.instanceCount = nT;
   const tuftU = w.tuftU = { focus: { value: new THREE.Vector2() }, time: { value: 0 }, ...tU }, tuftM = new THREE.MeshLambertMaterial({ color: 0xffffff, side: D });
   tuftM.onBeforeCompile = s => {
     Object.assign(s.uniforms, tuftU);
-    s.vertexShader = `attribute vec4 off;attribute float shade;uniform vec2 focus;uniform float time;varying vec3 vT;\n${TURF}` + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>', `
+    s.vertexShader = `attribute vec4 off;attribute float shade;uniform vec2 focus;uniform float time;uniform sampler2D turf,bl;varying vec3 vT;\n${TURF}` + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>', `
       vec2 o0=off.xy*${ST}.,cc=o0+floor((focus-o0)/${ST}.+.5)*${ST}.;float dd=distance(cc,focus),wd=wallD(cc);
       float hh=(.07+off.z*.12)*(1.-smoothstep(${(ST * 0.26).toFixed(1)},${(ST * 0.49).toFixed(1)},dd))*step(${AR.R.toFixed(1)}+.2,wd+step(-1.,wd)*step(${(AR.L - AR.R - 6).toFixed(1)},abs(cc.y))*step(abs(cc.x),${AR.GW.toFixed(1)})*12.);
       float an=off.w*6.283;vec2 pq=position.xz*(1.+off.z)*(1.+dd*.06);pq=vec2(pq.x*cos(an)-pq.y*sin(an),pq.x*sin(an)+pq.y*cos(an));
       vec3 transformed=vec3(cc.x+pq.x,position.y*hh,cc.y+pq.y);transformed.x+=position.y*.025*sin(time*2.+cc.x*.7+cc.y*.4);
-      vT=vec3(${GRASS.join(',')})*tint(cc)*mix(1.,shade,.35+.65*smoothstep(${(ST * 0.45).toFixed(1)},3.,dd))*(.75+.5*off.w);`);
+      // même teinte que la pelouse sous chaque brin : le bord de la zone en relief ne se voit plus
+      vec3 ta=texture2D(turf,cc*.05).rgb-vec3(.183,.323,.157),tb=texture2D(turf,cc.yx*.017+.31).rgb-vec3(.183,.323,.157);
+      float ground=(.55+.9*texture2D(bl,cc.yx*.13+.2).r)*(.6+.8*texture2D(bl,cc*.031).r);
+      vT=vec3(${GRASS.join(',')})*max(vec3(.25),1.+(ta*.45+tb*1.4)*7.)*ground*tint(cc)*mix(1.,shade,smoothstep(${(ST * 0.47).toFixed(1)},3.,dd))*(.86+.28*off.w);`);
     s.fragmentShader = 'varying vec3 vT;\n' + s.fragmentShader.replace(/gl_FrontFacing/g, 'true').replace('#include <map_fragment>', 'diffuseColor.rgb*=vT;');
   };
   const tufts = w.tufts = new THREE.Mesh(tg, tuftM); tufts.frustumCulled = false; tufts.receiveShadow = true; scene.add(tufts);
@@ -326,17 +329,21 @@ function buildWorld(scene, renderer) {
   // ---------- plots de nectar ----------
   const dm = S({ color: lin(0x1c1e23), roughness: 0.4, metalness: 0.75 }), amb = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.3, 1.05, 0.14) });
   const cry = new THREE.LatheGeometry([[0.001, -1], [0.62, -0.5], [0.62, 0.5], [0.001, 1]].map(p => new THREE.Vector2(...p)), 6), cryM = new THREE.MeshPhysicalMaterial({ color: lin(0xffa31a), emissive: new THREE.Color(0.85, 0.27, 0.015), roughness: 0.1, metalness: 0, clearcoat: 1, flatShading: true });
-  const hx = (r, h, y) => { const g = new THREE.CylinderGeometry(r, r * 1.08, h, 6); g.translate(0, y, 0); return g; }, bigs = PADS.filter(p => p.big), small = PADS.filter(p => !p.big), M4 = new THREE.Matrix4(), ON = new THREE.Color(1, 1, 1), OFF = new THREE.Color(0.045, 0.045, 0.06);
+  const hx = (r, h, y) => { const g = new THREE.CylinderGeometry(r, r * 1.08, h, 6); g.translate(0, y, 0); return g; }, bigs = PADS.filter(p => p.big), small = PADS.filter(p => !p.big), M4 = new THREE.Matrix4(), ON = new THREE.Color(1, 1, 1), OFF = new THREE.Color(0.12, 0.13, 0.2), FILL = new THREE.Color(0.36, 0.34, 0.4), NONE = new THREE.Color(0, 0, 0), mix = new THREE.Color();
   const inst = (g, m, L) => { const e = new THREE.InstancedMesh(g, m, L.length); L.forEach((p, k) => { e.setMatrixAt(k, M4.makeTranslation(p.x, 0, p.z)); e.setColorAt(k, ON); }); e.frustumCulled = false; e.receiveShadow = true; scene.add(e); return e; };
-  inst(hx(3.4, 0.16, 0.06), dm, bigs); inst(hx(2.1, 0.12, 0.17), dm, bigs); inst(hx(1.5, 0.08, 0.03), dm, small);
-  const topB = inst(hx(2.6, 0.07, 0.16), amb, bigs), topS = inst(hx(1, 0.05, 0.07), amb, small), gems = inst(cry, cryM, bigs); gems.castShadow = true;
+  inst(hx(3.4, 0.16, 0.06), dm, bigs); inst(hx(2.1, 0.12, 0.17), dm, bigs); inst(hx(2.1, 0.09, 0.03), dm, small);
+  const topB = inst(hx(2.6, 0.07, 0.16), amb, bigs), topS = inst(hx(1.45, 0.07, 0.085), amb, small), gems = inst(cry, cryM, bigs); gems.castShadow = true;
   // halo ambré posé sur l'herbe
   const poolT = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(0.4, '#666'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }), poolG = new THREE.PlaneGeometry(17, 17); poolG.rotateX(-Math.PI / 2); poolG.translate(0, 0.03, 0);
   const pool = inst(poolG, new THREE.MeshBasicMaterial({ map: poolT, color: new THREE.Color(0.5, 0.2, 0.03), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }), bigs);
-  bigs.forEach((p, k) => w.pads.push({ p, k, top: topB, big: true, on: true })); small.forEach((p, k) => w.pads.push({ p, k, top: topS, on: true }));
+  const dotG = new THREE.PlaneGeometry(7, 7); dotG.rotateX(-Math.PI / 2); dotG.translate(0, 0.03, 0);
+  const dots = inst(dotG, new THREE.MeshBasicMaterial({ map: poolT, color: new THREE.Color(0.34, 0.14, 0.02), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }), small);
+  bigs.forEach((p, k) => w.pads.push({ p, k, top: topB, big: true, step: 9 })); small.forEach((p, k) => w.pads.push({ p, k, top: topS, step: 9 }));
   w.stepPads = (t, eye) => {
     for (const e of w.pads) {
-      const on = e.p.t <= 0; if (e.on !== on) { e.on = on; e.top.setColorAt(e.k, on ? ON : OFF); e.top.instanceColor.needsUpdate = true; if (e.big) { pool.setColorAt(e.k, on ? ON : OFF); pool.instanceColor.needsUpdate = true; } }
+      // vidé, le plot reste visible et se remplit peu à peu avant de se rallumer
+      const on = e.p.t <= 0, step = on ? 9 : clamp(Math.floor((1 - e.p.t / (e.big ? 10 : 4)) * 9), 0, 8);
+      if (e.step !== step) { e.step = step; e.top.setColorAt(e.k, on ? ON : mix.copy(OFF).lerp(FILL, step / 8)); e.top.instanceColor.needsUpdate = true; const glow = e.big ? pool : dots; glow.setColorAt(e.k, on ? ON : NONE); glow.instanceColor.needsUpdate = true; }
       if (e.big) { du.position.set(e.p.x, 3.4 + Math.sin(t * 2 + e.p.x) * 0.3, e.p.z); du.rotation.set(0, t * 1.1, 0); du.scale.setScalar(on ? Math.max(0.0001, 1.7 * clamp((du.position.distanceTo(eye) - 6) / 5, 0, 1)) : 0.0001); // s'efface tout près de la caméra
         du.updateMatrix(); gems.setMatrixAt(e.k, du.matrix); }
     }
