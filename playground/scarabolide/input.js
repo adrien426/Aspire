@@ -80,7 +80,7 @@ function pollPads() {
     if (document.body.dataset.ui) {
       // navigation des menus à la manette
       const dir = P.y > 0.5 || P.x < -0.5 ? -1 : P.y < -0.5 || P.x > 0.5 ? 1 : 0;
-      if (dir && !gpPrev.dir) { const L = [...document.querySelectorAll('.screen:not([hidden]) :is(button,input,select)')].filter(e => e.offsetParent), i = L.indexOf(document.activeElement); L[(i + dir + L.length) % L.length]?.focus(); }
+      if (dir && !gpPrev.dir) { const L = [...document.querySelectorAll('.screen:not([hidden]) :is(button,input,select,summary)')].filter(e => e.offsetParent), i = L.indexOf(document.activeElement); L[(i + dir + L.length) % L.length]?.focus(); }
       gpPrev.dir = dir;
       if (hit('cross')) document.activeElement?.click?.();
       if (hit('circle')) document.querySelector('.screen:not([hidden]) [data-back]')?.click();

@@ -16,7 +16,8 @@ const TUNE = {
   g: U(650), max: U(2300), sonic: U(2200), keep: U(2100), brake: U(3500), coast: U(525),
   boostGround: U(2975 / 3), boostAir: U(3175 / 3), burn: 100 / 3, airThr: U(200 / 3),
   jump: U(875 / 3), hold: U(4375 / 3), holdT: 0.2, dodge: U(500), flipT: 0.65, dodgeWindow: 1.25, dz: 0.5,
-  ballR: U(92.75), ballMax: U(6000), drag: 0.03, bounce: 0.6
+  ballR: U(92.75), ballMax: U(6000), drag: 0.03, bounce: 0.6,
+  mass: 30, boost: 'normal', demo: 'normal', speed: 1 // options de match
 };
 const BASE = { ...TUNE }; // les variantes modifient TUNE puis reviennent à ces valeurs
 // accélération des roues, courbure de braquage, angles normal et de dérapage, force des touches, bousculades (unités d'origine)
@@ -278,13 +279,13 @@ function hitBall(car, ball) {
   const vr = _d.crossVectors(car.w, r).add(car.v).negate().add(ball.v).addScaledVector(_e.crossVectors(ball.w, n), -ball.r), vn = vr.dot(n);
   let force = 0;
   if (vn < 0) {
-    const jn = -vn / (1 / 30 + 1 / 180);
-    ball.v.addScaledVector(n, jn / 30); car.v.addScaledVector(n, -jn / 180);
+    const m = TUNE.mass, jn = -vn / (1 / m + 1 / 180);
+    ball.v.addScaledVector(n, jn / m); car.v.addScaledVector(n, -jn / 180);
     const t = vr.addScaledVector(n, -vn), ts = t.length();
     if (ts > 1e-3) {
-      const jt = Math.min(2 * jn, ts / (1 / 30 + 1 / 12 + 1 / 180));
-      t.multiplyScalar(-jt / ts); ball.v.addScaledVector(t, 1 / 30); car.v.addScaledVector(t, -1 / 180);
-      ball.w.addScaledVector(_e.crossVectors(n, t), -1 / (12 * ball.r));
+      const jt = Math.min(2 * jn, ts / (3.5 / m + 1 / 180)); // 3,5 = translation + rotation d'une boule pleine
+      t.multiplyScalar(-jt / ts); ball.v.addScaledVector(t, 1 / m); car.v.addScaledVector(t, -1 / 180);
+      ball.w.addScaledVector(_e.crossVectors(n, t), -2.5 / (m * ball.r));
     }
     force = -vn;
   }
@@ -292,7 +293,7 @@ function hitBall(car, ball) {
   if (!car.touching) {
     const k = _e.copy(ball.p).sub(car.p); k.y *= 0.35; k.normalize(); k.addScaledVector(car.f, -0.35 * k.dot(car.f)).normalize();
     const s = Math.min(speed, U(4600));
-    ball.v.addScaledVector(k, s * lut(HIT, s * 32));
+    ball.v.addScaledVector(k, s * lut(HIT, s * 32) * Math.sqrt(30 / TUNE.mass));
     force = Math.max(force, speed);
   }
   car.touching = true;
@@ -314,7 +315,8 @@ function hitCars(a, b) {
     const va = -a.v.dot(d), vb = b.v.dot(d), vn = va + vb;
     if (vn <= 0) continue;
     const hitA = va >= vb && a.f.dot(d) < -0.6, hitB = vb > va && b.f.dot(d) > 0.6;
-    if (a.team !== b.team) { if (hitA && a.sonic) return b; if (hitB && b.sonic) return a; }
+    const kills = c => TUNE.demo === 'contact' || TUNE.demo === 'normal' && c.sonic;
+    if (a.team !== b.team) { if (hitA && kills(a)) return b; if (hitB && kills(b)) return a; }
     a.v.addScaledVector(d, vn * 0.5); b.v.addScaledVector(d, -vn * 0.5);
     if ((hitA || hitB) && vn > 3) bump(hitA ? a : b, hitA ? b : a, hitA ? va : vb);
   }

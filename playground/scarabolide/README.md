@@ -6,6 +6,10 @@ Jeu 3D de football en voitures à boost, jouable au téléphone (manette tactile
 
 L'arène, le ballon, les vitesses, les sauts, les pirouettes et le boost reprennent les valeurs mesurées et publiées par la communauté pour le jeu de référence du genre ([RocketSim](https://github.com/ZealanL/RocketSim), [wiki RLBot](https://github.com/RLBot/RLBot/wiki/Useful-Game-Values)), à raison de 32 unités d'origine par mètre : terrain de 256 × 320 m, buts de 56 × 20 m, vitesse maximale de 72 m/s. La disposition des plots de boost, les voitures, le stade et le code sont propres à Scarabolide.
 
+## Réglages
+
+Les valeurs par défaut sont celles, courantes, des joueurs confirmés du genre (champ de vision 110, distance 270, hauteur 110, angle −4, sans tremblement). Caméra, sensibilités, zones mortes, taille et opacité des boutons tactiles se règlent dans le jeu. L'écran Match propose des options spéciales (boost, gravité, ballon, démolitions, vitesse, limite de buts) ; un match ainsi modifié ne compte pas pour le rang.
+
 ## Lancer
 
 Pages statiques, sans compilation. three.js et les polices viennent d'un CDN.
