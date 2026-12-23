@@ -41,20 +41,22 @@ a{color:#8fd9ec}
 #pad{position:fixed;inset:calc(60px + var(--st)) 0 0 0;touch-action:none;z-index:4;--shy:calc(var(--h2) + var(--h1) + 12px);--fb:max(6px + var(--sb),min(18vmin,100% - var(--shy) - var(--f) * 2.9))}
 body:not([data-device=touch]) #pad{display:none}
 #pad>*{position:absolute;opacity:var(--po,1)}
-.sh,.face,.dp,.mid{display:grid;place-content:center;text-align:center;background:linear-gradient(rgb(44 55 70/.66),rgb(10 15 23/.72));border:1.5px solid rgb(226 236 247/.38);font-weight:700;line-height:1.05;pointer-events:none}
+.sh,.face,.dp,.mid{display:grid;place-content:center;text-align:center;background:linear-gradient(rgb(78 92 114/.82),rgb(34 43 58/.82) 46%,rgb(12 17 26/.86));border:1px solid rgb(226 236 247/.3);box-shadow:0 4px 0 rgb(4 6 10/.6),0 7px 12px rgb(0 0 0/.32),inset 0 1px 0 rgb(255 255 255/.22);font-weight:700;line-height:1.05;pointer-events:none}
 .sh small,.face small{display:block;font-size:13px;font-weight:600;line-height:1.1;color:var(--ink)}
 /* gâchettes L2 R2 aux coins, boutons de tranche L1 R1 juste dessous */
 .sh{width:var(--sw)}
-.l2,.r2{top:0;height:var(--h2);border-radius:18px 18px 8px 8px}
-.l1,.r1{top:calc(var(--h2) + 5px);height:var(--h1);border-radius:9px;display:flex;gap:6px;align-items:center;justify-content:center}
+.l2,.r2{top:0;height:var(--h2);border-radius:40% 40% 9px 9px/62% 62% 9px 9px;box-shadow:0 4px 0 rgb(4 6 10/.6),inset 0 -3px 0 var(--a),inset 0 2px 0 rgb(255 255 255/.26)}
+.l1,.r1{top:calc(var(--h2) + 6px);height:var(--h1);border-radius:999px 999px 10px 10px;display:flex;gap:6px;align-items:center;justify-content:center}
 .l2,.l1{left:calc(10px + var(--sl))}.r2,.r1{right:calc(10px + var(--sr))}
 /* Share et Options de part et d'autre du score */
 #pad>.mid{position:fixed;top:calc(12px + var(--st));min-width:62px;height:34px;padding:0 9px;border-radius:17px;font-size:13px;letter-spacing:.04em;pointer-events:auto}
 .share{right:calc(50% + var(--half,190px) + 8px)}.opt{left:calc(50% + var(--half,190px) + 8px)}
 /* croix directionnelle à gauche, à la hauteur des symboles */
 #dpad{left:calc(12px + var(--sl));bottom:calc(var(--fb) + var(--f) * 1.45 - var(--d) * 1.5);width:calc(var(--d) * 3);height:calc(var(--d) * 3);pointer-events:none}
-#dpad::before{content:"";position:absolute;left:var(--d);top:var(--d);width:var(--d);height:var(--d);background:rgb(27 36 48/.7)}
-.dp{position:absolute;width:var(--d);height:var(--d)}
+#dpad{filter:drop-shadow(0 4px 0 rgb(4 6 10/.6)) drop-shadow(0 6px 8px rgb(0 0 0/.3))}
+#dpad::before{content:"";position:absolute;left:var(--d);top:var(--d);width:var(--d);height:var(--d);background:radial-gradient(circle,rgb(10 14 22/.9) 0 30%,rgb(37 47 63/.86) 34%,rgb(34 43 58/.84))}
+#dpad::after{content:"";position:absolute;inset:-9px;border-radius:50%;background:rgb(8 12 18/.28);z-index:-1}
+.dp{position:absolute;width:var(--d);height:var(--d);box-shadow:inset 0 1px 0 rgb(255 255 255/.18)}
 .du,.dd{left:var(--d)}.dl,.dr{top:var(--d)}
 .du{top:0;border-radius:8px 8px 0 0;border-bottom:0}.dd{bottom:0;border-radius:0 0 8px 8px;border-top:0}
 .dl{left:0;border-radius:8px 0 0 8px;border-right:0}.dr{right:0;border-radius:0 8px 8px 0;border-left:0}
@@ -62,20 +64,28 @@ body:not([data-device=touch]) #pad{display:none}
 .du::after{border-bottom-color:currentColor;transform:translateY(-4px)}.dd::after{border-top-color:currentColor;transform:translateY(4px)}
 .dl::after{border-right-color:currentColor;transform:translateX(-4px)}.dr::after{border-left-color:currentColor;transform:translateX(4px)}
 /* les deux sticks, en bas, vers le centre */
-.stk{width:var(--sk);height:var(--sk);bottom:calc(10px + var(--sb));border-radius:50%;background:radial-gradient(closest-side,rgb(10 15 23/.62) 82%,rgb(226 236 247/.3) 84%,rgb(10 15 23/.4) 88%);display:grid;place-content:center;pointer-events:none}
-.knob{width:calc(var(--sk) * .5);height:calc(var(--sk) * .5);border-radius:50%;background:radial-gradient(circle at 50% 42%,#39475a 0 46%,#5d6d82 60%,#2b3747 100%);border:1.5px solid rgb(226 236 247/.5);display:grid;place-content:center;font-size:13px;font-weight:700;color:var(--mut)}
+.stk{width:var(--sk);height:var(--sk);bottom:calc(10px + var(--sb));border-radius:50%;background:radial-gradient(closest-side,rgb(4 7 11/.82) 0 60%,rgb(20 27 38/.76) 66%,rgb(186 204 226/.36) 80%,rgb(38 48 64/.72) 84%,rgb(10 14 22/.55) 96%,transparent);display:grid;place-content:center;pointer-events:none}
+.knob{position:relative;width:calc(var(--sk) * .54);height:calc(var(--sk) * .54);border-radius:50%;background:radial-gradient(circle at 50% 62%,#465369 0 18%,#252e3d 44%,#1b2230 52%,#7a8ba4 62%,#394559 66%,#1a212e 100%);border:1px solid rgb(226 236 247/.34);box-shadow:0 6px 0 rgb(3 5 9/.6),0 10px 16px rgb(0 0 0/.45),inset 0 1px 0 rgb(255 255 255/.3);display:grid;place-content:center;font-size:13px;font-weight:700;color:var(--mut)}
+.knob::before{content:"";position:absolute;inset:5%;border-radius:50%;border:3px dotted rgb(226 236 247/.26)}
 #stick{left:calc(var(--lx) + var(--sl))}
 #rstick{right:calc(var(--f) * 2.9 + 4px + var(--sr))}
 /* triangle, rond, croix, carré en losange à droite */
 #faces{right:calc(10px + var(--sr));bottom:var(--fb);width:calc(var(--f)*2.9);height:calc(var(--f)*2.9);pointer-events:none}
-.face{position:absolute;width:var(--f);height:var(--f);border-radius:50%;place-items:center;gap:1px}
+#faces::before{content:"";position:absolute;inset:calc(var(--f) * -.08);border-radius:50%;background:radial-gradient(closest-side,rgb(8 12 18/.1) 40%,rgb(8 12 18/.34) 78%,rgb(150 170 198/.2) 97%,transparent)}
+.face{position:absolute;width:var(--f);height:var(--f);border-radius:50%;place-items:center;gap:1px;background:radial-gradient(circle at 50% 24%,rgb(112 128 154/.92),rgb(36 45 61/.9) 52%,rgb(11 15 23/.92))}
+.face::before{content:"";position:absolute;inset:3px;border-radius:50%;border:1.5px solid var(--k);opacity:.34}
 .face svg{width:calc(var(--f)*.42);fill:none;stroke:var(--k);stroke-width:2.8;stroke-linejoin:round;stroke-linecap:round}
 .tri{--k:#4fe0b5;left:50%;top:0;translate:-50%}.cr{--k:#8db4ff;left:50%;bottom:0;translate:-50%}.sq{--k:#ff9bd2;left:0;top:50%;translate:0 -50%}.ci{--k:#ff6b75;right:0;top:50%;translate:0 -50%}
 .roll{width:calc(var(--f)*.78);height:calc(var(--f)*.78);top:0;--k:#ffd35a}.roll svg{width:calc(var(--f)*.34)}.face.roll small{font-size:13px}.rl{left:0}.rr{right:0}#pad.noroll .roll{display:none}
-.on{background:rgb(233 240 248/.92)!important;color:var(--bg);--k:currentColor}.on small{color:var(--bg)}
+.on{background:rgb(233 240 248/.94)!important;color:var(--bg);--k:currentColor}.on small{color:var(--bg)}
+.sh.on,.mid.on,.face.on{transform:translateY(3px);box-shadow:0 1px 0 rgb(4 6 10/.6),0 0 18px rgb(190 220 255/.7)}
+.dp.on{box-shadow:none;transform:translateY(1px)}.knob.on{color:var(--bg)}
+.face.on{background:var(--c)!important;box-shadow:0 1px 0 rgb(4 6 10/.6),0 0 22px 3px var(--c)}.face.on svg{stroke:var(--bg)}
+.tri{--c:#4fe0b5}.cr{--c:#8db4ff}.sq{--c:#ff9bd2}.ci{--c:#ff6b75}.roll{--c:#ffd35a}
 #pad>*,.face,#gauge{transition:opacity .25s}
 .replay .cr small{font-size:0}.replay .cr small::after{content:"passer";font-size:13px}
-.replay #pad>:not(#faces):not(.opt),.replay .face:not(.cr),.replay #gauge{opacity:0}
+.replay #pad>:not(#faces):not(.opt),.replay .face:not(.cr),.replay #gauge,.replay #faces::before{opacity:0}
+#body{display:none}
 @media(max-width:400px){.l1 small,.r1 small{display:none}}
 
 /* téléphone tenu droit : image en haut, la manette entière dessous */
@@ -84,7 +94,11 @@ body:not([data-device=touch]) #pad{display:none}
   body.playing[data-device=touch]{background:linear-gradient(#0c131d 52%,#1f2c3c 52%,#0c131d)}
   body.playing[data-device=touch] #view{bottom:48%}
   body.playing[data-device=touch] #pad{top:52%;--shy:calc(var(--h2) + var(--h1) + 22px);--fb:calc(100% - var(--shy) - var(--f) * 2.9)}
-  .l2,.r2{top:10px}.l1,.r1{top:calc(var(--h2) + 15px)}
+  .l2,.r2{top:10px}.l1,.r1{top:calc(var(--h2) + 16px)}
+  /* coque de la manette : sous l'image, pour que la jauge reste par-dessus */
+  body.playing[data-device=touch] #body{display:block;position:fixed;left:0;right:0;top:52%;bottom:0;pointer-events:none}
+  #shell{position:absolute;left:0;top:-2px;width:100%;height:calc(100% + 2px)}
+  #light{position:absolute;left:39%;right:39%;top:1px;height:4px;border-radius:0 0 4px 4px;background:var(--a);box-shadow:0 0 12px 2px var(--a)}
   #pad>.mid{top:calc(52% + 8px)}.share{right:calc(50% + 4px)}.opt{left:calc(50% + 4px)}
   [data-device=touch] #gauge{left:calc(50% - var(--g) / 2);bottom:auto;top:calc(52% + 46px)}
   body.rolls{--g:min(52px,13vw)}body.rolls[data-device=touch] #gauge{top:calc(52% + 42px)}
