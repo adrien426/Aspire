@@ -264,6 +264,7 @@ function tick(dt) {
     if (TUNE.boost === 'infini') c.boost = 100; else if (TUNE.boost === 'aucun') c.boost = 0; else if (TUNE.boost === 'recharge' && !c.boosting) c.boost = Math.min(100, c.boost + 10 * dt);
     for (const e of c.ev) {
       if (c.human) { if (e === 'jump') SND.tone(180, 0.14, 'triangle', 0.3, 420); if (e === 'dodge') SND.puff(0.3, 2400, 0.3, 300); if (e === 'land') SND.tone(110, 0.08, 'sine', 0.35, 60); if (e === 'reset') { toast('Pirouette rechargée'); SND.tone(700, 0.15, 'sine', 0.25, 1100); } }
+      if (e === 'bump') SND.crunch(hear(c.p)); if ((e === 'bump' || e === 'bumped') && c.human) { rumble(90, 0.8); G.shake = Math.max(G.shake || 0, 0.35); }
       if (e === 'dodge') fx.burst(c.p, 10, 5, GLOW[c.team], 0.3, 0.25); if (e === 'land' && c.p.y < 2) fx.smoke(_d.copy(c.p).setY(0.3), 5, 3, DUST, 0.5, 1, 0.25);
     }
     c.ev.length = 0;
@@ -275,7 +276,7 @@ function tick(dt) {
   if (!live) return;
   if (G.drill === 'voltige') return gateStep(dt);
   ball.step(dt);
-  if (ball.impact > 10) { SND.tone(150, 0.12, 'sine', Math.min(0.4, ball.impact / 110), 70); if (!ball.floor) { const n = arenaNormal(ball.p, _n); W.glassU.hit.value.set(ball.p.x - n.x * ball.r, ball.p.y - n.y * ball.r, ball.p.z - n.z * ball.r, 0); } }
+  if (ball.impact > 8) { SND.bounce(ball.impact, ball.floor, hear(ball.p)); if (!ball.floor) { const n = arenaNormal(ball.p, _n); W.glassU.hit.value.set(ball.p.x - n.x * ball.r, ball.p.y - n.y * ball.r, ball.p.z - n.z * ball.r, 0); } }
   for (const c of G.cars) { const s = hitBall(c, ball); if (s > 0) onTouch(c, s); }
   if (Math.abs(ball.p.z) > AR.L + ball.r) return goal(ball.p.z);
   if (G.drill) {
@@ -563,6 +564,7 @@ function play(dt) {
   if (G.phase !== 'replay') sync(dt);
 }
 const eV = new V3(), before = {};
+const hear = p => 1 / (1 + cam.position.distanceTo(p) / 70);
 function buttons() {
   // ce qui ne sert pas à conduire : croix, Share, Options
   const hit = k => PAD[k] > 0.5 && !(before[k] > 0.5), playing = !current && !G.demo && G.phase !== 'end';

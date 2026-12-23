@@ -323,7 +323,7 @@ function hitCars(a, b) {
   return null;
 }
 function bump(by, to, speed) {
-  if (by.bumpT > 0) return; by.bumpT = 0.25;
+  if (by.bumpT > 0) return; by.bumpT = 0.25; by.ev.push('bump'); to.ev.push('bumped');
   const uu = speed * 32;
   to.v.addScaledVector(_b.copy(by.v).normalize(), U(lut(to.grounded ? BUMP : BUMPAIR, uu)) * 0.6);
   to.v.y += U(lut(BUMPUP, uu)); to.jt = 0; to.grounded = false; to.holding = false;

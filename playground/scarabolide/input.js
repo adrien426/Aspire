@@ -152,6 +152,10 @@ const SND = {
   },
   tone(f, d = 0.15, type = 'sine', vol = 0.3, to = f, at = 0) { if (!this.ctx || !this.on) return; const A = this.ctx, t = A.currentTime + at, o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g).connect(this.out); o.start(t); o.stop(t + d); },
   hit(s) { const v = clamp(s / 40, 0.05, 1); this.tone(190, 0.2, 'sine', v * 0.8, 55); this.tone(900, 0.05, 'triangle', v * 0.25, 300); },
+  // rebond du ballon : sourd sur l'herbe, sec et sonore contre la verrière ; near baisse avec l'éloignement
+  bounce(v, floor, near) { const k = clamp(v / 45, 0.08, 1) * near; if (floor) { this.tone(125, 0.17, 'sine', 0.6 * k, 46); this.puff(0.08, 900, 0.22 * k, 200); } else { this.tone(330, 0.24, 'triangle', 0.26 * k, 140); this.tone(1150, 0.1, 'sine', 0.08 * k, 640); this.puff(0.16, 3400, 0.34 * k, 500); } },
+  // choc entre deux voitures
+  crunch(near) { this.tone(95, 0.2, 'square', 0.13 * near, 42); this.tone(520, 0.07, 'sawtooth', 0.08 * near, 160); this.puff(0.22, 2200, 0.42 * near, 150); },
   // souffle : bruit filtré, pour les explosions et les pirouettes
   puff(d = 0.5, f = 900, vol = 0.4, to = 80) { if (!this.ctx || !this.on) return; const A = this.ctx, t = A.currentTime, s = A.createBufferSource(), l = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.noise; l.type = 'lowpass'; l.frequency.setValueAtTime(f, t); l.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(l).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + d); },
   // corne de stade puis arpège
