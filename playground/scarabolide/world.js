@@ -216,7 +216,14 @@ function buildWorld(scene, renderer) {
     // portique : cadre sombre à pans coupés et filet lumineux
     const { GW, GH } = AR, pr = (x, y, c) => [[-x, 0], [-x, y - c], [-x + c, y], [x - c, y], [x, y - c], [x, 0]].map(p => new THREE.Vector2(...p)), sh = new THREE.Shape(pr(GW + 4.2, GH + 3.8, 4.6)); sh.holes.push(new THREE.Path(pr(GW + 1.1, GH + 0.9, 0.2).reverse()));
     const pg = new THREE.ExtrudeGeometry(sh, { depth: 1.4, bevelEnabled: true, bevelSize: 0.17, bevelThickness: 0.17, bevelSegments: 2 }), por = new THREE.Mesh(pg, S({ color: lin(0x1b1d22), roughness: 0.35, metalness: 0.7 })); por.position.z = 0.34; por.castShadow = true; G.add(por);
-    const lsh = new THREE.Shape(pr(GW + 2.9, GH + 2.5, 3.8)); lsh.holes.push(new THREE.Path(pr(GW + 2.55, GH + 2.15, 3.65).reverse())); const lme = new THREE.Mesh(new THREE.ShapeGeometry(lsh), lm); lme.position.z = 0.12; lm.side = D; G.add(lme);
+    // large bandeau lumineux dans le cadre, et liseré sur l'arête extérieure
+    lm.side = D;
+    for (const [out, inn, z] of [[pr(GW + 3.5, GH + 3.1, 4.3), pr(GW + 1.9, GH + 1.6, 3.4), 0.12], [pr(GW + 4.55, GH + 4.15, 4.8), pr(GW + 4.15, GH + 3.75, 4.65), 0.1]]) { const l = new THREE.Shape(out); l.holes.push(new THREE.Path(inn.reverse())); const m = new THREE.Mesh(new THREE.ShapeGeometry(l), lm); m.position.z = z; G.add(m); }
+    // halo autour du cadre : la cage se lit de l'autre bout du terrain
+    const hi = pr(GW + 4.5, GH + 4.1, 4.75), ho = pr(GW + 9.5, GH + 8.6, 7), hp = [], hc = [], hx = [], glow = lin(t.glow);
+    for (let k = 0; k < hi.length; k++) { hp.push(hi[k].x, hi[k].y, 0.06, ho[k].x, k === 0 || k === hi.length - 1 ? 0 : ho[k].y, 0.06); hc.push(glow.r * 0.55, glow.g * 0.55, glow.b * 0.55, 0, 0, 0); if (k) hx.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k); }
+    const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3)); hg.setIndex(hx);
+    const hm = new THREE.Mesh(hg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: D, fog: false })); G.add(hm);
     G.position.z = s * AR.L; if (s < 0) G.rotation.y = Math.PI; scene.add(G); w.goals.push({ lm, base: lin(t.glow, 3), s });
   }
 

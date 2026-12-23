@@ -391,7 +391,8 @@ function camera(dt) {
     const end = G.phase === 'end', a = end ? Math.sin(clockT * 0.3) * 0.2 : HERO.yaw, trio = end && G.win.length > 1, R = trio ? tall ? 27 : OFF.tx < -w * 0.27 ? 21 : 17 : tall ? 14.5 : 10.8, y = trio ? 3.6 : 2.3;
     cam.position.set(Math.sin(a) * R, y, Math.cos(a) * R); cam.lookAt(0, end ? 1.5 : 0.95, 0); cam.setViewOffset(w, h, OFF.x, OFF.y, w, h); setFov(tall ? 46 : 36); camSnap = false; return;
   }
-  if (cam.view?.enabled) cam.clearViewOffset();
+  // au tactile en paysage, l'image remonte un peu : la voiture reste au-dessus du compteur
+  if (device === 'touch' && !tall && G.phase !== 'replay') { const w = $('view').clientWidth, h = $('view').clientHeight; cam.setViewOffset(w, h, 0, h * 0.05, w, h); } else if (cam.view?.enabled) cam.clearViewOffset();
   if (G.phase === 'replay') {
     const b = ballM.position, s = G.rside, m = G.scorer?.mesh; setFov(tall ? 70 : 52);
     if (G.rcam === 1 && m) { const d = _a.copy(b).sub(m.position).setY(0).normalize(); cp.copy(m.position).addScaledVector(d, -10); cp.y += 3.4; if (camSnap) cam.position.copy(cp); else cam.position.lerp(cp, 1 - Math.exp(-6 * dt)); }
@@ -445,8 +446,8 @@ function camera(dt) {
   if (gap > most) look.copy(cam.position).addScaledVector(toLook.applyAxisAngle(_c.crossVectors(toLook, toCar).normalize(), gap - most), 10);
   const need = bc && !turned ? Math.acos(clamp(toCar.dot(_b.copy(focus).sub(cam.position).normalize()), -1, 1)) * 57.3 * 1.3 : 0;
   if (G.phase === 'count' && G.intro > 0) { const t = 1 - G.intro / 2.8, e = t * t * (3 - 2 * t); cam.position.lerpVectors(_a.set(105, 46, 34), cp, e); look.lerp(_a.set(-20, 10, -95), 1 - Math.min(1, e * 1.25)); }
-  // champ vertical correspondant au réglage, exprimé comme dans le genre : horizontal sur un écran 16:9
-  const fv = 2 * Math.atan(Math.tan(SET.fov * Math.PI / 360) * 9 / 16) * 180 / Math.PI, base = tall ? Math.min(92, fv * 1.12) : fv;
+  // champ vertical correspondant au réglage, exprimé comme dans le genre : horizontal sur un écran 16:9 ; sur un écran de téléphone plus large, on resserre pour que buts et voitures gardent leur présence
+  const fv = 2 * Math.atan(Math.tan(SET.fov * Math.PI / 360) / Math.max(16 / 9, cam.aspect * 0.97)) * 180 / Math.PI, base = tall ? Math.min(92, fv * 1.12) : fv;
   cam.lookAt(look); const v = clamp((c.v.length() - 45) / 25, 0, 1); setFov(lerp(cam.fov, Math.max(base + (calm ? 0 : v * 3 + (c.boosting ? 4 : 0)), Math.min(need, base + 8)), camSnap ? 1 : 1 - Math.exp(-5 * dt))); shake(dt); camSnap = false;
 }
 function shake(dt) { if (!calm && SET.shake && G.shake > 0.01) { cam.position.x += rnd(G.shake * 0.4); cam.position.y += rnd(G.shake * 0.4); } G.shake *= Math.exp(-6 * dt); }
