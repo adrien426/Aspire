@@ -50,6 +50,7 @@ body:not([data-device=touch]) #pad{display:none}
 .face{position:absolute;width:var(--f);height:var(--f);border-radius:50%;place-items:center;gap:1px}
 .face svg{width:calc(var(--f)*.42);fill:none;stroke:var(--k);stroke-width:2.8;stroke-linejoin:round;stroke-linecap:round}
 .tri{--k:#4fe0b5;left:50%;top:0;translate:-50%}.cr{--k:#8db4ff;left:50%;bottom:0;translate:-50%}.sq{--k:#ff9bd2;left:0;top:50%;translate:0 -50%}.ci{--k:#ff6b75;right:0;top:50%;translate:0 -50%}
+.roll{width:calc(var(--f)*.78);height:calc(var(--f)*.78);top:0;--k:#ffd35a}.roll svg{width:calc(var(--f)*.34)}.face.roll small{font-size:13px}.rl{left:0}.rr{right:0}#pad.noroll .roll{display:none}
 .on{--k:currentColor}
 #pad>*,.face,#gauge{transition:opacity .25s}
 .replay .cr small{font-size:0}.replay .cr small::after{content:"passer";font-size:13px}
@@ -103,6 +104,8 @@ input[type=range]{width:100%;height:40px;accent-color:var(--b)}.rg{display:flex;
 summary{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer}summary::before{content:"▸"}[open]>summary::before{content:"▾"}summary::-webkit-details-marker{display:none}details>button{width:100%;margin-bottom:8px}
 .chk{display:flex;gap:10px;align-items:center;min-height:42px;font-weight:600}.chk input{width:22px;height:22px;accent-color:var(--b)}
 #fail,#load{position:fixed;inset:0;z-index:20;display:grid;place-content:center;padding:24px;background:var(--bg);text-align:center;font-weight:600}
+
+@media(max-width:600px) and (orientation:landscape){#score .tn{display:none}#score b{width:54px}}
 
 /* portrait : la voiture en haut, le panneau en bas */
 @media (orientation:portrait) and (max-width:700px){

@@ -9,11 +9,13 @@ document.body.dataset.device = device;
 {
   const pad = document.getElementById('pad'), base = document.getElementById('stick'), knob = document.getElementById('knob');
   const btns = [...pad.querySelectorAll('[data-b]')], T = PADSRC.touch, ptr = new Map(); let boxes = [];
-  const measure = () => { boxes = btns.map(e => { const r = e.getBoundingClientRect(); return { e, k: e.dataset.b, x: r.left + r.width / 2, y: r.top + r.height / 2, hw: r.width / 2, hh: r.height / 2, round: e.classList.contains('face') }; }); };
+  const measure = () => { boxes = btns.filter(e => e.offsetParent !== null || getComputedStyle(e).display !== 'none').map(e => { const r = e.getBoundingClientRect(); return { e, k: e.dataset.b, x: r.left + r.width / 2, y: r.top + r.height / 2, hw: r.width / 2, hh: r.height / 2, round: e.classList.contains('face') }; }); };
   const inside = (b, x, y) => b.round ? Math.hypot(x - b.x, y - b.y) < b.hw * 1.46 : // les zones se chevauchent : un pouce entre rond et croix presse les deux
      Math.abs(x - b.x) < b.hw + 8 && Math.abs(y - b.y) < b.hh + 8;
   const update = () => {
-    for (const b of boxes) { let on = false; for (const p of ptr.values()) if (!p.stick && !p.look && inside(b, p.x, p.y)) on = true; if (T[b.k] !== +on) { T[b.k] = +on; b.e.classList.toggle('on', on); if (on && window.SET?.vib && navigator.vibrate) navigator.vibrate(8); } }
+    const now = {}; // L1 et R1 existent en double (en haut et près du pouce) : l'un ou l'autre suffit
+    for (const b of boxes) { let on = false; for (const p of ptr.values()) if (!p.stick && !p.look && inside(b, p.x, p.y)) on = true; b.e.classList.toggle('on', on); now[b.k] = now[b.k] || on; }
+    for (const k in now) if (T[k] !== +now[k]) { T[k] = +now[k]; if (now[k] && window.SET?.vib && navigator.vibrate) navigator.vibrate(8); }
   };
   const stick = p => {
     const R = base.offsetWidth * 0.42; let dx = p.x - p.ox, dy = p.y - p.oy; const m = Math.hypot(dx, dy);

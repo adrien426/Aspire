@@ -8,6 +8,8 @@ L'arène, le ballon, les vitesses, les sauts, les pirouettes et le boost reprenn
 
 ## Réglages
 
+Au doigt, deux boutons ronds L1 et R1 près du pouce permettent de faire des tonneaux en boostant ; l'entraînement Voltige (anneaux en l'air) sert à les travailler.
+
 Les valeurs par défaut sont celles, courantes, des joueurs confirmés du genre (champ de vision 110, distance 270, hauteur 110, angle −4, sans tremblement). Caméra, sensibilités, zones mortes, taille et opacité des boutons tactiles se règlent dans le jeu. L'écran Match propose des options spéciales (boost, gravité, ballon, démolitions, vitesse, limite de buts) ; un match ainsi modifié ne compte pas pour le rang.
 
 ## Lancer
