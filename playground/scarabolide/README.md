@@ -1,0 +1,36 @@
+# Scarabolide
+
+Jeu 3D de football en voitures à boost, jouable au téléphone (manette tactile ✕ ○ □ △, L1 L2 R1 R2), au clavier ou à la manette. Univers, voitures, stade et code originaux.
+
+## Lancer
+
+Pages statiques, sans compilation. three.js et les polices viennent d'un CDN.
+
+```bash
+cd playground/scarabolide
+python3 -m http.server 8080
+```
+
+Dans une application Blazor, copier le dossier dans `wwwroot/scarabolide` et créer un lien vers `scarabolide/index.html`.
+
+## Fichiers
+
+| Fichier | Rôle |
+| --- | --- |
+| `physics.js` | Arène, ballon, voitures, collisions, prédiction de trajectoire (pas fixe de 120 Hz, sans dépendance au rendu) |
+| `bots.js` | Adversaires et coéquipiers ; la table `LEVELS` règle la difficulté |
+| `cars.js` | Les cinq voitures : carrosserie, peinture, jantes, animation |
+| `world.js` | Stade, ciel, montagnes, public, pelouse, éclairage |
+| `fx.js` | Particules, traînées, explosions, post-traitement |
+| `input.js` | Tactile, clavier, manette et sons |
+| `game.js` | Match, entraînements, ralentis, caméra, menus, boucle principale |
+| `assets.js` | Ballon, encodé dans le fichier |
+| `models.js` | But, filet, chalets et pelouse, construits par le code. Pour utiliser d'autres modèles, remplacer les entrées `cage`, `filet`, `chalet`, `vitres` et `turf` de `ASSETS` |
+
+Les réglages de conduite sont dans `TUNE`, les gabarits dans `CHASSIS` (`physics.js`).
+
+## Crédits
+
+- Ballon : d'après « [Perfect Football / Soccer ball](https://sketchfab.com/3d-models/perfect-football-soccer-ball-b6e6a061f91c477db1a6acb6c0637dd6) » de [anDDDres](https://sketchfab.com/anDDDres), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr), recentré et compressé.
+- Tout le reste (voitures, stade, buts, chalets, pelouse, sons) est construit par le code.
+- Moteur : [three.js](https://threejs.org) r128, licence MIT. Polices : Barlow et Barlow Condensed, licence OFL.
