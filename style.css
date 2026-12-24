@@ -114,7 +114,7 @@ body:not([data-device=touch]) #pad{display:none}
 .screen{position:fixed;inset:0;z-index:10;overflow-y:auto;padding:calc(12px + var(--st)) calc(16px + var(--sr)) calc(12px + var(--sb)) calc(20px + var(--sl));display:flex;pointer-events:none}
 #home{background:linear-gradient(90deg,rgb(8 13 20/.8),rgb(8 13 20/.4) 36%,transparent 62%)}
 .panel{pointer-events:auto;position:relative;max-height:100%;overflow-y:auto;margin:auto 0;width:min(400px,100%);background:rgb(12 19 29/.84);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);padding:20px 22px;clip-path:polygon(0 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%)}
-.panel.mid{width:min(520px,100%)}@media(min-width:700px){#end .panel{width:min(440px,100%)}}.panel.wide{width:min(780px,100%)}
+.panel.md{width:min(520px,100%)}@media(min-width:700px){#end .panel{width:min(440px,100%)}}.panel.wide{width:min(780px,100%)}
 .panel.bare{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;clip-path:none;padding:0}
 @media(min-width:900px){.screen{padding-left:5vw}}
 h1{font-size:clamp(52px,15vmin,104px);font-weight:800;font-style:italic;text-transform:uppercase;line-height:.86;letter-spacing:-.01em;margin:0 0 18px;text-shadow:0 2px 24px rgb(0 0 0/.45)}
@@ -169,3 +169,43 @@ body.paused #score,body.paused #info{display:none}
 .mvp{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.06em;background:var(--b);color:var(--dk);padding:1px 5px;margin-left:4px;vertical-align:1px}
 @media(min-width:700px){#drills{display:grid;grid-template-columns:1fr 1fr;gap:6px}#drills button{margin:0}}
 .note.install{min-height:0;margin-top:0!important}@media(display-mode:fullscreen),(display-mode:standalone){.install{display:none}}
+/* accueil : « Apprendre à jouer » à côté de « Jouer » tant qu'on n'a jamais joué */
+.gorow{display:flex;gap:6px;align-items:stretch}.gorow .go{flex:1}.gorow .alt{flex:0 0 auto;width:auto;background:var(--b);color:var(--dk)}.gorow .alt:hover{background:#ffd04d}
+.bare .gorow .alt{font-size:26px;padding:9px 16px}
+/* tutoriel : la consigne sous le score, le bouton à presser qui clignote */
+#coach{position:fixed;z-index:5;top:calc(8px + var(--st));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:min(540px,100vw - var(--sw) * 2 - 44px);padding:6px 8px 8px 14px;background:rgb(12 19 29/.88);border-left:4px solid var(--b)}
+#coach b{display:block;font:700 15px/1.2 "Barlow Condensed","Arial Narrow",Arial,sans-serif;color:var(--b);text-transform:uppercase;letter-spacing:.04em}
+#coach p{margin:2px 0 0;font-weight:600;font-size:15px;line-height:1.25}
+#coach button{flex:none;margin-left:auto;min-height:40px;padding:4px 12px;font-size:14px}
+body:not([data-device=touch]) #coach{max-width:min(620px,94vw)}
+body.paused #coach{display:none}
+body.tuto #info,body.tuto #score{display:none}body.tuto #feed{top:calc(92px + var(--st))}
+body.tuto #pad>.share{display:none}body.tuto #pad>.opt{left:auto;right:calc(10px + var(--sr))}
+.hint{animation:hint .9s ease-in-out infinite}
+@keyframes hint{50%{filter:drop-shadow(0 0 9px var(--b)) drop-shadow(0 0 3px var(--b)) brightness(1.6)}}
+@media(prefers-reduced-motion:reduce){.hint{animation:none;filter:drop-shadow(0 0 6px var(--b)) brightness(1.5)}}
+@media(orientation:portrait) and (max-width:700px){#coach,body:not([data-device=touch]) #coach{width:calc(100vw - 20px);max-width:none}body.tuto #feed{top:calc(104px + var(--st))}body.tuto #pad>.opt{right:auto;left:calc(50% - 31px)}}
+/* petits écrans couchés : accueil sans défilement, consigne plus serrée, bilan à côté de la voiture */
+@media(max-height:340px) and (orientation:landscape){
+  h1{font-size:46px;margin-bottom:6px}.panel.bare{width:min(400px,62vw)}.bare .go{font-size:24px;padding:4px 14px;margin:4px 0}.bare .gorow .alt{font-size:20px;padding:4px 10px}nav button{min-height:38px;font-size:17px;padding:4px 14px}
+  #coach p{font-size:13.5px}
+}
+@media(max-width:699px) and (orientation:landscape){#end .panel{width:min(420px,66vw)}}
+body.paused #gauge{display:none}
+@media(max-width:600px){.row button{font-size:14px;padding:8px 2px}}
+#fpsv{position:fixed;z-index:5;top:calc(2px + var(--st));left:calc(6px + var(--sl));font-size:11px;font-weight:600;color:var(--mut);text-shadow:0 1px 3px #000;pointer-events:none}
+@media(orientation:portrait) and (max-width:700px){#fpsv{left:auto;right:calc(6px + var(--sr))}}
+body:not([data-device=touch]) #fpsv{top:auto;bottom:4px}
+/* les boutons d'action restent au bas du panneau, même quand il faut faire défiler */
+#settings .panel>[data-back],#help .panel>[data-back],#garage .panel>[data-back]{position:sticky;bottom:0;top:auto;right:auto;z-index:2;width:100%;margin-top:8px;box-shadow:0 0 0 7px rgb(12 19 29/.95)}
+.foot{position:sticky;bottom:0;z-index:2;display:flex;gap:8px;align-items:stretch;margin-top:8px;background:rgb(12 19 29/.97);box-shadow:0 0 0 7px rgb(12 19 29/.97)}
+.foot .go{flex:1;margin:0;font-size:24px}.foot>button:not(.go){flex:none}
+#pause .foot{flex-direction:column;gap:6px}#pause .foot .go{flex:none}
+body.paused #big,body.paused #feed,body.paused #chat{display:none}
+@media(orientation:portrait) and (max-width:700px){#train .panel>[data-back]{position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 7px rgb(12 19 29/.95)}}
+@media(max-height:460px) and (orientation:landscape){
+  .foot{margin-top:6px}.foot .go{min-height:44px;font-size:22px}
+  #settings .panel>[data-back],#help .panel>[data-back],#garage .panel>[data-back]{display:block;width:auto;min-height:40px;margin:6px 0 0 auto}
+  #pause .foot .go{min-height:40px}#pause .row button{min-height:40px}
+  #pause h2{float:left;margin:0 12px 0 0;font-size:24px;line-height:28px}.pscore{font-size:19px;margin:0 0 2px!important}#pause table{clear:both}th,td{padding:2px 4px;font-size:13.5px}
+}

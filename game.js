@@ -25,7 +25,7 @@ const QUAL = [
 // réglages conseillés : ceux, courants, des joueurs confirmés du genre (champ 110, recul 270, hauteur 110, angle -4, sans tremblement)
 const CFG = { fov: 110, dist: 270, height: 110, angle: -4, stiff: 0.45, swivel: 5, trans: 1.2, shake: false, sens: 1.2, airSens: 1.2, dz: 0.08, dzDodge: 0.5, btnSize: 100, btnOpa: 100, rollKeys: false, auto: true };
 const RULES = { goals: '0', mBoost: 'normal', mPower: '1', mGrav: '1', mSize: '1', mWeight: '1', mBounce: '0.6', mDemo: 'normal', mSpeed: '1' };
-const DEF = { v: 5, size: '2', level: 'normal', time: '5', mood: 'auto', car: 'cetoine', livery: 'course', accent: 'ivoire', rim: 'cinq', finish: 'metal', quality: 'auto', ...CFG, ...RULES, sound: true, vib: true, ballcam: true };
+const DEF = { v: 5, size: '2', level: 'normal', time: '5', mood: 'auto', car: 'cetoine', livery: 'course', accent: 'ivoire', rim: 'cinq', finish: 'metal', quality: 'auto', fps: false, ...CFG, ...RULES, sound: true, vib: true, ballcam: true };
 const SAVED = store.get('set', {}); if (!(SAVED.v >= 2)) delete SAVED.time; if (!(SAVED.v >= 3)) delete SAVED.sens; if (!(SAVED.v >= 4)) delete SAVED.rollKeys; if (!(SAVED.v >= 5) && SAVED.finish === 'vernis') delete SAVED.finish; // d'anciens réglages ne masquent pas les nouvelles valeurs conseillées
 const SET = window.SET = { ...DEF, ...SAVED, v: 5 };
 for (const [k, o] of Object.entries({ car: CHASSIS, livery: LIVERY, accent: ACCENTS, rim: RIMS, finish: FINISH, level: LEVELS, mood: SKIES })) if (!(SET[k] in o)) SET[k] = DEF[k];
@@ -40,6 +40,7 @@ function rules(std) {
 const PROF = store.get('prof', { elo: 300, m: 0, w: 0, but: 0, tir: 0, passe: 0, arret: 0, demo: 0, best: 0, rings: 0, slalom: 0 });
 const RANKS = ['Bronze', 'Argent', 'Or', 'Platine', 'Diamant', 'Maître', 'Grand maître', 'Légende de la Ruche'];
 const DRILLS = {
+  tuto: { name: 'Apprendre à jouer', note: 'Les commandes une à une, environ 2 minutes' },
   libre: { name: 'Entraînement libre', note: 'Boost infini, terrain pour toi seul' },
   tirs: { name: 'Tirs au sol', note: '10 ballons à cadrer, 9 secondes chacun' },
   aeriens: { name: 'Aériens', note: '10 ballons en l’air à reprendre de volée' },
@@ -62,6 +63,8 @@ const QUICK = {
   down: ['Excuses', { up: 'Oups…', left: 'Désolé !', right: 'Pour moi.', down: 'Pas grave !' }]
 };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, coarse = matchMedia('(pointer:coarse)').matches;
+// Safari sur iPhone et iPad annonce toujours 2 cœurs : ce nombre n'y dit rien de la puissance
+const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 // ---------- scène ----------
 const renderer = (() => { try { return new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' }); } catch (e) { $('fail').hidden = false; $('load').remove(); throw e; } })();
@@ -83,13 +86,18 @@ function applyQ(l) {
   s.castShadow = !!q.sh; if (q.sh && s.shadow.mapSize.x !== q.sh) { s.shadow.mapSize.set(q.sh, q.sh); s.shadow.map?.dispose(); s.shadow.map = null; }
   W.tufts.visible = q.tuft > 0; W.tufts.geometry.instanceCount = q.tuft; W.crowd.geometry.instanceCount = Math.floor(W.crowdN * q.crowd); W.trees.count = Math.floor(W.trees.instanceMatrix.count * q.tree); resize();
 }
-const pickQ = () => applyQ(SET.quality === 'auto' ? coarse ? (navigator.hardwareConcurrency || 8) <= 4 ? 1 : 2 : 3 : clamp(+SET.quality, 0, 3));
+const pickQ = () => applyQ(SET.quality === 'auto' ? coarse ? !apple && (navigator.hardwareConcurrency || 8) <= 4 ? 1 : 2 : 3 : clamp(+SET.quality, 0, 3));
 function watchPerf(dt) {
   if (SET.quality !== 'auto' || PERF.stop || dt > 0.25 || document.hidden) return; PERF.n++; PERF.t += dt; if (PERF.t < 1.5) return;
   const fps = PERF.n / PERF.t, l = PERF.lvl, capped = f => f > 28.5 && f < 31; PERF.n = PERF.t = 0;
   // bridé à 30 images par seconde (économie d'énergie) : baisser la qualité n'y change rien, on la rétablit
   if (capped(PERF.was) && capped(fps)) { PERF.stop = true; return applyQ(l + 1); }
   PERF.was = 0; PERF.bad = fps < 45 ? PERF.bad + 1 : 0; if (PERF.bad >= 2 && l > 0) { applyQ(l - 1); PERF.was = fps; }
+}
+const FPS = { n: 0, t: 0 };
+function showFps(dt) {
+  const e = $('fpsv'); e.hidden = !SET.fps; if (!SET.fps || dt > 1) return;
+  FPS.n++; FPS.t += dt; if (FPS.t >= 0.5) { e.textContent = `${Math.round(FPS.n / FPS.t)} images/s · ${QUAL[PERF.lvl].name}`; FPS.n = FPS.t = 0; }
 }
 function resize() {
   const w = $('view').clientWidth, h = $('view').clientHeight; if (!w || !h) return;
@@ -128,7 +136,7 @@ function nameTag(name, team) {
 function clearCars() { for (const c of G.cars) { scene.remove(c.mesh, c.blob, c.flare); freeCar(c.mesh); for (const m of [c.blob, c.flare]) { m.geometry.dispose(); m.material.dispose(); } if (c.tag) { scene.remove(c.tag); c.tag.material.map.dispose(); c.tag.material.dispose(); } } G.cars = []; }
 
 function setup(o) {
-  clearCars(); fx.clear(); rb.clear(); boom.t = 2.9; showGates(false);
+  clearCars(); fx.clear(); rb.clear(); boom.t = 2.9; showGates(false); tutoHide(); document.body.classList.toggle('tuto', o.drill === 'tuto');
   rules(o.drill || o.demo); ball.r = TUNE.ballR; ballM.scale.setScalar(ball.r); ringM.scale.setScalar(ball.r);
   Object.assign(G, { score: [0, 0], demo: !!o.demo, drill: o.drill || null, over: false, touches: [], rec: [], paused: false, clock: +SET.time * 60, timed: +SET.time > 0, cap: o.drill || o.demo ? 0 : +SET.goals, rated: !special(), last: o, n: 0, ok: 0, save: null, win: [], shake: 0 });
   if (o.demo) { me = null; G.phase = 'menu'; ball.p.set(-5.2, ball.r, -9.5); ball.v.set(0, 0, 0); ballM.visible = true; for (const p of PADS) p.t = 0; hero(); W.drawAds(); W.drawScreen({}); setSky(); camSnap = true; return; }
@@ -140,7 +148,7 @@ function setup(o) {
   }
   me = G.cars[0]; big(); $('feed').textContent = $('chat').textContent = ''; W.drawAds();
   if (o.drill) drillNext(); else { G.intro = calm || o.keep ? 0 : 2.8; kickoff(); if (G.intro) big('', `${TEAMS[0].name} contre ${TEAMS[1].name}, stade La Ruche`); }
-  if (device === 'touch' && !store.get('hint', {}).pad) { store.set('hint', { pad: 1 }); setTimeout(() => toast('L1 et R1 en haut : tonneaux. La croix : messages', 4500), 1500); }
+  if (device === 'touch' && !o.drill && !store.get('hint', {}).pad) { store.set('hint', { ...store.get('hint', {}), pad: 1 }); setTimeout(() => toast('L1 et R1 en haut : tonneaux. La croix : messages', 4500), 1500); }
   hud(true); renderer.compile(scene, cam);
 }
 // engagements : deux en diagonale, deux en retrait, un au fond (côté -z ; l'autre équipe en symétrie centrale)
@@ -195,6 +203,7 @@ function gateStep(dt) {
 }
 function drillNext() {
   const c = me, r = (a, b) => a + Math.random() * (b - a), d = G.drill;
+  if (d === 'tuto') return G.n < TUTO.length ? tutoBegin() : finish();
   if (d === 'voltige' || d === 'conduite') {
     G.n = G.ok = G.t0 = 0; G.phase = 'play'; G.wait = 0; G.kick = false; G.rec.length = 0; ballM.visible = false; ball.p.set(0, -60, 0); ball.v.set(0, 0, 0); c.reset(0, d === 'voltige' ? -100 : -125, 0); c.boost = 100; c.mesh.visible = true; HC.scr = ''; showGates(true); camSnap = true; return;
   }
@@ -222,7 +231,7 @@ function onTouch(c, s) {
     const p = _d.copy(c.p).lerp(ball.p, 0.5); SND.hit(hard); fx.burst(p, Math.min(26, 4 + hard * 0.8 | 0), 7 + hard * 0.45, WHITE, 0.35, 0.3, 0.04, 14); if (hard > 14) { fx.emit(p.x, p.y, p.z, 0, 0, 0, WHITE, 0.16, 2.2, 6.5, Math.min(0.9, hard / 34)); fx.smoke(p, 4, 3.5, SMOKE, 0.5, 1.6, 0.2); }
     if (c.human) { G.shake = Math.min(0.5, hard / 70); rumble(Math.min(35, hard) | 0, clamp(hard / 30, 0.2, 1)); }
   }
-  G.kick = false; c.st.touche++;
+  G.kick = false; c.st.touche++; if (G.tuto) { G.tuto.touched = true; G.tuto.frozen = false; }
   const flip = c.u.y < -0.35; G.lastTouch = { c, y: c.p.y, z: c.p.z, air: !c.grounded, flip };
   if (c.human && !c.grounded && c.p.y > 8 && G.t - (c.medalT ?? -9) > 2) { c.medalT = G.t; medal(flip ? 'Retourné' : 'Touche aérienne', 10); }
   const l = G.touches[G.touches.length - 1];
@@ -246,6 +255,7 @@ function afterTouch() {
 function goal(z) {
   const team = z > 0 ? 0 : 1, side = Math.sign(z); rumble(380, 1);
   if (G.drill !== 'arrets') explode(ball.p, team, side);
+  if (G.drill === 'tuto') return tutoGoal(team);
   if (G.drill && G.drill !== 'libre') { ballM.visible = false; return drillEnd(G.drill === 'arrets' ? false : team === 0); }
   G.score[team]++;
   const mine = G.touches.filter(t => t.c.team === team), last = mine[mine.length - 1], prev = [...mine].reverse().find(t => last && t.c !== last.c && last.t - t.t < 6);
@@ -287,12 +297,13 @@ function tick(dt) {
   for (const c of G.cars) {
     if (c.dead > 0) { c.dead -= dt; if (c.dead <= 0) { const s = Math.sign(homeZ(c)); c.reset(pick([-84, -72, 72, 84]), s * 144, s > 0 ? Math.PI : 0); c.boost = 33; c.mesh.visible = true; if (c.human) camSnap = true; } continue; }
     if (c.human) humanInput(c); else if (live) botThink(c, G.cars, ball, SET.level, dt, G.kick); else c.in = noInput();
-    const flying = G.drill === 'libre' || !!course();
+    const flying = G.drill === 'libre' || G.drill === 'tuto' || !!course();
     c.step(dt, flying && c.human);
     // tonneau : un tour complet sur l'axe, hors pirouette
     if (c.human) { if (c.grounded) c.rollA = c.rolls = 0; else { if (c.spun >= 2 * Math.PI) c.rollA += c.w.dot(c.f) * dt; if (Math.abs(c.rollA) >= 2 * Math.PI) { c.rollA -= Math.sign(c.rollA) * 2 * Math.PI; medal(++c.rolls > 1 ? `Tonneau ×${c.rolls}` : 'Tonneau', 0); } } }
     if (TUNE.boost === 'infini') c.boost = 100; else if (TUNE.boost === 'aucun') c.boost = 0; else if (TUNE.boost === 'recharge' && !c.boosting) c.boost = Math.min(100, c.boost + 10 * dt);
     for (const e of c.ev) {
+      if (c.human && G.tuto) G.tuto.ev[e] = true;
       if (c.human) { if (e === 'jump') SND.tone(180, 0.14, 'triangle', 0.3, 420); if (e === 'dodge') SND.puff(0.3, 2400, 0.3, 300); if (e === 'land') SND.tone(110, 0.08, 'sine', 0.35, 60); if (e === 'reset') { toast('Pirouette rechargée'); SND.tone(700, 0.15, 'sine', 0.25, 1100); } }
       if (e === 'bump') SND.crunch(hear(c.p)); if ((e === 'bump' || e === 'bumped') && c.human) { rumble(90, 0.8); G.shake = Math.max(G.shake || 0, 0.35); }
       if (e === 'dodge') fx.burst(c.p, 10, 5, GLOW[c.team], 0.3, 0.25); if (e === 'land' && c.p.y < 2) fx.smoke(_d.copy(c.p).setY(0.3), 5, 3, DUST, 0.5, 1, 0.25);
@@ -305,10 +316,14 @@ function tick(dt) {
   while (wrecked.length) { const by = wrecked.pop(), v = wrecked.pop(); if (v.dead <= 0) demolish(v, by); }
   if (!live) return;
   if (course()) return gateStep(dt);
-  ball.step(dt);
-  if (ball.impact > 8) { SND.bounce(ball.impact, ball.floor, hear(ball.p)); if (!ball.floor) { const n = arenaNormal(ball.p, _n); W.glassU.hit.value.set(ball.p.x - n.x * ball.r, ball.p.y - n.y * ball.r, ball.p.z - n.z * ball.r, 0); } }
+  // au tutoriel, le ballon peut être absent ou attendre, immobile, qu'on le touche
+  if (!G.tuto || (G.tuto.ball && !G.tuto.frozen)) {
+    ball.step(dt);
+    if (ball.impact > 8) { SND.bounce(ball.impact, ball.floor, hear(ball.p)); if (!ball.floor) { const n = arenaNormal(ball.p, _n); W.glassU.hit.value.set(ball.p.x - n.x * ball.r, ball.p.y - n.y * ball.r, ball.p.z - n.z * ball.r, 0); } }
+  }
   for (const c of G.cars) { const s = hitBall(c, ball); if (s > 0) onTouch(c, s); }
   if (Math.abs(ball.p.z) > AR.L + ball.r) return goal(ball.p.z);
+  if (G.tuto) return tutoTick(dt);
   if (G.drill) {
     G.t0 += dt;
     if (G.drill !== 'libre' && G.t0 > (G.drill === 'arrets' ? 4.5 : 9)) drillEnd(G.drill === 'arrets');
@@ -324,10 +339,15 @@ function tick(dt) {
 function extra() { G.over = 'extra'; G.clock = 0; kickoff(); toast('Prolongation : le prochain but gagne', 3500); }
 const table = () => `<table><thead><tr><th>Joueur</th><th>Score</th><th>Buts</th><th>Passes</th><th>Arrêts</th><th>Tirs</th></tr></thead><tbody>${[...G.cars].sort((a, b) => a.team - b.team || b.st.pts - a.st.pts).map(c => `<tr class="${c.human ? 'me' : ''}"><td><i style="background:${TEAMS[c.team].css}"></i>${c.name}${c.mvp ? ' <em class="mvp">MVP</em>' : ''}</td><td>${c.st.pts}</td><td>${c.st.but}</td><td>${c.st.passe}</td><td>${c.st.arret}</td><td>${c.st.tir}</td></tr>`).join('')}</tbody></table>`;
 function finish() {
-  G.phase = 'end'; big(); $('feed').textContent = ''; showGates(false);
+  G.phase = 'end'; big(); $('feed').textContent = ''; showGates(false); tutoHide(); $('again').textContent = 'Rejouer';
   // podium : les vainqueurs devant la caméra, le meilleur au centre
   const team = G.drill || G.score[0] > G.score[1] ? 0 : 1; for (const c of G.cars) { c.mesh.visible = false; c.dead = 0; }
   G.win = G.cars.filter(c => c.team === team).sort((a, b) => b.st.pts - a.st.pts); const spots = G.win.length === 2 ? [[-1.6, 0.4, 0.45], [1.8, -0.9, 0.1]] : [[0, 0, 0.3], [3.1, -3.6, 0.1], [-3.1, -3.6, 0.5]]; G.win.forEach((c, k) => { c.reset(...spots[k]); c.mesh.visible = true; }); ballM.visible = false; ball.p.set(0, ball.r, -40); ball.v.set(0, 0, 0); camSnap = true;
+  if (G.drill === 'tuto') {
+    store.set('hint', { ...store.get('hint', {}), tuto: 1 });
+    $('endT').textContent = G.ok > TUTO.length / 2 ? 'Tu sais jouer !' : 'Tutoriel terminé'; $('endP').textContent = `${G.ok} étape${G.ok > 1 ? 's' : ''} réussie${G.ok > 1 ? 's' : ''} sur ${TUTO.length}. Tu le retrouves dans Entraînement.`; $('endBody').textContent = ''; $('again').textContent = 'Premier match, bots faciles';
+    return show('end');
+  }
   if (G.drill === 'voltige' || G.drill === 'conduite') {
     const ground = G.drill === 'conduite', key = ground ? 'slalom' : 'rings', total = ground ? SLALOM.length : RINGS.length, full = G.ok >= total, t = Math.round(G.t0 * 10) / 10, best = full && (!PROF[key] || t < PROF[key]); if (best) { PROF[key] = t; store.set('prof', PROF); }
     $('endT').textContent = full ? `${fmt(t)} secondes` : `${G.ok} ${ground ? 'portes' : 'anneaux'} sur ${total}`; $('endP').textContent = full ? best ? `Nouveau record de ${ground ? 'conduite' : 'voltige'}.` : `Ton record : ${fmt(PROF[key])} secondes.` : ground ? 'Freine avant la porte, puis tiens □ dans les demi-tours pour pivoter sans perdre d’élan.' : 'En l’air, garde le nez vers l’anneau et dose le boost. Les tonneaux aident à se remettre à plat.'; $('endBody').textContent = '';
@@ -421,7 +441,7 @@ function camera(dt) {
     if (HERO.idle > 0) HERO.idle -= dt; else if (!calm) HERO.yaw += dt * 0.09;
     const end = G.phase === 'end', a = end ? Math.sin(clockT * 0.3) * 0.2 : HERO.yaw, n = end ? G.win.length : 1, fov = tall ? 46 : 36;
     // podium : on recule juste assez pour que les voitures tiennent dans la place laissée libre par le panneau
-    const R = n > 1 ? clamp((n > 2 ? 9.4 : 7.4) * h / (2 * Math.tan(fov * Math.PI / 360) * Math.max(120, w + 2 * OFF.tx)), 11.5, 30) : tall ? 14.5 : 10.8, y = n > 1 ? R * 0.17 : 2.3;
+    const room = 2 * Math.tan(fov * Math.PI / 360) * Math.max(120, w + 2 * OFF.tx), R = n > 1 ? clamp((n > 2 ? 9.4 : 7.4) * h / room, 11.5, 30) : tall ? 14.5 : end ? clamp(5.6 * h / room, 10.8, 18) : 10.8, y = n > 1 ? R * 0.17 : 2.3;
     cam.position.set(Math.sin(a) * R, y, Math.cos(a) * R); cam.lookAt(0, end ? 1.2 : 0.95, 0); cam.setViewOffset(w, h, OFF.x, OFF.y, w, h); setFov(fov); camSnap = false; return;
   }
   // au tactile en paysage, l'image remonte un peu : la voiture reste au-dessus du compteur
@@ -491,17 +511,17 @@ const put = (id, v) => { if (HC[id] !== v) { HC[id] = v; $(id).textContent = v; 
 function hud(force) {
   if (force) for (const k in HC) delete HC[k];
   if (G.demo) return;
-  const s = G.timed && !G.over ? Math.ceil(G.clock) : Math.floor(G.clock), clock = G.drill === 'libre' ? 'Libre' : course() ? `${Math.floor(G.t0)} s` : G.drill ? `${Math.min(G.n, 10)}/10` : (G.over ? '+' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), sc = !G.drill || G.drill === 'libre' ? G.score : course() ? [G.ok, (G.drill === 'conduite' ? SLALOM : RINGS).length - G.ok] : [G.ok, G.n - G.ok];
+  const s = G.timed && !G.over ? Math.ceil(G.clock) : Math.floor(G.clock), clock = G.drill === 'libre' ? 'Libre' : G.drill === 'tuto' ? `${Math.min(G.n + 1, TUTO.length)}/${TUTO.length}` : course() ? `${Math.floor(G.t0)} s` : G.drill ? `${Math.min(G.n, 10)}/10` : (G.over ? '+' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), sc = !G.drill || G.drill === 'libre' ? G.score : G.drill === 'tuto' ? [G.ok, TUTO.length - G.n] : course() ? [G.ok, (G.drill === 'conduite' ? SLALOM : RINGS).length - G.ok] : [G.ok, G.n - G.ok];
   // en entraînement, le tableau compte des essais et non des équipes
-  const tn = course() ? [G.drill === 'conduite' ? 'Passées' : 'Passés', G.drill === 'conduite' ? 'Restantes' : 'Restants'] : G.drill && G.drill !== 'libre' ? ['Réussis', 'Ratés'] : [TEAMS[0].name, TEAMS[1].name];
+  const tn = G.drill === 'tuto' ? ['Réussies', 'Restantes'] : course() ? [G.drill === 'conduite' ? 'Passées' : 'Passés', G.drill === 'conduite' ? 'Restantes' : 'Restants'] : G.drill && G.drill !== 'libre' ? ['Réussis', 'Ratés'] : [TEAMS[0].name, TEAMS[1].name];
   if (HC.tn !== tn[0]) { HC.tn = tn[0]; document.querySelectorAll('#score .tn').forEach((e, k) => { e.textContent = tn[k]; }); flank(); }
   put('sA', sc[0]); put('sB', sc[1]); put('clock', clock); $('clock').classList.toggle('low', G.timed && !G.over && !G.drill && s <= 30);
   document.body.classList.toggle('replay', G.phase === 'replay');
   put('info', G.phase === 'replay' ? `${G.goalInfo.who === 'Toi' ? 'Ton but' : G.goalInfo.who === 'Contre son camp' ? G.goalInfo.who : 'But de ' + G.goalInfo.who} · ${G.goalInfo.kmh} km/h · ✕ pour passer` : me?.dead > 0 ? 'Retour en jeu…' : '');
   const key = G.phase === 'goal' ? 'but' : clock + sc; if (HC.scr !== key) { HC.scr = key; W.drawScreen(G.phase === 'goal' ? G.goalInfo : { score: sc, clock, sub: G.drill ? DRILLS[G.drill].name : G.over ? 'Prolongation' : 'Stade La Ruche' }); }
-  const free = G.drill === 'libre' || !!course() || TUNE.boost === 'infini', b = free ? 100 : Math.round(me.boost), shown = free ? '∞' : b; if (HC.b !== shown) { HC.b = shown; $('gv').textContent = shown; $('gauge').style.setProperty('--p', b); }
+  const free = G.drill === 'libre' || G.drill === 'tuto' || !!course() || TUNE.boost === 'infini', b = free ? 100 : Math.round(me.boost), shown = free ? '∞' : b; if (HC.b !== shown) { HC.b = shown; $('gv').textContent = shown; $('gauge').style.setProperty('--p', b); }
   // flèche vers le ballon quand il est hors champ
-  const aim = course() ? course()[G.n]?.position || ball.p : ball.p, v = _a.copy(aim).project(cam), off = v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1, A = $('arrow'); A.hidden = !off || G.phase !== 'play';
+  const aim = course() ? course()[G.n]?.position || ball.p : G.tuto ? tutoAim() : ball.p, v = _a.copy(aim || ball.p).project(cam), off = v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1, A = $('arrow'); A.hidden = !aim || !off || G.phase !== 'play';
   if (!A.hidden) { let x = v.x, y = v.y; if (v.z > 1) { x = -x; y = -y; } const m = Math.max(Math.abs(x), Math.abs(y)) || 1; x /= m; y /= m; const w = $('view').clientWidth, h = $('view').clientHeight; A.style.transform = `translate(${w / 2 + x * w * 0.4}px,${h / 2 - y * h * 0.36}px) rotate(${Math.atan2(-y * h, x * w)}rad)`; }
 }
 let current = 'home', setFrom = 'home';
@@ -510,16 +530,29 @@ function show(id) {
   if (id) { document.body.dataset.ui = '1'; if (device === 'gp') document.querySelector(`#${id} button`)?.focus(); } else delete document.body.dataset.ui;
   const live = !G.demo && G.phase !== 'end' && (!id || id === 'pause' || (id === 'settings' && setFrom === 'pause')); document.body.classList.toggle('paused', live && !!id); $('hud').hidden = !live; $('pad').hidden = !live || !!id; document.body.classList.toggle('playing', live);
   if (id) { window.padReset?.(); closeQuick(); $('board').hidden = true; }
-  if (id === 'stats') drawStats(); if (id === 'home') playSub(); layout();
+  if (id === 'stats') drawStats(); if (id === 'home') { playSub(); $('learn').hidden = !!store.get('hint', {}).tuto || PROF.m > 2; } if (!id && G.tuto) tutoShow(); layout();
+}
+// l'écran ne s'éteint pas tant qu'on joue, même à la manette
+let awake = null;
+async function stayAwake(on) {
+  try {
+    if (!on) { await awake?.release(); awake = null; } else if (navigator.wakeLock && !document.hidden && (!awake || awake.released)) awake = await navigator.wakeLock.request('screen');
+  } catch { /* refusé, batterie faible par exemple : sans gravité */ }
 }
 function launch(o) {
-  SND.start(); SND.on = SET.sound; for (const c in PADSRC.touch) PADSRC.touch[c] = 0; held.clear(); keyState(); setup(o); show('');
+  stayAwake(true); SND.start(); SND.on = SET.sound; for (const c in PADSRC.touch) PADSRC.touch[c] = 0; held.clear(); keyState(); setup(o); show('');
   if (device === 'touch') try { document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } catch { /* plein écran refusé */ }
 }
-function menu() { setup({ demo: true }); show('home'); }
+function menu() { stayAwake(false); setup({ demo: true }); show('home'); }
 window.onOptions = () => { if (G.demo) return; if (current === 'pause') { SND.start(); SND.on = SET.sound; G.paused = false; show(''); } else if (!current && G.phase !== 'end') { G.paused = true; pauseBody(); show('pause'); } };
 const pauseBody = () => { $('pauseBody').innerHTML = G.drill ? '' : `<p class="pscore"><b class="ta">${TEAMS[0].name} ${G.score[0]}</b><b class="tb">${G.score[1]} ${TEAMS[1].name}</b><span>${$('clock').textContent}</span></p>` + table(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden && !G.demo && !current) window.onOptions(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !G.demo && !current) window.onOptions();
+  // en arrière-plan le son se tait ; au retour, l'écran reste de nouveau allumé
+  if (document.hidden) SND.ctx?.suspend().catch(() => {}); else { SND.ctx?.resume().catch(() => {}); if (!G.demo) stayAwake(true); }
+});
+// iOS ne rend le son qu'à l'occasion d'un appui
+for (const n of ['touchend', 'click', 'keydown']) addEventListener(n, () => { if (SND.ctx && SND.ctx.state !== 'running' && !document.hidden) SND.ctx.resume().catch(() => {}); }, true);
 
 const seg = (key, label, opts, sw) => `<fieldset><legend>${label}</legend><div class="seg${sw ? ' sw' : ''}">${(Array.isArray(opts) ? opts : Object.entries(opts)).map(([v, n]) => `<label><input type="radio" name="${key}" id="${key}-${v}" value="${v}" ${String(SET[key]) === v ? 'checked' : ''}><span${sw ? ` style="--c:${sw[v].c}"><em>${n}</em>` : `>${n}`}</span></label>`).join('')}</div></fieldset>`;
 const names = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.name || v]));
@@ -542,7 +575,7 @@ const check = (k, label) => `<label class="chk"><input type="checkbox" id="${k}"
 const drawSettings = () => {
   $('settingsBody').innerHTML = '<h3>Caméra</h3>' + range('fov', 'Champ de vision', 60, 110, 1) + range('dist', 'Distance', 100, 400, 10) + range('height', 'Hauteur', 40, 200, 10) + range('angle', 'Angle', -15, 0, 1) + range('stiff', 'Rigidité', 0, 1, 0.05) + range('swivel', 'Vitesse de pivot (stick droit)', 1, 10, 0.5) + range('trans', 'Vitesse de transition', 1, 2, 0.1) + check('shake', 'Tremblement de la caméra') +
     '<h3>Manette</h3>' + range('sens', 'Sensibilité au volant', 0.6, 2.5, 0.1) + range('airSens', 'Sensibilité en l’air', 0.6, 2.5, 0.1) + range('dz', 'Zone morte du stick', 0, 0.3, 0.01) + range('dzDodge', 'Zone morte de pirouette', 0.2, 0.9, 0.05) + range('btnSize', 'Taille des boutons tactiles, en %', 80, 130, 5) + range('btnOpa', 'Opacité des boutons tactiles, en %', 40, 100, 5) + check('rollKeys', 'Ajouter des boutons de tonneau près du pouce') + check('auto', 'Accélération automatique au tactile') + check('vib', 'Vibrations (téléphone Android, manette)') +
-    '<h3>Image et son</h3>' + seg('quality', 'Qualité de l’image', [['auto', 'Auto'], ...QUAL.map((q, k) => [String(k), q.name])]) + check('sound', 'Son') + '<button data-reset="cfg">Revenir aux réglages conseillés</button><button data-to="credits">Crédits</button>';
+    '<h3>Image et son</h3>' + seg('quality', 'Qualité de l’image', [['auto', 'Auto'], ...QUAL.map((q, k) => [String(k), q.name])]) + check('sound', 'Son') + check('fps', 'Afficher les images par seconde') + '<button data-reset="cfg">Revenir aux réglages conseillés</button><button data-to="credits">Crédits</button>';
 };
 drawSettings();
 const padStyle = () => { const s = document.documentElement.style; s.setProperty('--ps', SET.btnSize / 100); s.setProperty('--po', SET.btnOpa / 100); $('pad').classList.toggle('noroll', !SET.rollKeys); document.body.classList.toggle('rolls', SET.rollKeys); };
@@ -564,8 +597,10 @@ document.addEventListener('click', e => {
   if (b.dataset.drill) return launch({ drill: b.dataset.drill });
   if (b.dataset.reset) { Object.assign(SET, b.dataset.reset === 'cfg' ? CFG : RULES); store.set('set', SET); drawSetup(); drawSettings(); padStyle(); if (!G.demo) TUNE.dz = SET.dzDodge; document.querySelector(`[data-reset=${b.dataset.reset}]`).focus(); return; }
   if (b.dataset.to) { if (b.dataset.to === 'settings' && current !== 'credits') setFrom = 'home'; return show(b.dataset.to); }
-  ({ play: () => launch({}), play2: () => launch({}), bPause: () => window.onOptions(), bReset: () => drillNext(), resume: () => window.onOptions(), restart: () => launch({ ...G.last, keep: true }), again: () => launch(G.last), quit: menu, endQuit: menu, pSettings: () => { setFrom = 'pause'; show('settings'); }, setBack: () => show(setFrom) })[b.id]?.();
+  ({ play: () => launch({}), play2: () => launch({}), bPause: () => window.onOptions(), bReset: () => drillNext(), resume: () => window.onOptions(), restart: () => launch({ ...G.last, keep: true }), again: () => { if (G.drill !== 'tuto') return launch(G.last); SET.level = 'facile'; store.set('set', SET); drawSetup(); launch({}); }, coachSkip: () => tutoSkip(), quit: menu, endQuit: menu, pSettings: () => { setFrom = 'pause'; show('settings'); }, setBack: () => show(setFrom) })[b.id]?.();
 });
+// un deuxième doigt (l'autre pouce tient le stick) ne produit pas de clic : on l'écoute à part
+$('coachSkip').addEventListener('pointerup', e => { if (!e.isPrimary) tutoSkip(); });
 addEventListener('keydown', e => { if (e.code === 'KeyR' && G.drill === 'libre' && !current) drillNext(); });
 
 // ---------- boucle ----------
@@ -576,7 +611,7 @@ function sync(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  const real = (now - prev) / 1000, dt = Math.min(0.05, real); prev = now; clockT += dt; watchPerf(real);
+  const real = (now - prev) / 1000, dt = Math.min(0.05, real); prev = now; clockT += dt; watchPerf(real); showFps(real);
   pollPads(); update(dt); renderer.setRenderTarget(null); renderer.render(scene, cam); if (QUAL[PERF.lvl].post) post.run();
 }
 function play(dt) {
@@ -603,7 +638,7 @@ function buttons() {
   const hit = k => PAD[k] > 0.5 && !(before[k] > 0.5), playing = !current && !G.demo && G.phase !== 'end';
   if (PADSRC.touch.opt && !before.tOpt) window.onOptions();
   before.tOpt = PADSRC.touch.opt;
-  if (playing) { const d = DIRS.find(hit); if (d) quick(d); if (hit('share') && G.drill === 'libre') drillNext(); }
+  if (playing) { const d = DIRS.find(hit); if (d) quick(d); if (hit('share') && G.drill === 'libre') drillNext(); if (hit('share') && device !== 'touch') tutoSkip(); }
   if (Q.cat && (current || performance.now() > Q.until)) closeQuick();
   const board = playing && !G.drill && PAD.share > 0.5;
   if (board === $('board').hidden) { if (board) $('board').innerHTML = table(); $('board').hidden = !board; }
@@ -611,6 +646,7 @@ function buttons() {
 }
 function update(dt) {
   buttons();
+  if (G.tuto && !current && G.tuto.dev !== device) tutoShow();
   if (PAD.tri > 0.5 && !triPrev && me && !current) { SET.ballcam = !SET.ballcam; store.set('set', SET); toast(SET.ballcam ? 'Caméra ballon' : 'Caméra voiture', 900); } triPrev = PAD.tri > 0.5;
   if (!PAD.cross) G.skip = false; else if (G.phase !== 'replay') G.skip = true; // ne pas passer le ralenti avec un appui déjà tenu
   if (!G.paused) {

@@ -24,6 +24,10 @@ La façon de travailler :
 
 Réglage unique : *Settings → Pages → Build and deployment → Source : **Deploy from a branch** → Branch : **gh-pages** / **(root)** → Save*.
 
+## Apprendre à jouer
+
+Neuf étapes guidées, une commande à la fois, avec le bouton à presser qui clignote (environ 2 minutes, chaque étape peut être passée). Pour un nouveau joueur, le bouton est sur l'accueil ; il reste ensuite en tête de la liste Entraînement.
+
 ## Dimensions et physique
 
 L'arène, le ballon, les vitesses, les sauts, les pirouettes et le boost reprennent les valeurs mesurées et publiées par la communauté pour le jeu de référence du genre ([RocketSim](https://github.com/ZealanL/RocketSim), [wiki RLBot](https://github.com/RLBot/RLBot/wiki/Useful-Game-Values)), à raison de 32 unités d'origine par mètre : terrain de 256 × 320 m, buts de 56 × 20 m, vitesse maximale de 72 m/s. La disposition des plots de boost, les voitures, le stade et le code sont propres à Scarabolide.
@@ -46,6 +50,8 @@ Au doigt, les commandes sont placées comme sur une vraie manette : L2 et R2 aux
 
 Ouvrir le lien, puis dans le menu du navigateur « Ajouter à l'écran d'accueil » : le jeu se lance ensuite en plein écran, sans barre d'adresse (sur iPhone, c'est la seule façon d'avoir le plein écran). La connexion reste nécessaire.
 
+L'écran reste allumé pendant une partie et le son se coupe quand on quitte l'application. La qualité d'image se règle seule et baisse si l'image rame ; *Réglages → Afficher les images par seconde* montre ce que donne le téléphone.
+
 ## Lancer
 
 Pages statiques, sans compilation. three.js et les polices viennent d'un CDN.
@@ -67,6 +73,7 @@ Dans une application Blazor, copier `index.html`, `style.css` et les fichiers `.
 | `fx.js` | Particules, traînées, explosions, post-traitement |
 | `input.js` | Tactile, clavier, manette et sons |
 | `game.js` | Match, entraînements, ralentis, caméra, menus, boucle principale |
+| `tuto.js` | Le tutoriel « Apprendre à jouer » : ses étapes, ses consignes et leurs réussites |
 | `manifest.webmanifest`, `icon-*.png` | Installation sur l'écran d'accueil du téléphone, en plein écran |
 | `assets.js` | Ballon, encodé dans le fichier |
 | `models.js` | But, filet, chalets et pelouse, construits par le code. Pour utiliser d'autres modèles, remplacer les entrées `cage`, `filet`, `chalet`, `vitres` et `turf` de `ASSETS` |

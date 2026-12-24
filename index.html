@@ -59,17 +59,19 @@
   <div id="rstick" class="stk"><div id="rknob" class="knob">R3</div></div>
 </div>
 
+<div id="coach" hidden><div><b id="coachT"></b><p id="coachP" aria-live="polite"></p></div><button id="coachSkip">Passer</button></div>
+
 <section class="screen" id="home">
   <div class="panel bare">
     <h1>Scarabolide</h1>
-    <button class="go" id="play">Jouer<small id="playSub"></small></button>
+    <div class="gorow"><button class="go" id="play">Jouer<small id="playSub"></small></button><button class="go alt" id="learn" data-drill="tuto">Apprendre<small>à jouer</small></button></div>
     <nav><button data-to="match">Régler le match</button><button data-to="train">Entraînement</button><button data-to="garage">Garage</button><button data-to="help">Commandes</button><button data-to="stats">Profil</button><button data-to="settings">Réglages</button></nav>
   </div>
 </section>
 
-<section class="screen" id="match" hidden><div class="panel"><h2>Match</h2><div id="setup"></div><button class="go" id="play2">Lancer le match</button><button data-back data-to="home">Retour</button></div></section>
+<section class="screen" id="match" hidden><div class="panel"><h2>Match</h2><div id="setup"></div><div class="foot"><button class="go" id="play2">Lancer le match</button><button data-back data-to="home">Retour</button></div></div></section>
 
-<section class="screen" id="train" hidden><div class="panel mid"><h2>Entraînement</h2><div id="drills"></div><button data-back data-to="home">Retour</button></div></section>
+<section class="screen" id="train" hidden><div class="panel md"><h2>Entraînement</h2><div id="drills"></div><button data-back data-to="home">Retour</button></div></section>
 
 <section class="screen" id="garage" hidden><div class="panel"><h2>Garage</h2><div id="garageOpts"></div><button data-back data-to="home">Retour</button></div></section>
 
@@ -81,10 +83,11 @@
 
 <section class="screen" id="credits" hidden><div class="panel"><h2>Crédits</h2><p>Jeu, voitures, stade, sons et effets : créés pour Scarabolide.</p><p>Ballon : d'après « <a href="https://sketchfab.com/3d-models/perfect-football-soccer-ball-b6e6a061f91c477db1a6acb6c0637dd6" target="_blank" rel="noopener">Perfect Football / Soccer ball</a> » de <a href="https://sketchfab.com/anDDDres" target="_blank" rel="noopener">anDDDres</a>, licence <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>, recentré et compressé.</p><p id="modelCredit"></p><p>Moteur : <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>, licence MIT. Polices : Barlow, licence OFL.</p><button data-back data-to="settings">Retour</button></div></section>
 
-<section class="screen" id="pause" hidden><div class="panel"><h2>Pause</h2><div id="pauseBody"></div><button class="go" data-back id="resume">Reprendre</button><div class="row"><button id="restart">Recommencer</button><button id="pSettings">Réglages</button><button id="quit">Quitter</button></div></div></section>
+<section class="screen" id="pause" hidden><div class="panel"><h2>Pause</h2><div id="pauseBody"></div><div class="foot"><button class="go" data-back id="resume">Reprendre</button><div class="row"><button id="restart">Recommencer</button><button id="pSettings">Réglages</button><button id="quit">Quitter</button></div></div></div></section>
 
-<section class="screen" id="end" hidden><div class="panel mid"><h2 id="endT"></h2><p id="endP"></p><div id="endBody"></div><button class="go" id="again">Rejouer</button><button data-back id="endQuit">Menu</button></div></section>
+<section class="screen" id="end" hidden><div class="panel md"><h2 id="endT"></h2><p id="endP"></p><div id="endBody"></div><div class="foot"><button class="go" id="again">Rejouer</button><button data-back id="endQuit">Menu</button></div></div></section>
 
+<output id="fpsv" hidden></output>
 <div id="load"><p>Ouverture du stade…</p></div>
 <div id="fail" hidden><p>Le moteur 3D n'a pas pu démarrer. Vérifie ta connexion et que l'accélération graphique est active, puis recharge la page.</p></div>
 
@@ -98,6 +101,7 @@
 <script src="world.js"></script>
 <script src="fx.js"></script>
 <script src="input.js"></script>
+<script src="tuto.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
