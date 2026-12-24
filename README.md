@@ -1,0 +1,53 @@
+# Scarabolide
+
+Jeu 3D de football en voitures à boost, jouable au téléphone (manette tactile ✕ ○ □ △, L1 L2 R1 R2), au clavier ou à la manette. Univers, voitures, stade et code originaux.
+
+## Dimensions et physique
+
+L'arène, le ballon, les vitesses, les sauts, les pirouettes et le boost reprennent les valeurs mesurées et publiées par la communauté pour le jeu de référence du genre ([RocketSim](https://github.com/ZealanL/RocketSim), [wiki RLBot](https://github.com/RLBot/RLBot/wiki/Useful-Game-Values)), à raison de 32 unités d'origine par mètre : terrain de 256 × 320 m, buts de 56 × 20 m, vitesse maximale de 72 m/s. La disposition des plots de boost, les voitures, le stade et le code sont propres à Scarabolide.
+
+## Réglages
+
+Les valeurs par défaut sont celles, courantes, des joueurs confirmés du genre (champ de vision 110, distance 270, hauteur 110, angle −4, sans tremblement). Sur un écran plus large que 16:9, comme celui d'un téléphone en paysage, le champ est un peu resserré pour que buts et voitures restent bien visibles. Caméra, sensibilités, zones mortes, taille et opacité des boutons tactiles se règlent dans le jeu. L'écran Match propose des options spéciales (boost, gravité, ballon, démolitions, vitesse, limite de buts) ; un match ainsi modifié ne compte pas pour le rang.
+
+## Manette
+
+Au doigt, les commandes sont placées comme sur une vraie manette : L2 et R2 aux coins avec L1 et R1 dessous, croix directionnelle et stick gauche à gauche, △ ○ ✕ □ et stick droit à droite, Share et Options de chaque côté du score (au centre du panneau quand le téléphone est tenu droit).
+
+- La croix envoie des messages rapides : une direction pour le thème, une autre pour la phrase.
+- Share maintenu affiche le tableau des scores (nouveau ballon en entraînement libre).
+- Le stick droit regarde autour ; tenu sans bouger, il regarde derrière (R3).
+- Des boutons de tonneau en plus, près du pouce, s'activent dans Réglages.
+- Les vibrations suivent les frappes, les buts et les démolitions (téléphone Android et manette branchée).
+
+## Lancer
+
+Pages statiques, sans compilation. three.js et les polices viennent d'un CDN.
+
+```bash
+python3 -m http.server 8080
+```
+
+Dans une application Blazor, copier `index.html`, `style.css` et les fichiers `.js` dans `wwwroot/scarabolide` et créer un lien vers `scarabolide/index.html`.
+
+## Fichiers
+
+| Fichier | Rôle |
+| --- | --- |
+| `physics.js` | Arène, ballon, voitures, collisions, prédiction de trajectoire (pas fixe de 120 Hz, sans dépendance au rendu) |
+| `bots.js` | Adversaires et coéquipiers ; la table `LEVELS` règle la difficulté |
+| `cars.js` | Les cinq voitures : carrosserie, peinture, jantes, animation |
+| `world.js` | Stade, ciel, montagnes, public, pelouse, éclairage |
+| `fx.js` | Particules, traînées, explosions, post-traitement |
+| `input.js` | Tactile, clavier, manette et sons |
+| `game.js` | Match, entraînements, ralentis, caméra, menus, boucle principale |
+| `assets.js` | Ballon, encodé dans le fichier |
+| `models.js` | But, filet, chalets et pelouse, construits par le code. Pour utiliser d'autres modèles, remplacer les entrées `cage`, `filet`, `chalet`, `vitres` et `turf` de `ASSETS` |
+
+Les réglages de conduite sont dans `TUNE`, les gabarits dans `CHASSIS` (`physics.js`).
+
+## Crédits
+
+- Ballon : d'après « [Perfect Football / Soccer ball](https://sketchfab.com/3d-models/perfect-football-soccer-ball-b6e6a061f91c477db1a6acb6c0637dd6) » de [anDDDres](https://sketchfab.com/anDDDres), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr), recentré et compressé.
+- Tout le reste (voitures, stade, buts, chalets, pelouse, sons) est construit par le code.
+- Moteur : [three.js](https://threejs.org) r128, licence MIT. Polices : Barlow et Barlow Condensed, licence OFL.
