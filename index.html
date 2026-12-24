@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Scarabolide</title>
-<meta name="claude:search" content="Jeu 3D de football en voitures à boost, jouable au téléphone avec une manette tactile à boutons croix, rond, carré, triangle, L1, L2, R1, R2, ou au clavier et à la manette. Matchs 1v1, 2v2, 3v3 contre des bots dans un stade de montagne, de jour, au couchant ou de nuit. Sauts, pirouettes, aériens, ralentis des buts, entraînements, garage avec six voitures, statistiques et rangs. Car soccer, football automobile.">
+<meta name="claude:search" content="Jeu 3D de football en voitures à boost, jouable au téléphone avec une manette tactile à boutons croix, rond, carré, triangle, L1, L2, R1, R2, ou au clavier et à la manette. Matchs 1v1, 2v2, 3v3 contre des bots ou en ligne avec des amis (salon par lien) dans un stade de montagne, de jour, au couchant ou de nuit. Sauts, pirouettes, aériens, ralentis des buts, entraînements, garage avec six voitures, statistiques et rangs. Car soccer, football automobile.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -64,12 +64,29 @@
 <section class="screen" id="home">
   <div class="panel bare">
     <h1>Scarabolide</h1>
-    <div class="gorow"><button class="go" id="play">Jouer<small id="playSub"></small></button><button class="go alt" id="learn" data-drill="tuto">Apprendre<small>à jouer</small></button></div>
-    <nav><button data-to="match">Régler le match</button><button data-to="train">Entraînement</button><button data-to="garage">Garage</button><button data-to="help">Commandes</button><button data-to="stats">Profil</button><button data-to="settings">Réglages</button></nav>
+    <div class="gorow"><button class="go" id="play">Jouer<small id="playSub"></small></button><button class="go alt" data-to="online">En ligne<small>avec tes amis</small></button></div>
+    <nav><button class="learn" id="learn" data-drill="tuto">Apprendre à jouer</button><button data-to="match">Régler le match</button><button data-to="train">Entraînement</button><button data-to="garage">Garage</button><button data-to="help">Commandes</button><button data-to="stats">Profil</button><button data-to="settings">Réglages</button></nav>
   </div>
 </section>
 
 <section class="screen" id="match" hidden><div class="panel"><h2>Match</h2><div id="setup"></div><div class="foot"><button class="go" id="play2">Lancer le match</button><button data-back data-to="home">Retour</button></div></div></section>
+
+<section class="screen" id="online" hidden><div class="panel"><h2>En ligne</h2>
+  <label class="field">Ton pseudo<input id="netName" maxlength="14" autocomplete="nickname" placeholder="Pseudo"></label>
+  <button class="go" id="netCreate">Créer un salon<small>puis envoie le lien à tes amis</small></button>
+  <label class="field" for="netCode">Ou rejoins un salon avec son code</label>
+  <div class="join"><input id="netCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE"><button id="netJoin">Rejoindre</button></div>
+  <p class="note" id="netMsg" aria-live="polite"></p>
+  <button data-back data-to="home">Retour</button></div></section>
+
+<section class="screen" id="room" hidden><div class="panel md"><div class="cols"><div><h2>Salon <span id="roomCode"></span></h2>
+  <div class="invite"><button id="netShare">Inviter avec un lien</button><button id="netSwap">Changer d’équipe</button></div>
+  <div id="teams"></div>
+  <p class="note" id="roomState" aria-live="polite"></p></div>
+  <div><div id="roomOpts"></div>
+  <p class="note" id="roomMsg" aria-live="polite"></p>
+  <p class="note">Connexion directe entre appareils : les joueurs du salon peuvent voir ton adresse IP.</p>
+  <div class="foot"><button class="go" id="netStart">Lancer le match</button><button id="netLeave">Quitter</button></div></div></div></div></section>
 
 <section class="screen" id="train" hidden><div class="panel md"><h2>Entraînement</h2><div id="drills"></div><button data-back data-to="home">Retour</button></div></section>
 
@@ -83,9 +100,9 @@
 
 <section class="screen" id="credits" hidden><div class="panel"><h2>Crédits</h2><p>Jeu, voitures, stade, sons et effets : créés pour Scarabolide.</p><p>Ballon : d'après « <a href="https://sketchfab.com/3d-models/perfect-football-soccer-ball-b6e6a061f91c477db1a6acb6c0637dd6" target="_blank" rel="noopener">Perfect Football / Soccer ball</a> » de <a href="https://sketchfab.com/anDDDres" target="_blank" rel="noopener">anDDDres</a>, licence <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>, recentré et compressé.</p><p id="modelCredit"></p><p>Moteur : <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>, licence MIT. Polices : Barlow, licence OFL.</p><button data-back data-to="settings">Retour</button></div></section>
 
-<section class="screen" id="pause" hidden><div class="panel"><h2>Pause</h2><div id="pauseBody"></div><div class="foot"><button class="go" data-back id="resume">Reprendre</button><div class="row"><button id="restart">Recommencer</button><button id="pSettings">Réglages</button><button id="quit">Quitter</button></div></div></div></section>
+<section class="screen" id="pause" hidden><div class="panel"><h2 id="pauseT">Pause</h2><div id="pauseBody"></div><div class="foot"><button class="go" data-back id="resume">Reprendre</button><div class="row"><button id="restart">Recommencer</button><button id="pSettings">Réglages</button><button id="quit">Quitter</button></div></div></div></section>
 
-<section class="screen" id="end" hidden><div class="panel md"><h2 id="endT"></h2><p id="endP"></p><div id="endBody"></div><div class="foot"><button class="go" id="again">Rejouer</button><button data-back id="endQuit">Menu</button></div></div></section>
+<section class="screen" id="end" hidden><div class="panel md"><h2 id="endT"></h2><p id="endP"></p><div id="endBody"></div><div class="foot"><button class="go" id="again">Rejouer</button><button id="toRoom" hidden>Salon</button><button data-back id="endQuit">Menu</button></div></div></section>
 
 <output id="fpsv" hidden></output>
 <div id="load"><p>Ouverture du stade…</p></div>
@@ -103,6 +120,7 @@
 <script src="input.js"></script>
 <script src="tuto.js"></script>
 <script src="camera.js"></script>
+<script src="net.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

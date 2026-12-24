@@ -173,6 +173,20 @@ body.paused #score,body.paused #info{display:none}
 /* accueil : « Apprendre à jouer » à côté de « Jouer » tant qu'on n'a jamais joué */
 .gorow{display:flex;gap:6px;align-items:stretch}.gorow .go{flex:1}.gorow .alt{flex:0 0 auto;width:auto;background:var(--b);color:var(--dk)}.gorow .alt:hover{background:#ffd04d}
 .bare .gorow .alt{font-size:26px;padding:9px 16px}
+nav .learn{grid-column:1/-1;color:var(--b)}
+/* en ligne */
+.field{display:block;font-weight:600;font-size:14px;color:var(--mut)}
+.field input,.join input{display:block;width:100%;min-height:44px;margin-top:3px;padding:6px 12px;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--ink);font-size:18px;font-weight:700;-webkit-user-select:text;user-select:text}
+.join{display:flex;gap:6px;margin-top:3px}.join input{margin:0;text-transform:uppercase;letter-spacing:.2em}.join button{flex:none;background:var(--b);color:var(--dk)}
+#roomCode{letter-spacing:.14em;color:var(--b);-webkit-user-select:text;user-select:text}
+.invite{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}.invite button{padding:6px 8px;font-size:15px}.invite button:first-child{background:var(--b);color:var(--dk)}
+#teams{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.team{background:var(--bg);padding:4px 10px 6px;border-top:4px solid}.team.t0{border-color:var(--a)}.team.t1{border-color:var(--b)}
+.team h3{margin:0 0 2px;font-size:20px}.team p{margin:2px 0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.team p.me{color:var(--b)}.team p.free{color:var(--mut);font-weight:500}
+#room .note,#online .note{min-height:0}#netMsg:empty,#roomMsg:empty{display:none}
+/* salon sur téléphone couché : les équipes à gauche, les réglages à droite */
+@media(max-height:560px) and (orientation:landscape) and (min-width:640px){#room .panel{width:min(760px,96vw);padding:12px 16px}#room .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}#room fieldset{display:block;margin-bottom:6px}#room legend{float:none}#room .seg span{min-height:34px}#room .note{font-size:13px;margin-bottom:6px!important}}
+#netMsg,#roomMsg{color:var(--ink);-webkit-user-select:text;user-select:text;overflow-wrap:anywhere}
 /* tutoriel : la consigne sous le score, le bouton à presser qui clignote */
 #coach{position:fixed;z-index:5;top:calc(8px + var(--st));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:min(540px,100vw - var(--sw) * 2 - 44px);padding:6px 8px 8px 14px;background:rgb(12 19 29/.88);border-left:4px solid var(--b)}
 #coach b{display:block;font:700 15px/1.2 "Barlow Condensed","Arial Narrow",Arial,sans-serif;color:var(--b);text-transform:uppercase;letter-spacing:.04em}
@@ -199,6 +213,7 @@ body.paused #gauge{display:none}
 body:not([data-device=touch]) #fpsv{top:auto;bottom:4px}
 /* les boutons d'action restent au bas du panneau, même quand il faut faire défiler */
 #settings .panel>[data-back],#help .panel>[data-back],#garage .panel>[data-back]{position:sticky;bottom:0;top:auto;right:auto;z-index:2;width:100%;margin-top:8px;box-shadow:0 0 0 7px rgb(12 19 29/.95)}
+#again:disabled{filter:saturate(.3);opacity:.7;cursor:default}
 .foot{position:sticky;bottom:0;z-index:2;display:flex;gap:8px;align-items:stretch;margin-top:8px;background:rgb(12 19 29/.97);box-shadow:0 0 0 7px rgb(12 19 29/.97)}
 .foot .go{flex:1;margin:0;font-size:24px}.foot>button:not(.go){flex:none}
 #pause .foot{flex-direction:column;gap:6px}#pause .foot .go{flex:none}

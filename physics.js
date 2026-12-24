@@ -118,7 +118,7 @@ class Car {
     this.q.setFromAxisAngle(_a.set(0, 1, 0), yaw); this.n.set(0, 1, 0);
     this.grounded = true; this.canDodge = this.jumped = this.holding = this.touching = false;
     this.air = 0; this.rate = 1; this.jt = this.dt = this.spun = 9; this.jend = this.ps = this.bt = this.bumpT = this.fastT = 0;
-    this.prevJump = this.prevBoost = false; this.stuck = this.low = 0; this.dead = 0; this.lastHit = 9; this.boosting = this.fast = false; this.steer = 0; this.ev = [];
+    this.prevJump = this.prevBoost = false; this.stuck = this.low = 0; this.dead = 0; this.lastHit = 9; this.boosting = this.fast = false; this.steer = this.dx = this.dy = 0; this.ev = [];
     this.axes();
   }
   axes() { this.f.set(0, 0, 1).applyQuaternion(this.q); this.u.set(0, 1, 0).applyQuaternion(this.q); this.x.set(1, 0, 0).applyQuaternion(this.q); }
@@ -208,7 +208,7 @@ class Car {
     if (this.jumped && !this.holding && this.jt - this.jend > T.dodgeWindow) this.canDodge = false;
     if (press && this.canDodge && this.stuck <= 0.05) {
       this.canDodge = this.holding = false;
-      if (Math.abs(i.sx) + Math.abs(i.sy) + Math.abs(i.roll) >= T.dz) this.flip(i.sy, i.sx + i.roll);
+      if (Math.abs(i.sx) + Math.abs(i.sy) + Math.abs(i.roll) >= (this.dz ?? T.dz)) this.flip(i.sy, i.sx + i.roll); // en ligne, chacun garde sa zone morte
       else { v.addScaledVector(this.u, T.jump); this.ev.push('jump'); }
     }
     // contrôle aérien : tangage, lacet et roulis ont chacun leur couple et leur amortissement

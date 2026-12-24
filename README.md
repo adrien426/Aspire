@@ -24,6 +24,24 @@ La façon de travailler :
 
 Réglage unique : *Settings → Pages → Build and deployment → Source : **Deploy from a branch** → Branch : **gh-pages** / **(root)** → Save*.
 
+## En ligne
+
+Depuis l'accueil, **En ligne** : choisir un pseudo, **Créer un salon**, puis **Inviter avec un lien** (le lien porte le code du salon, `?salon=CODE`). Les amis ouvrent le lien, choisissent un pseudo et rejoignent.
+
+- De 2 à 6 joueurs, en 1v1, 2v2 ou 3v3. Les places libres sont tenues par des bots, si l'hôte le veut.
+- L'hôte choisit le format, le niveau des bots et la durée ; ses options spéciales valent pour tout le salon.
+- Arrivée en cours de match : le nouveau prend la voiture d'un bot. Si un joueur part, un bot prend sa place.
+- Messages rapides comme en solo ; le ralenti est passé quand tous les joueurs le demandent.
+- Les matchs entre amis ne comptent pas pour le rang.
+
+Il n'y a pas de serveur de jeu. Le service public de [PeerJS](https://peerjs.com) sert à se trouver avec le code, puis les appareils communiquent directement (WebRTC). L'appareil de l'hôte fait tourner le match ; chaque invité prédit l'action pour que ses commandes répondent tout de suite.
+
+Limites :
+
+- L'hôte doit garder le jeu à l'écran : un téléphone met en pause les pages cachées.
+- Sur certains réseaux (données mobiles, Wi-Fi d'entreprise), la connexion passe par le relais gratuit de PeerJS, plus lent, ou échoue.
+- Les joueurs d'un salon peuvent voir l'adresse IP des autres : inviter des gens qu'on connaît.
+
 ## Apprendre à jouer
 
 Neuf étapes guidées, une commande à la fois, avec le bouton à presser qui clignote (environ 2 minutes, chaque étape peut être passée). Pour un nouveau joueur, le bouton est sur l'accueil ; il reste ensuite en tête de la liste Entraînement.
@@ -61,7 +79,7 @@ L'écran reste allumé pendant une partie et le son se coupe quand on quitte l'a
 
 ## Lancer
 
-Pages statiques, sans compilation. three.js et les polices viennent d'un CDN.
+Pages statiques, sans compilation. three.js, PeerJS (pour le jeu en ligne) et les polices viennent d'un CDN.
 
 ```bash
 python3 -m http.server 8080
@@ -80,6 +98,7 @@ Dans une application Blazor, copier `index.html`, `style.css` et les fichiers `.
 | `fx.js` | Particules, traînées, explosions, post-traitement |
 | `input.js` | Tactile, clavier, manette et sons |
 | `camera.js` | Caméra de jeu, de ralenti et de menu |
+| `net.js` | Jeu en ligne : salon, invitation, synchronisation. Augmenter `NET_V` quand les messages ou la physique changent |
 | `game.js` | Match, entraînements, ralentis, menus, boucle principale |
 | `tuto.js` | Le tutoriel « Apprendre à jouer » : ses étapes, ses consignes et leurs réussites |
 | `manifest.webmanifest`, `icon-*.png` | Installation sur l'écran d'accueil du téléphone, en plein écran |
