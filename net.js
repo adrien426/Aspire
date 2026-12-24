@@ -3,7 +3,7 @@
 // présenter les appareils), puis tout passe directement d'un appareil à l'autre (WebRTC).
 // L'hôte fait tourner le match. Chaque invité envoie ses commandes datées, prédit l'action et se recale sur les photos de l'hôte.
 
-const NET_V = 3; // à augmenter dès que les messages ou la physique changent
+const NET_V = 4; // à augmenter dès que les messages ou la physique changent
 const PEERJS = ['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js', 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu'];
 const ROOM = 'scarabolide-v1-', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PHASES = ['count', 'play', 'goal', 'replay', 'end'];
@@ -25,12 +25,15 @@ const cleanDz = v => clamp(+v || 0.5, 0.2, 0.9);
 function cleanCfg(c) {
   const out = { mode: known(c?.mode, MODES, 'foot'), size: ['1', '2', '3'].includes(c?.size) ? c.size : '2', bots: c?.bots === '0' ? '0' : '1', level: known(c?.level, LEVELS, 'normal'), time: ['2', '3', '5', '10', '0'].includes(c?.time) ? c.time : '5', mood: known(c?.mood, SKIES, 'jour') };
   for (const [k, [, opts]] of Object.entries(MUT)) out[k] = opts.some(o => o[0] === c?.[k]) ? c[k] : RULES[k];
+  // match classé : le jeu concerné et le niveau moyen de chaque équipe
+  if (Object.hasOwn(PLAYLISTS, c?.ranked)) Object.assign(out, { ranked: c.ranked, mmr: [0, 1].map(t => clamp(Math.round(+c.mmr?.[t]) || 300, 0, 2500)) });
   return out;
 }
 const cleanRoster = L => (Array.isArray(L) ? L : []).slice(0, 6).map((r, i) => ({ team: r?.team === 1 ? 1 : 0, pid: Number.isInteger(r?.pid) ? r.pid : null, name: cleanName(r?.name) || 'Joueur ' + (i + 1), dz: cleanDz(r?.dz), ...cleanLook(r) }));
 
 const NET = {
   role: null, peer: null, conn: null, code: '', id: 0, players: [], room: null, cfg: null, match: null, playing: false, attempt: 0,
+  ranked: null, startAt: 0, answer: null, // file d'attente du mode classé
   // horloge commune, en pas de physique
   tick: 0, startTick: 0, phase: 'count', sent: 0, lastSnap: 0, pending: null, avg: 5, skew: 0, jumpAt: 0,
   hist: new Uint32Array(512), histT: new Int32Array(512),
@@ -60,10 +63,10 @@ function openPeer(id) {
     p.once('error', fail); p.once('open', () => { clearTimeout(t); p.off('error', fail); p.on('error', () => {}); ok(p); });
   });
 }
-function connectTo(peer, id) {
+function connectTo(peer, id, ms = 20000) {
   return new Promise((ok, ko) => {
     const conn = peer.connect(id, { reliable: true, serialization: 'json' });
-    const fail = e => { clearTimeout(t); peer.off('error', fail); ko(e); }, t = setTimeout(() => fail({ type: 'timeout' }), 20000);
+    const fail = e => { clearTimeout(t); peer.off('error', fail); ko(e); }, t = setTimeout(() => fail({ type: 'timeout' }), ms);
     peer.on('error', fail); conn.on('open', () => { clearTimeout(t); peer.off('error', fail); ok(conn); });
   });
 }
@@ -79,10 +82,20 @@ function netLeave() {
   if (NET.role === 'host') netAll(['bye']); else if (NET.conn?.open) NET.conn.send(['bye']);
   const peer = NET.peer; if (peer) setTimeout(() => peer.destroy(), 250);
   netWorker(false);
-  Object.assign(NET, { role: null, peer: null, conn: null, code: '', players: [], room: null, match: null, playing: false, pending: null, skips: null, stalled: false });
+  Object.assign(NET, { role: null, peer: null, conn: null, code: '', players: [], room: null, match: null, playing: false, pending: null, skips: null, stalled: false, ranked: null, startAt: 0, answer: null });
   if (location.search.includes('salon=')) try { history.replaceState(null, '', location.pathname); } catch { /* page ouverte depuis un fichier */ }
 }
-function netLost(text) { netLeave(); menu(); netOpen(''); netMsg(text); }
+function netLost(text, left) {
+  const pl = NET.ranked;
+  if (pl && !NET.playing) return rankedPlay(pl);     // celui qui attendait est parti : on cherche ailleurs
+  if (pl && G.phase === 'end') return netLeave();    // match classé terminé : rien à signaler
+  if (pl && G.ranked) {
+    // un adversaire qui s'en va en plein match offre la victoire ; une coupure n'est comptée pour personne
+    if (left && G.cars.some(c => c.pid === 0 && c.team !== me.team)) text = `L’adversaire est parti : victoire. ${rankedEnd(G.ranked, true)}`; else { rankedVoid(); text += ' Match annulé, ton rang ne change pas.'; }
+    netLeave(); menu(); show('ranked'); return notice(text);
+  }
+  netLeave(); menu(); netOpen(''); netMsg(text);
+}
 
 // ---------- hôte : le salon ----------
 async function netHost() {
@@ -117,15 +130,17 @@ function netWelcome(conn) {
 function netAdmit(conn, h) {
   const no = why => { conn.send(['no', why]); setTimeout(() => conn.close(), 800); return null; };
   if (h?.v !== NET_V) return no('version');
-  if (NET.players.length >= 6) return no('full');
+  const R = NET.ranked && PLAYLISTS[NET.ranked];
+  if (R ? h.ranked !== NET.ranked || NET.playing || NET.players.length >= 2 * R.size : h.ranked || NET.players.length >= 6) return no('full');
   let id = 1; while (NET.players.some(q => q.id === id)) id++;
   let name = cleanName(h.name) || 'Joueur ' + id; if (NET.players.some(q => q.name === name)) name = name.slice(0, 11) + ' ' + (id + 1);
   const count = t => NET.players.filter(q => q.team === t).length, team = count(0) <= count(1) ? 0 : 1;
-  const p = { id, name, team, look: cleanLook(h.look), dz: cleanDz(h.dz), conn, ticks: new Int32Array(512).fill(-1), ins: new Uint32Array(512), newest: -1, last: NEUTRAL, heard: performance.now(), said: [], count: 0, since: 0 };
+  const p = { id, name, team, look: cleanLook(h.look), dz: cleanDz(h.dz), mmr: clamp(+h.mmr || 300, 0, 2500), conn, ticks: new Int32Array(512).fill(-1), ins: new Uint32Array(512), newest: -1, last: NEUTRAL, heard: performance.now(), said: [], count: 0, since: 0 };
   NET.players.push(p);
-  if (count(team) > +NET.cfg.size) NET.cfg.size = String(count(team));
-  conn.send(['hi', id]); netLobby(); toast(`${name} a rejoint le salon`);
-  if (NET.playing) netSeat(p);
+  if (!R && count(team) > +NET.cfg.size) NET.cfg.size = String(count(team));
+  conn.send(['hi', id]); netLobby(); toast(`${name} a rejoint ${R ? 'la file' : 'le salon'}`);
+  if (R) NET.startAt = NET.players.length >= 2 * R.size ? 0 : performance.now() + MORE; // on laisse un moment aux suivants
+  else if (NET.playing) netSeat(p);
   return p;
 }
 function netFromGuest(p, m) {
@@ -139,7 +154,7 @@ function netFromGuest(p, m) {
   else if (m[0] === 'bye') p.conn.close();
 }
 function netTeam(p, t) {
-  if (NET.playing || p.team === t) return;
+  if (NET.playing || NET.ranked || p.team === t) return;
   const n = NET.players.filter(q => q.team === t).length; if (n >= 3) return;
   p.team = t; if (n + 1 > +NET.cfg.size) NET.cfg.size = String(n + 1); netLobby();
 }
@@ -153,7 +168,7 @@ function netLobby() {
 }
 function netDrop(p) {
   const i = NET.players.indexOf(p); if (i < 0) return; NET.players.splice(i, 1);
-  const k = G.net ? G.cars.findIndex(c => c.pid === p.id) : -1;
+  const k = G.net && G.phase !== 'end' ? G.cars.findIndex(c => c.pid === p.id) : -1;
   if (k >= 0) {
     const c = G.cars[k], bot = { pid: null, name: BOTS.find(n => !G.cars.some(q => q.name === n)) || 'Bot', dz: 0.5, ...c.look };
     netDress(c, bot); netAll(['seat', k, bot]); netAll(['gone', p.name]);
@@ -173,7 +188,7 @@ function netDress(c, r) {
 }
 
 // ---------- hôte : le match ----------
-function netStart() {
+function netStart(ranked, botsLevel) {
   if (NET.role !== 'host') return;
   const size = +NET.cfg.size, bots = NET.cfg.bots === '1', types = Object.keys(CHASSIS), rot = Math.random() * types.length | 0, names = [...BOTS].sort(() => Math.random() - 0.5), roster = [];
   for (const t of [0, 1]) {
@@ -182,11 +197,11 @@ function netStart() {
     for (const p of H) roster.push({ team: t, pid: p.id, name: p.name, dz: p.dz, ...p.look });
     if (bots) for (let k = H.length; k < size; k++) { const i = roster.length; roster.push({ team: t, pid: null, name: names[i], dz: 0.5, ...LOOKS[i], car: types[(rot + i) % types.length] }); }
   }
-  // les règles (options spéciales) sont celles de l'hôte
-  const cfg = cleanCfg({ ...NET.cfg, ...Object.fromEntries(Object.keys(RULES).map(k => [k, SET[k]])), mood: SET.mood === 'auto' ? pick(['couchant', 'nuit', 'jour']) : SET.mood });
+  // les règles (options spéciales) sont celles de l'hôte ; en classé, toujours les règles standard
+  const cfg = cleanCfg({ ...NET.cfg, ...(ranked ? RULES : Object.fromEntries(Object.keys(RULES).map(k => [k, SET[k]]))), mood: ranked || SET.mood === 'auto' ? pick(['couchant', 'nuit', 'jour']) : SET.mood, ...ranked });
   Object.assign(NET, { match: cfg, playing: true, tick: 0, sent: 0, startTick: 0, dirty: false });
   for (const p of NET.players) if (p.conn) { p.ticks.fill(-1); p.newest = -1; p.last = NEUTRAL; p.heard = performance.now(); }
-  netMsg(''); launch({ net: { roster, cfg, you: NET.id } }); // l'engagement date le départ
+  netMsg(''); launch({ net: { roster, cfg, you: NET.id }, bots: botsLevel }); // l'engagement date le départ
   for (const p of NET.players) if (p.conn?.open) p.conn.send(['start', { roster, cfg, you: p.id, tick: NET.tick, startTick: NET.startTick }]);
   netLobby(); netWorker(true);
 }
@@ -255,6 +270,16 @@ function netSnap() {
 }
 
 // ---------- invité ----------
+// branche les messages et les photos d'une liaison vers l'hôte
+function netWire(conn) {
+  netChannel(conn, buf => {
+    if (NET.conn !== conn || buf.byteLength < 20 || new DataView(buf).getUint8(0) !== 2) return;
+    NET.heard = performance.now(); const t = new DataView(buf).getUint32(1);
+    if (!NET.pending || t > new DataView(NET.pending).getUint32(1)) NET.pending = buf;
+  });
+  conn.on('data', m => { if (NET.conn === conn) netFromHost(m); });
+  conn.on('close', () => { if (NET.conn !== conn) return; if (NET.answer) NET.answer(false); else netLost('La connexion avec l’hôte est coupée.'); });
+}
 async function netJoin(raw) {
   const code = String(raw).toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length !== 5) return netMsg('Le code d’un salon compte 5 lettres ou chiffres.');
@@ -264,14 +289,7 @@ async function netJoin(raw) {
     try {
       await loadPeer(); peer = await openPeer(); if (mine !== NET.attempt) return peer.destroy();
       NET.peer = peer; const conn = await connectTo(peer, ROOM + code); if (mine !== NET.attempt) return;
-      Object.assign(NET, { conn, role: 'client', code });
-      netChannel(conn, buf => {
-        if (NET.conn !== conn || buf.byteLength < 20 || new DataView(buf).getUint8(0) !== 2) return;
-        NET.heard = performance.now(); const t = new DataView(buf).getUint32(1);
-        if (!NET.pending || t > new DataView(NET.pending).getUint32(1)) NET.pending = buf;
-      });
-      conn.on('data', m => { if (NET.conn === conn) netFromHost(m); });
-      conn.on('close', () => { if (NET.conn === conn) netLost('La connexion avec l’hôte est coupée.'); });
+      Object.assign(NET, { conn, role: 'client', code }); netWire(conn);
       conn.send(['hello', { v: NET_V, name: netName(), look: netLook(), dz: SET.dzDodge }]);
       return;
     } catch (e) {
@@ -287,12 +305,13 @@ function netFromHost(m) {
   NET.heard = performance.now();
   const [type, a, b] = m, car = i => G.net ? G.cars[i] : undefined;
   // le code reste dans l'adresse tant qu'on est dans le salon : un rechargement de la page y ramène
-  if (type === 'hi') { NET.id = a | 0; netMsg(''); show('room'); try { history.replaceState(null, '', '?salon=' + NET.code); } catch { /* page ouverte depuis un fichier */ } }
-  else if (type === 'no') netLost(a === 'version' ? 'Ton jeu et celui de l’hôte n’ont pas la même version : rechargez la page tous les deux.' : 'Ce salon est complet.');
-  else if (type === 'bye') netLost('L’hôte a fermé le salon.');
-  else if (type === 'lobby') { NET.room = { players: (Array.isArray(a?.players) ? a.players : []).slice(0, 6).map(p => ({ id: p?.id | 0, team: p?.team === 1 ? 1 : 0, name: cleanName(p?.name) })), cfg: cleanCfg(a?.cfg), playing: !!a?.playing, code: NET.code }; drawRoom(); }
+  if (type === 'hi') { NET.id = a | 0; netMsg(''); NET.answer?.(true); if (NET.ranked) return; show('room'); try { history.replaceState(null, '', '?salon=' + NET.code); } catch { /* page ouverte depuis un fichier */ } }
+  else if (type === 'no') { if (NET.answer) NET.answer(false); else netLost(a === 'version' ? 'Ton jeu et celui de l’hôte n’ont pas la même version : rechargez la page tous les deux.' : 'Ce salon est complet.'); }
+  else if (type === 'bye') netLost('L’hôte a fermé le salon.', true);
+  else if (type === 'lobby') { NET.room = { players: (Array.isArray(a?.players) ? a.players : []).slice(0, 6).map(p => ({ id: p?.id | 0, team: p?.team === 1 ? 1 : 0, name: cleanName(p?.name) })), cfg: cleanCfg(a?.cfg), playing: !!a?.playing, code: NET.code }; if (NET.ranked) drawSearch(); else drawRoom(); }
   else if (type === 'start') {
     const roster = cleanRoster(a?.roster); if (!roster.some(r => r.pid === NET.id)) return;
+    if (NET.ranked) rankedStop();
     Object.assign(NET, { playing: true, tick: (a.tick >>> 0) + 12, startTick: a.startTick >>> 0, phase: 'count', lastSnap: 0, pending: null, avg: 5, skew: 0, jumpAt: performance.now(), skips: null, replayed: false });
     NET.hist.fill(NEUTRAL); NET.histT.fill(-1); NET.bOff.set(0, 0, 0);
     netMsg(''); launch({ net: { roster, cfg: cleanCfg(a.cfg), you: NET.id, late: !!a.late } }); netSetStats(a.stats);

@@ -53,7 +53,7 @@ function strike(k, x, z, out) {
 }
 
 function botThink(car, cars, ball, level, dt, kickoff) {
-  const L = LEVELS[level], i = car.in, b = car.ai || (car.ai = { t: 0, seq: 0, ex: 0, wait: 0, nap: 0, late: 0, tgt: new V3(), kx: (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 1.8), kd: Math.random() * 0.16, lob: -1, look: 0 });
+  const L = typeof level === 'string' ? LEVELS[level] : level, i = car.in, b = car.ai || (car.ai = { t: 0, seq: 0, ex: 0, wait: 0, nap: 0, late: 0, tgt: new V3(), kx: (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 1.8), kd: Math.random() * 0.16, lob: -1, look: 0 });
   if (AR.hoop && tryLob(car, ball, L, b, dt)) return;
   if (car.grounded && !(b.air > 0) && b.wait > 0) { b.wait -= dt; i.jump = false; return; } // temps de réaction : la dernière commande continue
   b.wait = L.lag;

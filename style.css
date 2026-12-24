@@ -83,8 +83,8 @@ body:not([data-device=touch]) #pad{display:none}
 .face.on{background:var(--c)!important;box-shadow:0 1px 0 rgb(4 6 10/.6),0 0 22px 3px var(--c)}.face.on svg{stroke:var(--bg)}
 .tri{--c:#4fe0b5}.cr{--c:#8db4ff}.sq{--c:#ff9bd2}.ci{--c:#ff6b75}.roll{--c:#ffd35a}
 #pad>*,.face,#gauge{transition:opacity .25s}
-.replay .cr small{font-size:0}.replay .cr small::after{content:"passer";font-size:13px}
-.replay #pad>:not(#faces):not(.opt),.replay .face:not(.cr),.replay #gauge,.replay #faces::before{opacity:0}
+.replay .jump small{font-size:0}.replay .jump small::after{content:"passer";font-size:13px}
+.replay #pad>:not(#faces):not(.opt):not(.jump),.replay .face:not(.jump),.replay #gauge,.replay #faces::before{opacity:0}
 #body{display:none}
 @media(max-width:400px){.l1 small,.r1 small{display:none}}
 
@@ -218,10 +218,44 @@ body:not([data-device=touch]) #fpsv{top:auto;bottom:4px}
 .foot .go{flex:1;margin:0;font-size:24px}.foot>button:not(.go){flex:none}
 #pause .foot{flex-direction:column;gap:6px}#pause .foot .go{flex:none}
 body.paused #big,body.paused #feed,body.paused #chat{display:none}
-@media(orientation:portrait) and (max-width:700px){#train .panel>[data-back]{position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 7px rgb(12 19 29/.95)}}
+@media(orientation:portrait) and (max-width:700px){#train .panel>[data-back],#stats .panel>[data-back]{position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 7px rgb(12 19 29/.95)}}
 @media(max-height:460px) and (orientation:landscape){
   .foot{margin-top:6px}.foot .go{min-height:44px;font-size:22px}
   #settings .panel>[data-back],#help .panel>[data-back],#garage .panel>[data-back]{display:block;width:auto;min-height:40px;margin:6px 0 0 auto}
   #pause .foot .go{min-height:40px}#pause .row button{min-height:40px}
   #pause h2{float:left;margin:0 12px 0 0;font-size:24px;line-height:28px}.pscore{font-size:19px;margin:0 0 2px!important}#pause table{clear:both}th,td{padding:2px 4px;font-size:13.5px}
 }
+/* mode classé */
+.gorow .rk{flex:0 0 auto;width:auto;background:var(--ink);color:var(--bg)}.gorow .rk:hover{background:#fff}
+.bare .gorow .rk{font-size:26px;padding:9px 16px}
+#queues{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-bottom:6px}
+#queues button{display:grid;grid-template-columns:30px 1fr;column-gap:10px;align-items:center;text-align:left;padding:5px 10px;min-height:52px}
+#queues .badge{grid-row:1/3}
+#queues b{font:800 23px/1.05 "Barlow Condensed","Arial Narrow",Arial,sans-serif;text-transform:uppercase}
+#queues small{font:500 13px Barlow,system-ui,sans-serif;text-transform:none;color:var(--mut)}
+#queues em{font-style:normal;font-size:14px;color:var(--b);font-variant-numeric:tabular-nums}
+.badge{display:inline-block;flex:none;width:30px;height:34px;background:var(--c);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.ranks p{display:flex;align-items:center;gap:10px;margin:0;padding:5px 0;border-bottom:1px solid var(--line)}
+.ranks .badge{width:20px;height:23px}.ranks span{margin-left:auto;text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+#notice{position:fixed;z-index:30;left:50%;top:calc(10px + var(--st));transform:translateX(-50%);width:max-content;max-width:min(540px,94vw);margin:0;padding:10px 18px;background:rgb(12 19 29/.96);border:1px solid var(--line);border-radius:4px;font-weight:600;text-align:center}
+/* boutons réassignables */
+.binds{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-bottom:8px}
+.bind{display:flex;flex-direction:column;gap:3px;font-weight:600;font-size:14px;color:var(--mut)}
+.bind select{min-height:40px;padding:4px 8px;background:var(--bg);border:1px solid var(--line);border-radius:3px;color:var(--ink);font-size:16px}
+/* taille de l'affichage, réglable */
+#score{transform:translateX(-50%) scale(var(--hud,1));transform-origin:top center}
+#info{top:calc(var(--st) + 8px + 48px * var(--hud,1))}
+#feed{top:calc(var(--st) + 36px + 48px * var(--hud,1))}
+#gauge{transform:scale(var(--hud,1));transform-origin:bottom right}
+[data-device=touch] #gauge{transform-origin:center}
+#chat,#quick{transform:scale(var(--hud,1));transform-origin:top left}
+@media (orientation:portrait) and (max-width:700px){
+  #score{transform:scale(var(--hud,1));transform-origin:top left}
+  [data-device=touch] #chat,[data-device=touch] #quick{transform-origin:bottom left}
+}
+/* accueil à trois boutons : sur petit écran, seuls « Jouer » garde son sous-titre */
+@media(max-width:700px),(max-height:460px){
+  .gorow .rk small,.gorow .alt small{display:none}
+  .bare .gorow .rk,.bare .gorow .alt{font-size:22px;padding:6px 14px}
+}
+@media(orientation:portrait) and (max-width:700px){#ranked .panel{max-height:88%}#ranked .panel>[data-back]{position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 7px rgb(12 19 29/.95)}}

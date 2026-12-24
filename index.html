@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Scarabolide</title>
-<meta name="claude:search" content="Jeu 3D de football en voitures à boost, jouable au téléphone avec une manette tactile à boutons croix, rond, carré, triangle, L1, L2, R1, R2, ou au clavier et à la manette. Matchs 1v1, 2v2, 3v3 contre des bots ou en ligne avec des amis (salon par lien) dans un stade de montagne, de jour, au couchant ou de nuit. Sauts, pirouettes, aériens, ralentis des buts, entraînements, garage avec six voitures, statistiques et rangs. Car soccer, football automobile.">
+<meta name="claude:search" content="Jeu 3D de football, de basket et de hockey en voitures à boost, jouable au téléphone avec une manette tactile à boutons croix, rond, carré, triangle, L1, L2, R1, R2, ou au clavier et à la manette. Matchs 1v1, 2v2, 3v3 contre des bots ou en ligne avec des amis (salon par lien), mode classé dans un stade de montagne, de jour, au couchant ou de nuit. Sauts, pirouettes, aériens, ralentis des buts, entraînements, garage avec six voitures, statistiques et rangs. Car soccer, football automobile.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -64,7 +64,7 @@
 <section class="screen" id="home">
   <div class="panel bare">
     <h1>Scarabolide</h1>
-    <div class="gorow"><button class="go" id="play">Jouer<small id="playSub"></small></button><button class="go alt" data-to="online">En ligne<small>avec tes amis</small></button></div>
+    <div class="gorow"><button class="go" id="play">Jouer<small id="playSub"></small></button><button class="go rk" data-to="ranked">Classé<small>monte de rang</small></button><button class="go alt" data-to="online">En ligne<small>avec tes amis</small></button></div>
     <nav><button class="learn" id="learn" data-drill="tuto">Apprendre à jouer</button><button data-to="match">Régler le match</button><button data-to="train">Entraînement</button><button data-to="garage">Garage</button><button data-to="help">Commandes</button><button data-to="stats">Profil</button><button data-to="settings">Réglages</button></nav>
   </div>
 </section>
@@ -88,6 +88,13 @@
   <p class="note">Connexion directe entre appareils : les joueurs du salon peuvent voir ton adresse IP.</p>
   <div class="foot"><button class="go" id="netStart">Lancer le match</button><button id="netLeave">Quitter</button></div></div></div></div></section>
 
+<section class="screen" id="ranked" hidden><div class="panel md"><h2>Classé</h2><div id="queues"></div>
+  <label class="chk"><input type="checkbox" id="rkOnline">Chercher de vrais joueurs</label>
+  <p class="note">Sans joueur en ligne : des bots de ton niveau. Avec un joueur, la connexion est directe : il peut voir ton adresse IP.</p>
+  <button data-back data-to="home">Retour</button></div></section>
+
+<section class="screen" id="search" hidden><div class="panel"><h2 id="searchT">Classé</h2><p id="searchP" aria-live="polite"></p><button data-back id="searchStop">Annuler</button></div></section>
+
 <section class="screen" id="train" hidden><div class="panel md"><h2>Entraînement</h2><div id="drills"></div><button data-back data-to="home">Retour</button></div></section>
 
 <section class="screen" id="garage" hidden><div class="panel"><h2>Garage</h2><div id="garageOpts"></div><button data-back data-to="home">Retour</button></div></section>
@@ -104,6 +111,7 @@
 
 <section class="screen" id="end" hidden><div class="panel md"><h2 id="endT"></h2><p id="endP"></p><div id="endBody"></div><div class="foot"><button class="go" id="again">Rejouer</button><button id="toRoom" hidden>Salon</button><button data-back id="endQuit">Menu</button></div></div></section>
 
+<p id="notice" role="status" hidden></p>
 <output id="fpsv" hidden></output>
 <div id="load"><p>Ouverture du stade…</p></div>
 <div id="fail" hidden><p>Le moteur 3D n'a pas pu démarrer. Vérifie ta connexion et que l'accélération graphique est active, puis recharge la page.</p></div>
@@ -121,6 +129,7 @@
 <script src="tuto.js"></script>
 <script src="camera.js"></script>
 <script src="net.js"></script>
+<script src="ranked.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

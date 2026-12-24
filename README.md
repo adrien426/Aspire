@@ -32,7 +32,7 @@ Dans **Régler le match** (ou dans le salon en ligne), la ligne **Jeu** choisit 
 - **Basket** : un parquet plus petit et deux paniers hexagonaux en alvéole. Coup d'envoi par un entre-deux (le ballon est lancé en l'air). **Tir en saut** : percuter le ballon pendant que la voiture monte le soulève franchement.
 - **Hockey** : une patinoire à la taille du football et un palet plat, lourd, qui glisse et rebondit sur les bandes.
 
-Les terrains du basket et du hockey, leurs marquages, leurs plots de boost, les paniers et le palet sont dessinés pour Scarabolide. Les exercices et le tutoriel se font au football ; seul le football compte pour le rang pour l'instant.
+Les terrains du basket et du hockey, leurs marquages, leurs plots de boost, les paniers et le palet sont dessinés pour Scarabolide. Les exercices et le tutoriel se font au football.
 
 ## En ligne
 
@@ -42,7 +42,7 @@ Depuis l'accueil, **En ligne** : choisir un pseudo, **Créer un salon**, puis **
 - L'hôte choisit le jeu, le format, le niveau des bots et la durée ; ses options spéciales valent pour tout le salon.
 - Arrivée en cours de match : le nouveau prend la voiture d'un bot. Si un joueur part, un bot prend sa place.
 - Messages rapides comme en solo ; le ralenti est passé quand tous les joueurs le demandent.
-- Les matchs entre amis ne comptent pas pour le rang.
+- Les matchs entre amis ne comptent pas pour le rang (voir Classé).
 
 Il n'y a pas de serveur de jeu. Le service public de [PeerJS](https://peerjs.com) sert à se trouver avec le code, puis les appareils communiquent directement (WebRTC). L'appareil de l'hôte fait tourner le match ; chaque invité prédit l'action pour que ses commandes répondent tout de suite.
 
@@ -51,6 +51,19 @@ Limites :
 - L'hôte doit garder le jeu à l'écran : un téléphone met en pause les pages cachées.
 - Sur certains réseaux (données mobiles, Wi-Fi d'entreprise), la connexion passe par le relais gratuit de PeerJS, plus lent, ou échoue.
 - Les joueurs d'un salon peuvent voir l'adresse IP des autres : inviter des gens qu'on connaît.
+
+## Classé
+
+Depuis l'accueil, **Classé** : cinq files (Duel 1 contre 1, Double 2 contre 2, Trio 3 contre 3, Basket 2 contre 2, Hockey 3 contre 3), chacune avec son propre rang, de Bronze à Légende de la Ruche.
+
+- Les dix premiers matchs d'une file sont des placements : le rang y bouge vite. Ensuite, promotions et rétrogradations.
+- Matchs de 5 minutes aux règles standard, prolongation au but en or.
+- Le jeu cherche d'abord de vrais joueurs (case « Chercher de vrais joueurs »). Il n'y a pas de serveur : quelques files au nom connu sont ouvertes sur le service de PeerJS ; le premier arrivé attend, les suivants le rejoignent, les équipes sont équilibrées et les places libres tenues par des bots. Si personne ne vient au bout de 25 secondes, le match se joue contre des bots du niveau du joueur (ils s'arrêtent au niveau expert).
+- Quitter un match classé, ou fermer le jeu en plein match, compte comme une défaite. Si l'adversaire qui héberge le match s'en va, on gagne ; une coupure de réseau n'est comptée pour personne.
+
+Limites : le rang est gardé sur chaque appareil, il n'y a pas de classement mondial et il n'est pas infalsifiable (il faudrait un serveur à nous). Avec un vrai joueur, la connexion est directe : chacun peut voir l'adresse IP de l'autre.
+
+**Jouer** reste le match amical : il ne change pas le rang.
 
 ## Apprendre à jouer
 
@@ -62,7 +75,14 @@ L'arène du football et du hockey, le ballon, les vitesses, les sauts, les pirou
 
 ## Réglages
 
-Les valeurs par défaut sont celles, courantes, des joueurs confirmés du genre (champ de vision 110, distance 270, hauteur 110, angle −4, sans tremblement). Sur un écran plus large que 16:9, comme celui d'un téléphone en paysage, le champ est un peu resserré pour que buts et voitures restent bien visibles. Caméra, sensibilités, zones mortes, taille et opacité des boutons tactiles se règlent dans le jeu. L'écran Match propose des options spéciales (boost, gravité, ballon, démolitions, vitesse, limite de buts) ; un match ainsi modifié ne compte pas pour le rang.
+Les valeurs par défaut sont celles, courantes, des joueurs confirmés du genre (champ de vision 110, distance 270, hauteur 110, angle −4, sans tremblement). Sur un écran plus large que 16:9, comme celui d'un téléphone en paysage, le champ est un peu resserré pour que buts et voitures restent bien visibles. Dans **Réglages** :
+
+- caméra, sensibilités, zones mortes, taille et opacité des boutons tactiles ;
+- boutons réassignables pour la manette et le tactile (saut, boost, glisse, caméra, tonneaux, gaz, frein, regard arrière) ; choisir un bouton déjà pris échange les deux ;
+- taille du score et de la jauge, noms au-dessus des voitures, messages rapides ;
+- volumes séparés : général, moteur et boost, public.
+
+L'écran Match propose des options spéciales (boost, gravité, ballon, démolitions, vitesse, limite de buts) ; un match ainsi modifié ne compte pas dans le palmarès.
 
 ## Caméra
 
@@ -109,6 +129,7 @@ Dans une application Blazor, copier `index.html`, `style.css` et les fichiers `.
 | `input.js` | Tactile, clavier, manette et sons |
 | `camera.js` | Caméra de jeu, de ralenti et de menu |
 | `net.js` | Jeu en ligne : salon, invitation, synchronisation. Augmenter `NET_V` quand les messages ou la physique changent |
+| `ranked.js` | Mode classé : rangs, niveau des bots, recherche d'adversaires |
 | `game.js` | Match, entraînements, ralentis, menus, boucle principale |
 | `tuto.js` | Le tutoriel « Apprendre à jouer » : ses étapes, ses consignes et leurs réussites |
 | `manifest.webmanifest`, `icon-*.png` | Installation sur l'écran d'accueil du téléphone, en plein écran |

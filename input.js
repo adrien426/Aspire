@@ -2,6 +2,21 @@
 // Manette tactile, clavier et vraie manette : tout aboutit au même état PAD.
 const PAD = { x: 0, y: 0, lx: 0, ly: 0, cross: 0, circle: 0, square: 0, tri: 0, l1: 0, r1: 0, l2: 0, r2: 0, r3: 0, opt: 0, share: 0, up: 0, down: 0, left: 0, right: 0 };
 const PADSRC = { touch: { ...PAD }, keys: { ...PAD }, gp: { ...PAD } };
+// boutons réassignables : action → [nom, bouton d'origine, petit texte sur le bouton tactile]
+const ACTIONS = { jump: ['Saut', 'cross', 'saut'], boost: ['Boost', 'circle', 'boost'], slide: ['Glisse', 'square', 'glisse'], cam: ['Caméra ballon', 'tri', 'caméra'], rollL: ['Tonneau à gauche', 'l1', 'tonneau'], rollR: ['Tonneau à droite', 'r1', 'tonneau'], gas: ['Accélérer', 'r2', 'gaz'], brake: ['Freiner et reculer', 'l2', 'frein'], rear: ['Regarder derrière', 'r3', 'arrière'] };
+const BUTTONS = { cross: '✕ Croix', circle: '○ Rond', square: '□ Carré', tri: '△ Triangle', l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', r3: 'R3 (stick droit)' };
+const DEFBIND = Object.fromEntries(Object.entries(ACTIONS).map(([a, v]) => [a, v[1]]));
+// chaque bouton a une action et une seule ; sinon on reprend la disposition d'origine
+function cleanBind(b) {
+  const out = {}, used = new Set();
+  for (const a in ACTIONS) { const k = b?.[a]; if (Object.hasOwn(BUTTONS, k) && !used.has(k)) { out[a] = k; used.add(k); } }
+  return used.size === Object.keys(ACTIONS).length ? out : { ...DEFBIND };
+}
+// à la manette et au tactile, chaque action lit le bouton choisi ; le clavier garde ses touches, le tutoriel aussi
+function remap(src) {
+  const b = window.SET?.bind; if (!b || (typeof G !== 'undefined' && G.tuto)) return src;
+  const out = { ...src }; for (const a in ACTIONS) out[ACTIONS[a][1]] = src[b[a]]; return out;
+}
 let device = matchMedia('(pointer:coarse)').matches ? 'touch' : 'keys';
 const setDevice = d => { if (d !== device) { device = d; document.body.dataset.device = d; } };
 document.body.dataset.device = device;
@@ -116,8 +131,8 @@ function pollPads() {
     }
     Object.assign(gpPrev, P);
   }
-  const lock = document.body.dataset.ui;
-  for (const k in PAD) { let v = 0; for (const s in PADSRC) if (Math.abs(PADSRC[s][k]) > Math.abs(v)) v = PADSRC[s][k]; PAD[k] = lock ? 0 : v; }
+  const lock = document.body.dataset.ui, S = [remap(PADSRC.touch), PADSRC.keys, remap(PADSRC.gp)];
+  for (const k in PAD) { let v = 0; for (const s of S) if (Math.abs(s[k]) > Math.abs(v)) v = s[k]; PAD[k] = lock ? 0 : v; }
 }
 
 // vibrations : le moteur du téléphone au tactile, ceux de la manette branchée sinon
@@ -135,7 +150,7 @@ const SND = {
   start() {
     if (this.ctx) { this.ctx.resume?.(); return; }
     try {
-      const A = this.ctx = new (window.AudioContext || window.webkitAudioContext)(), out = this.out = A.createGain(); out.gain.value = 0.5; out.connect(A.destination);
+      const A = this.ctx = new (window.AudioContext || window.webkitAudioContext)(), out = this.out = A.createGain(); this.volume(); out.connect(A.destination);
       const nb = this.noise = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d = nb.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1;
       const loop = (type, f, q) => { const s = A.createBufferSource(), fl = A.createBiquadFilter(), g = A.createGain(); s.buffer = nb; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start(); return { g, fl }; };
       this.crowd = loop('bandpass', 700, 0.6); this.jet = loop('bandpass', 1500, 0.8); this.roar = loop('lowpass', 230, 1.1); this.wind = loop('highpass', 900, 0.5);
@@ -144,18 +159,19 @@ const SND = {
       const beat = A.createOscillator(), depth = A.createGain(); beat.type = 'square'; beat.frequency.value = 20; depth.gain.value = 0; beat.connect(depth).connect(g.gain); beat.start(); this.eng = { o, o2, lp, g, beat, depth };
     } catch { this.ctx = null; }
   },
+  volume() { if (this.out) this.out.gain.value = 0.5 * (window.SET?.vol ?? 100) / 100; },
   frame(car, live, hype) {
-    if (!this.ctx) return; const t = this.ctx.currentTime, s = (p, v) => p.setTargetAtTime(v, t, 0.06), on = this.on && live;
+    if (!this.ctx) return; const t = this.ctx.currentTime, s = (p, v) => p.setTargetAtTime(v, t, 0.06), on = this.on && live, motor = (window.SET?.volCar ?? 100) / 100, stands = (window.SET?.volCrowd ?? 100) / 100;
     // moteur à quatre rapports : le régime monte, retombe au passage ; il force quand on accélère
     const sp = car ? car.v.length() / 72 : 0, gear = Math.min(3, Math.floor(sp * 4.2)), rpm = clamp(sp * 4.2 - gear, 0, 1), load = car && (Math.abs(car.in.thr) > 0.1 || car.boosting) ? 1 : 0.35, f = 44 + rpm * (58 + gear * 6) + gear * 13 + load * 6;
     s(this.eng.o.frequency, f); s(this.eng.o2.frequency, f * 0.502); s(this.eng.lp.frequency, 190 + rpm * 520 + gear * 90 + load * 320); s(this.eng.beat.frequency, f * 0.251);
-    s(this.eng.g.gain, on ? 0.045 + load * 0.032 : 0); s(this.eng.depth.gain, on ? 0.014 + load * 0.006 : 0);
+    s(this.eng.g.gain, on ? (0.045 + load * 0.032) * motor : 0); s(this.eng.depth.gain, on ? (0.014 + load * 0.006) * motor : 0);
     // nitro : souffle aigu, grondement et claquement à l'allumage
     const burn = on && !!car?.boosting; if (burn && !this.was) this.puff(0.26, 3400, 0.32, 260); this.was = burn;
     // vent qui monte avec la vitesse ; coup sourd au passage en supersonique
     const sonic = on && !!car?.sonic; if (sonic && !this.fastWas) this.puff(0.55, 1500, 0.22, 90); this.fastWas = sonic;
-    s(this.wind.g.gain, on ? clamp(sp * 2.4 - 1.4, 0, 1) ** 2 * 0.06 + (sonic ? 0.035 : 0) : 0); s(this.wind.fl.frequency, 500 + sp * 1100);
-    s(this.jet.fl.frequency, 1300 + sp * 900); s(this.jet.g.gain, burn ? 0.13 : 0); s(this.roar.g.gain, burn ? 0.34 : 0); s(this.crowd.g.gain, on ? 0.03 + hype * 0.22 : 0);
+    s(this.wind.g.gain, on ? (clamp(sp * 2.4 - 1.4, 0, 1) ** 2 * 0.06 + (sonic ? 0.035 : 0)) * motor : 0); s(this.wind.fl.frequency, 500 + sp * 1100);
+    s(this.jet.fl.frequency, 1300 + sp * 900); s(this.jet.g.gain, burn ? 0.13 * motor : 0); s(this.roar.g.gain, burn ? 0.34 * motor : 0); s(this.crowd.g.gain, on ? (0.03 + hype * 0.22) * stands : 0);
   },
   tone(f, d = 0.15, type = 'sine', vol = 0.3, to = f, at = 0) { if (!this.ctx || !this.on) return; const A = this.ctx, t = A.currentTime + at, o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g).connect(this.out); o.start(t); o.stop(t + d); },
   hit(s) { const v = clamp(s / 40, 0.05, 1); this.tone(190, 0.2, 'sine', v * 0.8, 55); this.tone(900, 0.05, 'triangle', v * 0.25, 300); },
@@ -166,7 +182,7 @@ const SND = {
   // souffle : bruit filtré, pour les explosions et les pirouettes
   puff(d = 0.5, f = 900, vol = 0.4, to = 80) { if (!this.ctx || !this.on) return; const A = this.ctx, t = A.currentTime, s = A.createBufferSource(), l = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.noise; l.type = 'lowpass'; l.frequency.setValueAtTime(f, t); l.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(l).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + d); },
   // la foule retient son souffle : « oooh » qui monte puis retombe
-  ooh(v = 0.8) { if (!this.ctx || !this.on) return; const A = this.ctx, t = A.currentTime; if (t < (this.oohAt || 0)) return; this.oohAt = t + 1.6; for (const [f, q, k] of [[330, 5, 0.5], [640, 6, 0.3]]) { const s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.noise; s.loop = true; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f * 0.8, t); b.frequency.linearRampToValueAtTime(f * 1.18, t + 0.45); b.frequency.linearRampToValueAtTime(f * 0.82, t + 1.5); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * k, t + 0.32); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.55); s.connect(b).connect(g).connect(this.out); s.start(t); s.stop(t + 1.6); } },
+  ooh(v = 0.8) { v *= (window.SET?.volCrowd ?? 100) / 100; if (!this.ctx || !this.on || !v) return; const A = this.ctx, t = A.currentTime; if (t < (this.oohAt || 0)) return; this.oohAt = t + 1.6; for (const [f, q, k] of [[330, 5, 0.5], [640, 6, 0.3]]) { const s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.noise; s.loop = true; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f * 0.8, t); b.frequency.linearRampToValueAtTime(f * 1.18, t + 0.45); b.frequency.linearRampToValueAtTime(f * 0.82, t + 1.5); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * k, t + 0.32); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.55); s.connect(b).connect(g).connect(this.out); s.start(t); s.stop(t + 1.6); } },
   // corne de stade puis arpège
   goal() { this.puff(1.6, 2600, 0.9, 60); this.tone(80, 1.3, 'sine', 0.9, 26); for (const f of [146.8, 220, 293.7]) for (const d of [0, 1.5]) this.tone(f + d, 1.5, 'sawtooth', 0.09, f + d, 0.12); [0, 4, 7, 12, 16].forEach((n, k) => this.tone(587 * 2 ** (n / 12), 0.6, 'triangle', 0.16, 587 * 2 ** (n / 12), 0.35 + k * 0.09)); }
 };
