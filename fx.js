@@ -83,17 +83,23 @@ class Boom {
     const S = f => new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color() }, a: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexShader: 'varying vec3 n,v;varying vec2 u;void main(){u=uv;vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}', fragmentShader: `varying vec3 n,v;varying vec2 u;uniform vec3 c;uniform float a;void main(){${f}}` });
     this.wave = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), S('float f=pow(1.-abs(dot(normalize(n),normalize(v))),3.);gl_FragColor=vec4((c+f*.4)*f*a,1.);'));
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 6, 1), S('float r=length(u-.5)*2.;gl_FragColor=vec4((c+.25)*a*smoothstep(.72,1.,r),1.);')); this.ring.rotation.x = -Math.PI / 2; this.core = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), S('float r=length(u-.5)*2.;float g=pow(max(0.,1.-r),2.2);gl_FragColor=vec4((c+g)*g*a,1.);'));
-    for (const m of [this.wave, this.ring, this.core]) { m.visible = false; m.renderOrder = 9; m.frustumCulled = false; scene.add(m); } this.o = new THREE.Object3D();
+    // colonne de lumière et seconde onde au sol, réservées aux buts
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1, 1, 28, 1, true), S('float k=1.-u.y;float f=pow(abs(dot(normalize(n),normalize(v))),1.5);gl_FragColor=vec4((c*1.2+k*k*k*.5)*k*f*a,1.);'));
+    this.ring2 = new THREE.Mesh(this.ring.geometry, this.ring.material.clone()); this.ring2.rotation.x = -Math.PI / 2;
+    this.all = [this.wave, this.ring, this.core, this.beam, this.ring2];
+    for (const m of this.all) { m.visible = false; m.renderOrder = 9; m.frustumCulled = false; scene.add(m); } this.o = new THREE.Object3D();
   }
   fire(p, color, power = 1, side = 0) {
-    this.t = 0; this.pw = power; this.mat.color.copy(color); this.mat.emissive.copy(color).multiplyScalar(0.8); for (const m of [this.wave, this.ring, this.core]) { m.position.copy(p); m.material.uniforms.c.value.copy(color); m.visible = true; } this.ring.position.y = 0.3; this.sh.visible = true;
+    this.t = 0; this.pw = power; this.mat.color.copy(color); this.mat.emissive.copy(color).multiplyScalar(0.8); for (const m of this.all) { m.position.copy(p); m.material.uniforms.c.value.copy(color); m.material.uniforms.a.value = 0; m.visible = power > 1 || (m !== this.beam && m !== this.ring2); } this.ring.position.y = 0.3; this.ring2.position.y = 0.45; this.sh.visible = true;
     for (const e of this.d) { e.p.copy(p).add(_a.set(rnd(1.4), rnd(1.4), rnd(1.4))); e.v.set(rnd(), rnd() * 0.8 + 0.45, rnd() - side * 0.7).normalize().multiplyScalar((10 + Math.random() * 30) * power); e.a.set(rnd(), rnd(), rnd()).normalize(); e.w = rnd(14); e.s = (0.35 + Math.random() * 1.1) * power; }
   }
   step(dt, cam) {
     if (this.t > 3) return; this.t += dt; const t = this.t, w = this.pw;
     this.d.forEach((e, k) => { e.v.y -= 16 * dt; e.v.multiplyScalar(1 - 0.7 * dt); e.p.addScaledVector(e.v, dt); if (e.p.y < 0.2) { e.p.y = 0.2; e.v.y *= -0.45; e.v.x *= 0.7; e.v.z *= 0.7; } this.o.position.copy(e.p); this.o.quaternion.setFromAxisAngle(e.a, e.w * t); this.o.scale.setScalar(e.s * clamp((2.6 - t) * 1.6, 0.0001, 1)); this.o.updateMatrix(); this.sh.setMatrixAt(k, this.o.matrix); }); this.sh.instanceMatrix.needsUpdate = true;
     this.wave.scale.setScalar(1 + 34 * w * (1 - Math.exp(-3.4 * t))); this.wave.material.uniforms.a.value = 1.3 * Math.exp(-3.1 * t); this.ring.scale.setScalar(1 + 44 * w * (1 - Math.exp(-2.8 * t))); this.ring.material.uniforms.a.value = 0.9 * Math.exp(-3.4 * t); this.core.scale.setScalar((9 + 16 * t) * w); this.core.quaternion.copy(cam.quaternion); this.core.material.uniforms.a.value = 2.2 * Math.exp(-4.6 * t);
-    if (t > 2.7) { this.sh.visible = this.wave.visible = this.ring.visible = this.core.visible = false; this.t = 9; }
+    const h = 46 * w * (1 - Math.exp(-7 * t)) + 0.1, r = (2 + 4 * (1 - Math.exp(-2 * t))) * w; this.beam.scale.set(r, h, r); this.beam.position.y = h / 2; this.beam.material.uniforms.a.value = 1.6 * Math.exp(-2 * t);
+    const t2 = Math.max(0, t - 0.22); this.ring2.scale.setScalar(1 + 30 * w * (1 - Math.exp(-2.2 * t2))); this.ring2.material.uniforms.a.value = t2 ? 0.75 * Math.exp(-2.6 * t2) : 0;
+    if (t > 2.7) { this.sh.visible = false; for (const m of this.all) m.visible = false; this.t = 9; }
   }
 }
 

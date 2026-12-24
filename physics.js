@@ -99,7 +99,8 @@ const CHASSIS = {
   carabe: chassis('Carabe', 'Prototype d’endurance, long et plat. Tirs puissants et précis.', [2.02, 0.86, 4.02], [127.93, 83.28, 31.3, 9, 15.75]),
   frelon: chassis('Frelon', 'Monoplace à bulle, longue, fine et basse. Redoutable en duel.', [1.98, 0.92, 3.66], [131.49, 80.52, 30.3, 12.5, 11.75]),
   mante: chassis('Mante', 'Grand break de sport. Toit long, parfait pour dribbler.', [1.98, 0.98, 3.86], [127.02, 82.19, 34.16, 13.88, 20.75]),
-  lucane: chassis('Lucane', 'Pick-up de raid, le plus haut. Solide au but et dans les airs.', [2.1, 1.1, 3.56], [120.72, 76.71, 41.66, 11.37, 21.5])
+  lucane: chassis('Lucane', 'Pick-up de raid, le plus haut. Solide au but et dans les airs.', [2.1, 1.1, 3.56], [120.72, 76.71, 41.66, 11.37, 21.5]),
+  dytique: chassis('Dytique', 'Prototype ultra plat et large. Frappes tendues, dribble exigeant.', [2.14, 0.86, 3.9], [128.82, 84.67, 29.39, 9.01, 12.09])
 };
 const REST = U(17); // hauteur du centre de gravité, roues au sol
 const noInput = () => ({ thr: 0, sx: 0, sy: 0, roll: 0, jump: false, boost: false, slide: false });
@@ -116,7 +117,7 @@ class Car {
     this.p.set(x, REST, z); this.v.set(0, 0, 0); this.w.set(0, 0, 0);
     this.q.setFromAxisAngle(_a.set(0, 1, 0), yaw);
     this.grounded = true; this.canDodge = this.jumped = this.holding = this.touching = false;
-    this.air = 0; this.jt = this.dt = this.spun = 9; this.jend = this.ps = this.bt = this.bumpT = this.fastT = 0;
+    this.air = 0; this.rate = 1; this.jt = this.dt = this.spun = 9; this.jend = this.ps = this.bt = this.bumpT = this.fastT = 0;
     this.prevJump = this.prevBoost = false; this.stuck = this.low = 0; this.dead = 0; this.lastHit = 9; this.boosting = this.fast = false; this.steer = 0; this.ev = [];
     this.axes();
   }
@@ -196,7 +197,7 @@ class Car {
     const along = v.x * h.x + v.z * h.z, k = Math.min(1, Math.abs(along) / T.max), back = Math.abs(along) < U(100) ? fw < 0 : (fw >= 0) !== (along >= 0);
     v.addScaledVector(h, fw * T.dodge * (back ? (1 + 1.5 * k) * 16 / 15 : 1));
     v.x += -h.z * sd * T.dodge * (1 + 0.9 * k); v.z += h.x * sd * T.dodge * (1 + 0.9 * k);
-    this.dt = this.spun = 0; this.dx = sd; this.dy = fw; this.ev.push('dodge');
+    this.dt = this.spun = 0; this.rate = 1; this.dx = sd; this.dy = fw; this.touching = false; this.ev.push('dodge'); // une pirouette qui part ballon collé frappe à nouveau : c'est le flick
   }
   fly(dt, press, n, d) {
     const i = this.in, T = TUNE, v = this.v;
@@ -218,12 +219,16 @@ class Car {
     wz += (roll * 38.34 - wz * 4.79) * dt;
     if (this.spun < 2 * Math.PI) {
       this.spun += 5.5 * dt; const end = this.spun >= 2 * Math.PI;
-      // tirer le stick à l'opposé annule la rotation avant ou arrière (demi-tour salto)
-      if (this.dy) wx = end ? 0 : this.dy * 5.5 * (1 - clamp(-i.sy * Math.sign(this.dy) * 1.4, 0, 1));
+      // tirer le stick à l'opposé freine la rotation avant ou arrière : lancée, elle s'éteint sur un demi-tour environ (demi-tour salto)
+      const brake = clamp(-i.sy * Math.sign(this.dy) * 1.4, 0, 1);
+      this.rate = brake > 0.05 ? this.rate * Math.exp(-2.1 * brake * dt) : Math.min(1, this.rate + 8 * dt);
+      if (this.dy) wx = end ? 0 : this.dy * 5.5 * this.rate;
       if (this.dx) wz = end ? 0 : this.dx * 5.5;
       // pendant la pirouette la voiture reste à peu près à sa hauteur
       if (this.dt > 0.15 && this.dt < T.flipT && (v.y < 0 || this.dt < 0.21)) v.y *= Math.pow(0.65, dt * 120);
     }
+    // demi-tour salto : le tonneau attend la fin de la pirouette, sinon les deux rotations se mélangent
+    if (this.dy && !this.dx && this.rate < 1 && this.dt < T.flipT) wz = 0;
     this.w.set(0, 0, 0).addScaledVector(this.x, wx).addScaledVector(this.u, wy).addScaledVector(this.f, wz);
     if (this.w.lengthSq() > 30.25) this.w.setLength(5.5);
     v.addScaledVector(this.f, (i.thr * T.airThr + (this.boosting ? T.boostAir : 0)) * dt);
@@ -274,7 +279,8 @@ function hitBall(car, ball) {
   if (d < 1e-3) n.copy(rel).normalize(); else n.multiplyScalar(1 / d);
   const speed = _c.copy(ball.v).sub(car.v).length(); // vitesse relative avant le choc
   ball.p.addScaledVector(n, (ball.r - d) * 0.86); car.p.addScaledVector(n, (d - ball.r) * 0.14);
-  if (!car.grounded && n.dot(car.u) < -0.85 && !car.canDodge) { car.canDodge = true; car.jumped = car.holding = false; car.ev.push('reset'); }
+  // les quatre roues sur le ballon : pirouette rendue, sans limite de temps
+  if (!car.grounded && n.dot(car.u) < -0.85 && (car.jumped || !car.canDodge)) { car.canDodge = true; car.jumped = car.holding = false; car.ev.push('reset'); }
   const r = cp.add(c).sub(car.p); // bras de levier depuis le centre de gravité
   const vr = _d.crossVectors(car.w, r).add(car.v).negate().add(ball.v).addScaledVector(_e.crossVectors(ball.w, n), -ball.r), vn = vr.dot(n);
   let force = 0;

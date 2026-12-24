@@ -42,6 +42,10 @@ Au doigt, les commandes sont placées comme sur une vraie manette : L2 et R2 aux
 - Des boutons de tonneau en plus, près du pouce, s'activent dans Réglages.
 - Les vibrations suivent les frappes, les buts et les démolitions (téléphone Android et manette branchée).
 
+## Sur téléphone
+
+Ouvrir le lien, puis dans le menu du navigateur « Ajouter à l'écran d'accueil » : le jeu se lance ensuite en plein écran, sans barre d'adresse (sur iPhone, c'est la seule façon d'avoir le plein écran). La connexion reste nécessaire.
+
 ## Lancer
 
 Pages statiques, sans compilation. three.js et les polices viennent d'un CDN.
@@ -58,11 +62,12 @@ Dans une application Blazor, copier `index.html`, `style.css` et les fichiers `.
 | --- | --- |
 | `physics.js` | Arène, ballon, voitures, collisions, prédiction de trajectoire (pas fixe de 120 Hz, sans dépendance au rendu) |
 | `bots.js` | Adversaires et coéquipiers ; la table `LEVELS` règle la difficulté |
-| `cars.js` | Les cinq voitures : carrosserie, peinture, jantes, animation |
+| `cars.js` | Les six voitures : carrosserie, peinture, jantes, animation |
 | `world.js` | Stade, ciel, montagnes, public, pelouse, éclairage |
 | `fx.js` | Particules, traînées, explosions, post-traitement |
 | `input.js` | Tactile, clavier, manette et sons |
 | `game.js` | Match, entraînements, ralentis, caméra, menus, boucle principale |
+| `manifest.webmanifest`, `icon-*.png` | Installation sur l'écran d'accueil du téléphone, en plein écran |
 | `assets.js` | Ballon, encodé dans le fichier |
 | `models.js` | But, filet, chalets et pelouse, construits par le code. Pour utiliser d'autres modèles, remplacer les entrées `cage`, `filet`, `chalet`, `vitres` et `turf` de `ASSETS` |
 

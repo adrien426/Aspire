@@ -121,6 +121,14 @@ const SPECS = {
     yt: [[-1, 1.05], [-0.6, 1.07], [-0.1, 1.0], [0.3, 1.0], [0.62, 1.06], [0.88, 0.96], [1, 0.85]],
     cab: { z0: -0.36, z1: 0.92, yr: [[-0.36, 1.0], [-0.3, 1.42], [-0.16, 1.49], [0.12, 1.5], [0.4, 1.46], [0.92, 0.97]], bw: [[-0.36, 0.8], [0.2, 0.83], [0.92, 0.78]], tw: 0.68, crown: 0.05, h: 0.46, zW: 0.38, zB: -0.27, zC: -0.2, zP: -9, zQ: 0.52, bow: 0.1 },
     door: [-0.24, 0.62], hood: 0.72
+  },
+  dytique: {
+    L: 3.9, zf: 1.2, zr: -1.18, wr: 0.42, sill: 0.15, tuck: 0.05, flare: 0.09, rs: 0.2, dish: 0.75, rn: 0.45, rr: 0.2, bowF: 0.32, bowR: 0.08,
+    hw: [[-1, 0.98], [-0.6, 1.07], [-0.15, 0.93], [0.2, 0.95], [0.62, 1.06], [1, 0.86]],
+    yd: [[-1, 0.7], [-0.6, 0.7], [-0.1, 0.61], [0.3, 0.54], [0.65, 0.46], [1, 0.32]],
+    yt: [[-1, 0.72], [-0.6, 0.86], [-0.2, 0.65], [0.15, 0.59], [0.6, 0.83], [0.85, 0.64], [1, 0.36]],
+    cab: { z0: -1.2, z1: 0.9, yr: [[-1.2, 0.68], [-0.7, 0.9], [-0.25, 1.0], [0.08, 0.98], [0.42, 0.85], [0.9, 0.49]], bw: [[-1.2, 0.34], [-0.6, 0.57], [0.0, 0.61], [0.9, 0.4]], tw: 0.38, crown: 0.08, h: 0.36, zW: 9, zB: -0.55, zC: -0.55, zP: -0.15, zQ: 9, bow: 0.16, bubble: true, solidRear: true },
+    door: [-0.35, 0.45], hood: 0.55
   }
 };
 
@@ -302,6 +310,24 @@ const DETAILS = {
     K.sym(m => { K.box('tail', m * 0.85, 0.83, -H - 0.01, 0.07, 0.2, 0.03); K.box('dark', m * 0.85, 0.83, -H + 0.0, 0.1, 0.25, 0.03); }); fp('dark', 0, 0.8, 0.36, 0.58, { back: 1, round: 0.03 }); K.sym(m => nozzle(m * 0.3, 0.46, 0.12)); K.box('metal', 0, 0.34, -H - 0.04, 0.8, 0.05, 0.1);
     K.box('paint', 0, 0.79, -H - 0.012, 1.1, 0.3, 0.02); K.box('dark', 0, 0.89, -H - 0.025, 0.24, 0.035, 0.02);
     mirrorPod(0.56, 1.03, 1.12); K.sym(m => { K.box('rubber', m * 0.86, 0.34, c.zr - c.Ra - 0.02, 0.26, 0.26, 0.02, 0.1); });
+  },
+  dytique({ K, H, c, patch, fp, blade, wing, nozzle, mirrorPod }) {
+    // yeux étirés sur les ailes avant, comme ceux d'un coléoptère d'eau
+    patch('tailglass', 1.22, 1.72, 0.43, 0.63, { round: 0.14, slant: -0.14, nu: 14 });
+    patch('led', 1.3, 1.68, 0.47, 0.49, { off: 0.016, slant: -0.05, nv: 2 }); patch('led', 1.36, 1.6, 0.545, 0.562, { off: 0.016, slant: -0.04, nv: 2 });
+    // bouche très basse et large, lame avant et dérives de bout d'aile
+    fp('mesh', 0.0, 0.7, 0.2, 0.3, { round: 0.04, ru: 7 }); blade('carbon', 1.0, 0.15, 0.44, 0.028, 0.12);
+    K.sym(m => { K.box('carbon', m * 0.99, 0.24, H - 0.34, 0.018, 0.13, 0.42); K.box('accent', m * 0.99, 0.315, H - 0.34, 0.03, 0.016, 0.34); });
+    // deux nervures d'élytres de l'habitacle à la poupe, ouïes en lames derrière les portes
+    K.sym(m => K.tube('accent', [-0.7, -1.1, -1.45, -1.75].map(z => { const p = c.body(z, m * 0.12); return [p[0], p[1] + 0.018, p[2]]; }), 0.014, 6, 16));
+    for (let i = 0; i < 3; i++) patch('dark', -0.74 + i * 0.16, -0.64 + i * 0.16, 0.58, 0.84, { slant: 0.2, off: 0.012, nu: 2, nv: 4 });
+    // poupe : bandeau de feux continu, diffuseur, aileron bas et large
+    fp('dark', 0, 0.9, 0.24, 0.52, { back: 1, round: 0.05 }); fp('tail', 0, 0.88, 0.555, 0.585, { back: 1, off: 0.018, nv: 1 });
+    for (let i = -3; i <= 3; i++) K.box('carbon', i * 0.22, 0.2, -H + 0.04, 0.016, 0.14, 0.34);
+    wing('carbon', 1.04, 0.94, -H + 0.16, 0.34, 0.035, -0.12);
+    K.sym(m => { K.box('paint', m * 1.045, 0.88, -H + 0.16, 0.018, 0.2, 0.4); K.box('dark', m * 0.55, 0.82, -H + 0.2, 0.025, 0.24, 0.12, 0.15); });
+    K.sym(m => nozzle(m * 0.36, 0.38, 0.105, 0.2));
+    mirrorPod(0.5, 0.84, 0.78);
   }
 };
 
@@ -398,19 +424,19 @@ function carMesh(type, team, look = {}) {
     flip.add(r); p.add(flip); if (front) { const k = P.cal.clone(); k.rotation.x = Math.PI; p.add(k); } G.add(p); wheels.push({ p, r, s, front, y: c.wr });
   }
   // volets actifs : deux panneaux qui s'ouvrent comme des élytres quand la voiture vole
-  const flaps = []; const z1 = type === 'lucane' ? 1.18 : type === 'mante' ? 1.3 : c.zr + 0.12, z0 = z1 - 0.42;
+  const flaps = []; const z1 = type === 'lucane' ? 1.18 : type === 'mante' ? 1.3 : type === 'dytique' ? -0.82 : c.zr + 0.12, z0 = z1 - 0.42;
   B.flaps = B.flaps || [1, -1].map(s => { const K = new Kit(), piv = c.body(z1, s * 0.36); K.grid('paint', 6, 4, (i, j) => { const z = lerp(z0, z1, i / 6), q = s * lerp(0.27, 0.46, j / 4), p = c.body(z, q), n = B.normal((a, b) => c.body(a, b), z, q), k = n.y < 0 ? -0.014 : 0.014; return [p[0] + n.x * k - piv[0], p[1] + n.y * k - piv[1], p[2] + n.z * k - piv[2], p[3], p[4]]; }, () => [0, 1, 0]); const g = K.build(M, false); g.position.set(piv[0], piv[1], piv[2]); return { g, s }; });
   for (const e of B.flaps) { const g = e.g.clone(); g.children.forEach(m => { m.material = M[m.name]; }); body.add(g); flaps.push({ g, s: e.s }); }
   // la carrosserie dessinée est mise à l'échelle de son gabarit de collision, les roues sous le centre de gravité
   G.add(body); const box = CHASSIS[type], sz = box.l / box.vis[2]; const root = new THREE.Group(); G.scale.set(box.w / box.vis[0] * 0.95, sz, sz); G.position.set(0, -REST, box.ox); root.add(G);
   // flammes
-  const jets = []; const F = { cetoine: [[0.13, 0.36, 0.1], [-0.13, 0.36, 0.1]], carabe: [[0, 0.46, 0.15], [0.33, 0.44, 0.08], [-0.33, 0.44, 0.08]], frelon: [[0, 0.4, 0.17]], mante: [[0.4, 0.33, 0.12], [-0.4, 0.33, 0.12]], lucane: [[0.3, 0.46, 0.12], [-0.3, 0.46, 0.12]] }[type];
+  const jets = []; const F = { cetoine: [[0.13, 0.36, 0.1], [-0.13, 0.36, 0.1]], carabe: [[0, 0.46, 0.15], [0.33, 0.44, 0.08], [-0.33, 0.44, 0.08]], frelon: [[0, 0.4, 0.17]], mante: [[0.4, 0.33, 0.12], [-0.4, 0.33, 0.12]], lucane: [[0.3, 0.46, 0.12], [-0.3, 0.46, 0.12]], dytique: [[0.36, 0.38, 0.11], [-0.36, 0.38, 0.11]] }[type];
   for (const [x, y, r] of F) {
     const j = { r, x, o: new THREE.Mesh(FLAME.geo(), FLAME.outer()), c: new THREE.Mesh(FLAME.geo(), FLAME.core()), h: new THREE.Sprite(FLAME.halo()) };
     for (const [m, w] of [[j.o, 1.25], [j.c, 0.62]]) { m.position.set(x, y, -c.H - 0.12); m.scale.set(r * w, r * w, r * 12); }
     j.h.position.set(x, y, -c.H - 0.2); body.add(j.o, j.c, j.h); j.o.visible = j.c.visible = j.h.visible = false; jets.push(j);
   }
-  root.userData = { wheels, flaps, jets, body, glow: M.glow, open: 0, roll: 0, pitch: 0, lean: 0, vf: 0, own: [M.paint, M.glow], tex: M.paint.map };
+  root.userData = { wheels, flaps, jets, body, glow: M.glow, open: 0, roll: 0, pitch: 0, lean: 0, vf: 0, lift: 0, sy: 0, sv: 0, vn: 0, air: false, own: [M.paint, M.glow], tex: M.paint.map };
   return root;
 }
 // flammes de nitro : panache ambre, cœur blanc bleuté à « diamants de choc » et halo à la tuyère
@@ -438,7 +464,10 @@ function animCar(g, s, dt, t) {
   // transfert de masse : la caisse pique au freinage, se cabre à l'accélération, penche en virage
   const acc = dt > 0 ? clamp((s.vf - u.vf) / Math.max(dt, 1 / 120), -50, 50) : 0; u.vf = s.vf;
   u.pitch += ((s.air ? 0 : -acc * 0.0016) - u.pitch) * k; u.lean += ((s.air ? 0 : s.steer * clamp(s.vf / 30, -1, 1) * 0.075) - u.lean) * k;
-  u.body.rotation.set(u.pitch, 0, u.lean); u.body.position.y += ((s.air ? 0.05 : 0) - u.body.position.y) * k;
+  u.body.rotation.set(u.pitch, 0, u.lean); u.lift += ((s.air ? 0.05 : 0) - u.lift) * k;
+  // suspension : à la réception la caisse s'écrase, puis revient en rebondissant une fois
+  if (u.air && !s.air) u.sv -= clamp(-u.vn * 0.17, 0.7, 3.6);
+  u.air = s.air; u.vn = s.vn ?? -8; const h_ = Math.min(dt, 1 / 30); u.sv += (-u.sy * 240 - u.sv * 14) * h_; u.sy += u.sv * h_; u.body.position.y = u.lift + u.sy;
   u.roll += s.vf * dt / 0.44;
   for (const w of u.wheels) { w.r.rotation.x = w.s * u.roll; if (w.front) w.p.rotation.y = -s.steer * 0.42; w.p.position.y += ((s.air ? w.y - 0.07 : w.y) - w.p.position.y) * k; }
   // allumage : un éclat bref au moment où le nitro part
