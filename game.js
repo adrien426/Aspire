@@ -23,7 +23,14 @@ const QUAL = [
   { name: 'Ultra', dpr: 2, sh: 2048, post: true, tuft: 15000, crowd: 1, tree: 1 }
 ];
 // réglages conseillés : ceux, courants, des joueurs confirmés du genre (champ 110, recul 270, hauteur 110, angle -4, sans tremblement)
-const CFG = { fov: 110, dist: 270, height: 110, angle: -4, stiff: 0.45, swivel: 5, trans: 1.2, shake: false, sens: 1.2, airSens: 1.2, dz: 0.08, dzDodge: 0.5, btnSize: 100, btnOpa: 100, rollKeys: false, auto: true };
+const CFG = { fov: 110, dist: 270, height: 110, angle: -4, stiff: 0.45, swivel: 5, trans: 1.2, shake: false, sens: 1.2, airSens: 1.2, dz: 0.08, dzDodge: 0.5, btnSize: 100, btnOpa: 100, rollKeys: false, auto: true, invSwivel: false, camHold: false };
+// réglages de caméra tout prêts ; le premier reprend les valeurs conseillées
+const PRESETS = {
+  conseil: ['Conseillée', {}],
+  aerien: ['Aérienne', { dist: 280, height: 90, angle: -3, stiff: 0.65, swivel: 7, trans: 1.5 }],
+  large: ['Vue large', { dist: 340, height: 140, angle: -6, stiff: 0.35 }]
+};
+const CAMKEYS = ['fov', 'dist', 'height', 'angle', 'stiff', 'swivel', 'trans'];
 const RULES = { goals: '0', mBoost: 'normal', mPower: '1', mGrav: '1', mSize: '1', mWeight: '1', mBounce: '0.6', mDemo: 'normal', mSpeed: '1' };
 const DEF = { v: 5, size: '2', level: 'normal', time: '5', mood: 'auto', car: 'cetoine', livery: 'course', accent: 'ivoire', rim: 'cinq', finish: 'metal', quality: 'auto', fps: false, ...CFG, ...RULES, sound: true, vib: true, ballcam: true };
 const SAVED = store.get('set', {}); if (!(SAVED.v >= 2)) delete SAVED.time; if (!(SAVED.v >= 3)) delete SAVED.sens; if (!(SAVED.v >= 4)) delete SAVED.rollKeys; if (!(SAVED.v >= 5) && SAVED.finish === 'vernis') delete SAVED.finish; // d'anciens réglages ne masquent pas les nouvelles valeurs conseillées
@@ -431,79 +438,6 @@ function layout() {
   const p = document.querySelector('.screen:not([hidden]) .panel'), w = $('view').clientWidth, h = $('view').clientHeight; OFF.tx = OFF.ty = 0; if (!p) return;
   const r = p.getBoundingClientRect(); if (r.width > w * 0.8) OFF.ty = r.top > h * 0.18 ? (h - r.top) / 2 : 0; else OFF.tx = -r.right / 2;
 }
-const camDir = new V3(0, 0, 1), camOff = new V3(0, 3, -8), look = new V3(), cp = new V3(), swing = { x: 0, y: 0 };
-let camYaw = 0;
-const setFov = f => { if (Math.abs(cam.fov - f) > 0.02) { cam.fov = f; cam.updateProjectionMatrix(); } };
-function camera(dt) {
-  const quick = SET.trans / 1.2, k = camSnap ? 1 : 1 - Math.exp(-9 * quick * dt), up = cam.up.set(0, 1, 0), tall = cam.aspect < 1;
-  if (G.phase === 'menu' || G.phase === 'end') {
-    const s = camSnap ? 1 : 1 - Math.exp(-7 * dt), w = $('view').clientWidth, h = $('view').clientHeight; OFF.x += (OFF.tx - OFF.x) * s; OFF.y += (OFF.ty - OFF.y) * s;
-    if (HERO.idle > 0) HERO.idle -= dt; else if (!calm) HERO.yaw += dt * 0.09;
-    const end = G.phase === 'end', a = end ? Math.sin(clockT * 0.3) * 0.2 : HERO.yaw, n = end ? G.win.length : 1, fov = tall ? 46 : 36;
-    // podium : on recule juste assez pour que les voitures tiennent dans la place laissée libre par le panneau
-    const room = 2 * Math.tan(fov * Math.PI / 360) * Math.max(120, w + 2 * OFF.tx), R = n > 1 ? clamp((n > 2 ? 9.4 : 7.4) * h / room, 11.5, 30) : tall ? 14.5 : end ? clamp(5.6 * h / room, 10.8, 18) : 10.8, y = n > 1 ? R * 0.17 : 2.3;
-    cam.position.set(Math.sin(a) * R, y, Math.cos(a) * R); cam.lookAt(0, end ? 1.2 : 0.95, 0); cam.setViewOffset(w, h, OFF.x, OFF.y, w, h); setFov(fov); camSnap = false; return;
-  }
-  // au tactile en paysage, l'image remonte un peu : la voiture reste au-dessus du compteur
-  if (device === 'touch' && !tall && G.phase !== 'replay') { const w = $('view').clientWidth, h = $('view').clientHeight; cam.setViewOffset(w, h, 0, h * 0.05, w, h); } else if (cam.view?.enabled) cam.clearViewOffset();
-  if (G.phase === 'replay') {
-    const b = ballM.position, s = G.rside, m = G.scorer?.mesh; setFov(tall ? 70 : 52);
-    if (G.rcam === 1 && m) { const d = _a.copy(b).sub(m.position).setY(0).normalize(); cp.copy(m.position).addScaledVector(d, -10); cp.y += 3.4; if (camSnap) cam.position.copy(cp); else cam.position.lerp(cp, 1 - Math.exp(-6 * dt)); }
-    else if (G.rcam === 2) cam.position.set(Math.sign(G.rx) * 11, 13, s * (AR.L + 21)); else cam.position.set(G.rx, 17, s * (AR.L - 75)).lerp(b, 0.22);
-    look.lerp(b, camSnap ? 1 : 1 - Math.exp(-8 * dt)); cam.lookAt(look); shake(dt); camSnap = false; return;
-  }
-  const c = me, focus = ballM.visible ? ball.p : G.drill === 'voltige' ? gates[G.n]?.position : null, bc = SET.ballcam && !!focus, d = _a, D = SET.dist / 32 * (tall ? 1.15 : 1), H = SET.height / 32 * (tall ? 1.15 : 1);
-  if (bc) { d.copy(focus).sub(c.p); d.y *= 0.8; const n = d.length(); if (n < 7) d.addScaledVector(camDir, 7 - n); }
-  else { d.copy(c.grounded || c.v.lengthSq() < 30 ? c.f : c.v); if (c.grounded && c.n.y > 0.9) d.y = 0; }
-  if (d.lengthSq() > 0.01) camDir.lerp(d.normalize(), k).normalize();
-  const cu = _b.set(0, 1, 0); if (!bc && c.grounded && c.n.y < 0.9) cu.copy(c.n);
-  // stick droit : tourne autour de la voiture ; R3 : regarde derrière
-  const sw = 1 - Math.exp(-2.8 * SET.swivel * dt); swing.x += ((PAD.r3 > 0.5 ? 1 : PAD.lx) - swing.x) * sw; swing.y += (PAD.ly - swing.y) * sw;
-  const dir = _d.copy(camDir), turned = Math.abs(swing.x) + Math.abs(swing.y) > 0.02; if (turned) dir.applyAxisAngle(cu, -swing.x * Math.PI).addScaledVector(cu, swing.y * 0.7).normalize();
-  cp.copy(dir);
-  if (bc) {
-    // ballon haut : le sol limite la plongée de la caméra, qui garde son recul ; près de la verticale, elle tourne doucement autour de la voiture
-    const flat = Math.hypot(dir.x, dir.z), rate = camSnap || turned ? 9 : (1.2 + 14 * flat * flat) * dt, to = Math.atan2(dir.x, dir.z) - camYaw;
-    camYaw += clamp(Math.atan2(Math.sin(to), Math.cos(to)), -rate, rate);
-    const y = Math.min(dir.y, clamp((c.p.y + H - 0.8) / D, 0.2, 1)), h = Math.sqrt(1 - y * y); cp.set(Math.sin(camYaw) * h, y, Math.cos(camYaw) * h);
-  }
-  // du centre de la voiture vers la place voulue, par petits pas, en glissant le long des parois
-  const step = _e.copy(cp).multiplyScalar(-D / 8).addScaledVector(cu, H / 8); cp.copy(c.p);
-  const high = bc ? clamp((dir.y - 0.1) / 0.4, 0, 1) : 0, slide = n => {
-    for (let j = 0; j < n; j++) {
-      const q = arenaDist(cp.add(step).x, cp.y, cp.z); if (q >= 0.6) continue;
-      const m = arenaNormal(cp, _c), y = m.y; if (y > 0 && y < 0.9) m.y *= 1 - high; // ballon haut : ne pas grimper sur l'arrondi du mur, d'où l'on ne verrait que le sol
-      cp.addScaledVector(m, (0.6 - q) / (m.x * m.x + m.z * m.z + m.y * y));
-    }
-  };
-  slide(8);
-  const gapped = cp.distanceTo(c.p), room = D * 0.62;
-  if (gapped < room) {
-    // dos au mur : monter si le ballon est bas, sinon reculer le long de la paroi, du côté où se trouve déjà la caméra
-    const n = arenaNormal(cp, _c), flat = Math.abs(n.y) > 0.8, w = flat ? 1 : high, s = camOff.x * n.z - camOff.z * n.x, g = Math.abs(s) > 0.3 ? Math.sign(s) : dir.z * n.x > dir.x * n.z ? 1 : -1;
-    if (flat) step.set(-Math.sin(camYaw), 0, -Math.cos(camYaw)); else step.set(n.z * g * w, 1 - w, -n.x * g * w);
-    step.setLength(Math.sqrt(room * room - gapped * gapped) / 5); slide(5);
-  }
-  // elle rejoint cette place en tournant autour de la voiture, sans la traverser, à 7 rad/s au plus ; la vitesse la laisse un peu en arrière
-  const aim = _e.copy(cp).sub(c.p).addScaledVector(c.v, camSnap ? 0 : -0.055 * (1 - SET.stiff)), ease = 1 - Math.exp(-22 * dt), turn = camOff.angleTo(aim);
-  if (camSnap) camOff.copy(aim);
-  else {
-    const axis = _c.crossVectors(camOff, aim); if (axis.lengthSq() < 1e-4) axis.set(0, 1, 0);
-    camOff.applyAxisAngle(axis.normalize(), Math.min(turn * ease, 7 * quick * dt)).setLength(lerp(camOff.length(), aim.length(), ease));
-  }
-  cam.position.copy(c.p).add(camOff); cam.position.y = Math.max(cam.position.y, 0.6);
-  if (!bc && c.grounded) up.lerp(c.n, 0.8).normalize();
-  look.copy(c.p).addScaledVector(dir, 12).addScaledVector(cu, H + (D + 12) * Math.tan(SET.angle * Math.PI / 180)); if (bc && !turned) look.lerp(focus, 0.35);
-  // la voiture reste toujours dans le cadre ; le champ s'élargit quand le ballon est loin au-dessus d'elle
-  const toCar = _a.copy(c.p).addScaledVector(cu, 0.4).sub(cam.position).normalize(), toLook = _b.copy(look).sub(cam.position).normalize(), gap = Math.acos(clamp(toCar.dot(toLook), -1, 1)), most = cam.fov * 0.0063;
-  if (gap > most) look.copy(cam.position).addScaledVector(toLook.applyAxisAngle(_c.crossVectors(toLook, toCar).normalize(), gap - most), 10);
-  const need = bc && !turned ? Math.acos(clamp(toCar.dot(_b.copy(focus).sub(cam.position).normalize()), -1, 1)) * 57.3 * 1.3 : 0;
-  if (G.phase === 'count' && G.intro > 0) { const t = 1 - G.intro / 2.8, e = t * t * (3 - 2 * t); cam.position.lerpVectors(_a.set(105, 46, 34), cp, e); look.lerp(_a.set(-20, 10, -95), 1 - Math.min(1, e * 1.25)); }
-  // champ vertical correspondant au réglage, exprimé comme dans le genre : horizontal sur un écran 16:9 ; sur un écran de téléphone plus large, on resserre pour que buts et voitures gardent leur présence
-  const fv = 2 * Math.atan(Math.tan(SET.fov * Math.PI / 360) / Math.max(16 / 9, cam.aspect * 0.97)) * 180 / Math.PI, base = tall ? Math.min(92, fv * 1.12) : fv;
-  cam.lookAt(look); const v = clamp((c.v.length() - 45) / 25, 0, 1); setFov(lerp(cam.fov, Math.max(base + (calm ? 0 : v * 3 + (c.boosting ? 4 : 0)), Math.min(need, base + 8)), camSnap ? 1 : 1 - Math.exp(-5 * dt))); shake(dt); camSnap = false;
-}
-function shake(dt) { if (!calm && SET.shake && G.shake > 0.01) { cam.position.x += rnd(G.shake * 0.4); cam.position.y += rnd(G.shake * 0.4); } G.shake *= Math.exp(-6 * dt); }
 
 // ---------- interface ----------
 const HC = {};
@@ -573,10 +507,12 @@ const fmt = v => String(v).replace('.', ',').replace('-', '−');
 const range = (k, label, min, max, step) => `<label class="rg" for="${k}">${label} <output id="o-${k}">${fmt(SET[k])}</output></label><input type="range" id="${k}" min="${min}" max="${max}" step="${step}" value="${SET[k]}">`;
 const check = (k, label) => `<label class="chk"><input type="checkbox" id="${k}" ${SET[k] ? 'checked' : ''}>${label}</label>`;
 const drawSettings = () => {
-  $('settingsBody').innerHTML = '<h3>Caméra</h3>' + range('fov', 'Champ de vision', 60, 110, 1) + range('dist', 'Distance', 100, 400, 10) + range('height', 'Hauteur', 40, 200, 10) + range('angle', 'Angle', -15, 0, 1) + range('stiff', 'Rigidité', 0, 1, 0.05) + range('swivel', 'Vitesse de pivot (stick droit)', 1, 10, 0.5) + range('trans', 'Vitesse de transition', 1, 2, 0.1) + check('shake', 'Tremblement de la caméra') +
+  $('settingsBody').innerHTML = '<h3>Caméra</h3><div class="row">' + Object.entries(PRESETS).map(([k, p]) => `<button data-preset="${k}" aria-pressed="false">${p[0]}</button>`).join('') + '</div>' + range('fov', 'Champ de vision', 60, 110, 1) + range('dist', 'Distance', 100, 400, 10) + range('height', 'Hauteur', 40, 200, 10) + range('angle', 'Angle', -15, 0, 1) + range('stiff', 'Rigidité', 0, 1, 0.05) + range('swivel', 'Vitesse de pivot (stick droit)', 1, 10, 0.5) + range('trans', 'Vitesse de transition', 1, 2, 0.1) + check('camHold', 'Caméra ballon seulement tant que △ est tenu') + check('invSwivel', 'Inverser le haut et le bas du stick droit') + check('shake', 'Tremblement de la caméra') +
     '<h3>Manette</h3>' + range('sens', 'Sensibilité au volant', 0.6, 2.5, 0.1) + range('airSens', 'Sensibilité en l’air', 0.6, 2.5, 0.1) + range('dz', 'Zone morte du stick', 0, 0.3, 0.01) + range('dzDodge', 'Zone morte de pirouette', 0.2, 0.9, 0.05) + range('btnSize', 'Taille des boutons tactiles, en %', 80, 130, 5) + range('btnOpa', 'Opacité des boutons tactiles, en %', 40, 100, 5) + check('rollKeys', 'Ajouter des boutons de tonneau près du pouce') + check('auto', 'Accélération automatique au tactile') + check('vib', 'Vibrations (téléphone Android, manette)') +
     '<h3>Image et son</h3>' + seg('quality', 'Qualité de l’image', [['auto', 'Auto'], ...QUAL.map((q, k) => [String(k), q.name])]) + check('sound', 'Son') + check('fps', 'Afficher les images par seconde') + '<button data-reset="cfg">Revenir aux réglages conseillés</button><button data-to="credits">Crédits</button>';
+  markPreset();
 };
+const markPreset = () => { for (const [k, p] of Object.entries(PRESETS)) document.querySelector(`[data-preset=${k}]`)?.setAttribute('aria-pressed', CAMKEYS.every(c => SET[c] === (p[1][c] ?? CFG[c]))); };
 drawSettings();
 const padStyle = () => { const s = document.documentElement.style; s.setProperty('--ps', SET.btnSize / 100); s.setProperty('--po', SET.btnOpa / 100); $('pad').classList.toggle('noroll', !SET.rollKeys); document.body.classList.toggle('rolls', SET.rollKeys); };
 padStyle();
@@ -586,7 +522,7 @@ document.addEventListener('input', e => {
   const t = e.target, k = t.type === 'radio' ? t.name : t.id; if (!(k in SET)) return;
   SET[k] = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value; store.set('set', SET); if (t.type === 'range') $('o-' + k).textContent = fmt(t.value);
   if (k === 'btnSize' || k === 'btnOpa' || k === 'rollKeys') padStyle(); if (k === 'dzDodge') TUNE.dz = SET.dzDodge;
-  if (k === 'quality') pickQ(); if (k === 'sound') SND.on = SET.sound; if (k === 'mood') setSky(); if (['car', 'livery', 'accent', 'rim', 'finish'].includes(k)) { note(); hero(); }
+  if (CAMKEYS.includes(k)) markPreset(); if (k === 'quality') pickQ(); if (k === 'sound') SND.on = SET.sound; if (k === 'mood') setSky(); if (['car', 'livery', 'accent', 'rim', 'finish'].includes(k)) { note(); hero(); }
 });
 function drawStats() {
   const r = rank(PROF.elo), pc = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) + ' %' : '0 %';
@@ -595,6 +531,7 @@ function drawStats() {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.drill) return launch({ drill: b.dataset.drill });
+  if (b.dataset.preset) { const p = PRESETS[b.dataset.preset]; for (const k of CAMKEYS) SET[k] = p[1][k] ?? CFG[k]; store.set('set', SET); drawSettings(); document.querySelector(`[data-preset=${b.dataset.preset}]`).focus(); return; }
   if (b.dataset.reset) { Object.assign(SET, b.dataset.reset === 'cfg' ? CFG : RULES); store.set('set', SET); drawSetup(); drawSettings(); padStyle(); if (!G.demo) TUNE.dz = SET.dzDodge; document.querySelector(`[data-reset=${b.dataset.reset}]`).focus(); return; }
   if (b.dataset.to) { if (b.dataset.to === 'settings' && current !== 'credits') setFrom = 'home'; return show(b.dataset.to); }
   ({ play: () => launch({}), play2: () => launch({}), bPause: () => window.onOptions(), bReset: () => drillNext(), resume: () => window.onOptions(), restart: () => launch({ ...G.last, keep: true }), again: () => { if (G.drill !== 'tuto') return launch(G.last); SET.level = 'facile'; store.set('set', SET); drawSetup(); launch({}); }, coachSkip: () => tutoSkip(), quit: menu, endQuit: menu, pSettings: () => { setFrom = 'pause'; show('settings'); }, setBack: () => show(setFrom) })[b.id]?.();
@@ -647,7 +584,9 @@ function buttons() {
 function update(dt) {
   buttons();
   if (G.tuto && !current && G.tuto.dev !== device) tutoShow();
-  if (PAD.tri > 0.5 && !triPrev && me && !current) { SET.ballcam = !SET.ballcam; store.set('set', SET); toast(SET.ballcam ? 'Caméra ballon' : 'Caméra voiture', 900); } triPrev = PAD.tri > 0.5;
+  if (SET.camHold && !G.tuto) { if (me && !current) SET.ballcam = PAD.tri > 0.5; } // caméra ballon tant que le bouton est tenu
+  else if (PAD.tri > 0.5 && !triPrev && me && !current) { SET.ballcam = !SET.ballcam; store.set('set', SET); toast(SET.ballcam ? 'Caméra ballon' : 'Caméra voiture', 900); }
+  triPrev = PAD.tri > 0.5;
   if (!PAD.cross) G.skip = false; else if (G.phase !== 'replay') G.skip = true; // ne pas passer le ralenti avec un appui déjà tenu
   if (!G.paused) {
     if (G.phase === 'menu') ballM.position.copy(ball.p); else play(dt);

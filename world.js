@@ -143,6 +143,8 @@ function buildWorld(scene, renderer) {
   const flat = (shape, hole) => { const g = new THREE.ShapeGeometry(shape), p = g.attributes.position, n = g.attributes.normal, ix = g.index.array; for (let k = 0; k < p.count; k++) { p.setXYZ(k, p.getX(k), 0, p.getY(k)); n.setXYZ(k, 0, 1, 0); } for (let k = 0; k < ix.length; k += 3) { const t = ix[k]; ix[k] = ix[k + 1]; ix[k + 1] = t; } return g; };
   const field = new THREE.Shape(O.map(o => { const r = filletR(Math.abs(o.x), Math.abs(o.z)); return new THREE.Vector2(o.x + o.nx * r, o.z + o.nz * r); }));
   const lawn = new THREE.Mesh(flat(field), grassMat); lawn.receiveShadow = true; scene.add(lawn);
+  // sous la courbe des parois et juste derrière : ce que l'on voit quand la caméra passe derrière
+  const rim = new THREE.Shape(O.map(o => new THREE.Vector2(o.x - o.nx * 14, o.z - o.nz * 14))); rim.holes.push(field); const apron = new THREE.Mesh(flat(rim), grassMat); apron.position.y = -0.02; scene.add(apron);
   for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2 * AR.GW, AR.GD + 0.2), grassMat); m.rotation.x = -Math.PI / 2; m.position.set(0, 0, s * (AR.L + AR.GD / 2 + 0.1)); m.receiveShadow = true; scene.add(m); }
   // lignes peintes, en géométrie pour rester nettes de près
   const LN = { p: [], i: [] }, ribbon = (pts, wd, closed) => { const n = pts.length, o = LN.p.length / 3; for (let k = 0; k < n; k++) { const a = pts[closed ? (k + n - 1) % n : Math.max(k - 1, 0)], b = pts[closed ? (k + 1) % n : Math.min(k + 1, n - 1)], c = pts[k]; let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz); tx /= l; tz /= l; const e = closed && n < 12 ? wd / 2 / Math.cos(Math.PI / n) : wd / 2; LN.p.push(c[0] - tz * e, 0.012, c[1] + tx * e, c[0] + tz * e, 0.012, c[1] - tx * e); } for (let k = 0; k < (closed ? n : n - 1); k++) { const a = o + k * 2, b = o + ((k + 1) % n) * 2; LN.i.push(a, b, a + 1, b, b + 1, a + 1); } };
@@ -186,7 +188,8 @@ function buildWorld(scene, renderer) {
   };
   const hexTex = canvasTex(192, 332, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 192, 332); g.strokeStyle = '#fff'; g.lineWidth = 5; const s = 192 / Math.sqrt(3); for (const [x, y] of [[0, 0], [192, 0], [96, 166], [0, 332], [192, 332]]) { hexPath(g, x, y, s, Math.PI / 6); g.stroke(); } }, true, true);
   const curbT = canvasTex(512, 886, g => { g.fillStyle = '#7d8592'; g.fillRect(0, 0, 512, 886); for (let k = 0; k < 9000; k++) { const v = 108 + Math.random() * 40 | 0; g.fillStyle = `rgba(${v},${v + 4},${v + 12},.5)`; g.fillRect(Math.random() * 512, Math.random() * 886, 3, 3); } const s = 128 / Math.sqrt(3); for (let j = 0; j < 9; j++) for (let i = -1; i < 5; i++) { const x = i * 128 + (j & 1 ? 64 : 0), y = 886 - j * s * 1.5; hexPath(g, x, y, s - 5, Math.PI / 6); g.lineWidth = 8; g.strokeStyle = '#3a404b'; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#a9b1bd'; hexPath(g, x, y - 2, s - 10, Math.PI / 6); g.stroke(); } g.fillStyle = '#e9edf2'; g.fillRect(0, 886 - 14, 512, 14); }, true);
-  const curb = new THREE.Mesh(sheet(0, CURB), S({ map: curbT, roughness: 0.7, metalness: 0.1, envMapIntensity: 0.6, side: D })); curb.receiveShadow = true; scene.add(curb);
+  // une seule face : vu de derrière (caméra passée derrière la paroi), le muret ne masque pas le terrain
+  const curb = new THREE.Mesh(sheet(0, CURB), S({ map: curbT, roughness: 0.7, metalness: 0.1, envMapIntensity: 0.6 })); curb.receiveShadow = true; scene.add(curb);
   const gU = w.glassU = { hex: { value: hexTex }, ball: { value: new V3() }, hit: { value: new THREE.Vector4(0, 0, 0, 9) }, lum: { value: 1 }, cA: { value: lin(TEAMS[0].glow) }, cB: { value: lin(TEAMS[1].glow) } };
   const glassM = new THREE.ShaderMaterial({
     uniforms: gU, transparent: true, depthWrite: false, side: D,
@@ -206,7 +209,7 @@ function buildWorld(scene, renderer) {
   const led = { p: [], c: [], i: [] };
   const strip = (r, h, out, k0) => { for (let k = 0; k <= N; k++) { const o = O[k % N], a = place(o, rows[r]), n = arenaNormal(_a.set(a[0] + o.nx * 0.3, a[1] + 0.05, a[2] + o.nz * 0.3), _c), c = teamMix(o.z, k0 * (0.35 + 0.65 * smooth(0, 42, Math.abs(o.z)))).lerp(new THREE.Color(k0, k0, k0), 1 - smooth(6, 48, Math.abs(o.z))), b = led.p.length / 3; led.p.push(a[0] + n.x * out, a[1] + n.y * out, a[2] + n.z * out, a[0] + n.x * out - o.nx * h * 0.6, a[1] + n.y * out + h, a[2] + n.z * out - o.nz * h * 0.6); led.c.push(c.r, c.g, c.b, c.r, c.g, c.b); if (k < N && !inMouth(k)) led.i.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } };
   strip(CURB, 0.34, 0.05, 2.6);
-  const ledG = new THREE.BufferGeometry(); ledG.setAttribute('position', F32(led.p, 3)); ledG.setAttribute('color', F32(led.c, 3)); ledG.setIndex(led.i); scene.add(new THREE.Mesh(ledG, new THREE.MeshBasicMaterial({ vertexColors: true, side: D })));
+  const ledG = new THREE.BufferGeometry(); ledG.setAttribute('position', F32(led.p, 3)); ledG.setAttribute('color', F32(led.c, 3)); ledG.setIndex(led.i); scene.add(new THREE.Mesh(ledG, new THREE.MeshBasicMaterial({ vertexColors: true })));
 
   // ---------- buts ----------
   const cage = unpack(ASSETS.cage), net = unpack(ASSETS.filet), frameM = S({ color: lin(0xf2f2f2), roughness: 0.28, metalness: 0.1 });

@@ -115,7 +115,7 @@ class Car {
   }
   reset(x, z, yaw) {
     this.p.set(x, REST, z); this.v.set(0, 0, 0); this.w.set(0, 0, 0);
-    this.q.setFromAxisAngle(_a.set(0, 1, 0), yaw);
+    this.q.setFromAxisAngle(_a.set(0, 1, 0), yaw); this.n.set(0, 1, 0);
     this.grounded = true; this.canDodge = this.jumped = this.holding = this.touching = false;
     this.air = 0; this.rate = 1; this.jt = this.dt = this.spun = 9; this.jend = this.ps = this.bt = this.bumpT = this.fastT = 0;
     this.prevJump = this.prevBoost = false; this.stuck = this.low = 0; this.dead = 0; this.lastHit = 9; this.boosting = this.fast = false; this.steer = 0; this.ev = [];

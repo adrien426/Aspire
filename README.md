@@ -36,6 +36,13 @@ L'arène, le ballon, les vitesses, les sauts, les pirouettes et le boost reprenn
 
 Les valeurs par défaut sont celles, courantes, des joueurs confirmés du genre (champ de vision 110, distance 270, hauteur 110, angle −4, sans tremblement). Sur un écran plus large que 16:9, comme celui d'un téléphone en paysage, le champ est un peu resserré pour que buts et voitures restent bien visibles. Caméra, sensibilités, zones mortes, taille et opacité des boutons tactiles se règlent dans le jeu. L'écran Match propose des options spéciales (boost, gravité, ballon, démolitions, vitesse, limite de buts) ; un match ainsi modifié ne compte pas pour le rang.
 
+## Caméra
+
+- **Caméra ballon** (△) : derrière la voiture, dans l'axe du ballon. Pour un ballon haut, elle descend sous la voiture et regarde en l'air.
+- **Caméra voiture** : au sol elle suit le nez et bascule avec les parois ; en l'air elle suit la trajectoire, sans tourner avec les tonneaux ni les flips.
+- Les parois vitrées se laissent traverser ; la voiture reste toujours à l'écran, au-dessus de la jauge de boost.
+- Trois réglages tout prêts (Conseillée, Aérienne, Vue large), et au choix : bouton de caméra à maintenir, stick droit inversé.
+
 ## Manette
 
 Au doigt, les commandes sont placées comme sur une vraie manette : L2 et R2 aux coins avec L1 et R1 dessous, croix directionnelle et stick gauche à gauche, △ ○ ✕ □ et stick droit à droite, Share et Options de chaque côté du score (au centre du panneau quand le téléphone est tenu droit).
@@ -72,7 +79,8 @@ Dans une application Blazor, copier `index.html`, `style.css` et les fichiers `.
 | `world.js` | Stade, ciel, montagnes, public, pelouse, éclairage |
 | `fx.js` | Particules, traînées, explosions, post-traitement |
 | `input.js` | Tactile, clavier, manette et sons |
-| `game.js` | Match, entraînements, ralentis, caméra, menus, boucle principale |
+| `camera.js` | Caméra de jeu, de ralenti et de menu |
+| `game.js` | Match, entraînements, ralentis, menus, boucle principale |
 | `tuto.js` | Le tutoriel « Apprendre à jouer » : ses étapes, ses consignes et leurs réussites |
 | `manifest.webmanifest`, `icon-*.png` | Installation sur l'écran d'accueil du téléphone, en plein écran |
 | `assets.js` | Ballon, encodé dans le fichier |
