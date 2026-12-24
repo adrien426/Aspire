@@ -178,7 +178,8 @@ function setup(o) {
   useArena(mode);
   rules(o.drill || o.demo, opt);
   if (mode === 'hockey') { const k = TUNE.ballR / BASE.ballR; TUNE.mass *= 1.5; ball.shape(3.4 * k, 1.15 * k); } else ball.shape(TUNE.ballR * (mode === 'basket' ? 1.04 : 1));
-  if (mode === 'basket') TUNE.lift = 0.55; // le ballon se soulève plus facilement, pour viser le panier
+  // basket : le ballon se soulève plus facilement, et le percuter en montant l'envoie vers le panier (tir en saut)
+  if (mode === 'basket') { TUNE.lift = 0.55; TUNE.pop = 1; TUNE.popV = 10; }
   ball.q.identity(); ballLook(mode);
   Object.assign(G, { score: [0, 0], demo: !!o.demo, drill: o.drill || null, net: !!net, over: false, touches: [], rec: [], paused: false, clock: +opt.time * 60, timed: +opt.time > 0, cap: o.drill || o.demo ? 0 : +opt.goals, rated: !net && mode === 'foot' && !special(), last: o, n: 0, ok: 0, save: null, win: [], shake: 0, goalInfo: null, scorer: null });
   if (o.demo) { me = null; G.phase = 'menu'; ball.p.set(-5.2, ball.hh, -9.5); ball.v.set(0, 0, 0); ballM.visible = true; for (const p of PADS) p.t = 0; hero(); W.drawAds(); W.drawScreen({}); setSky(); camSnap = true; return; }
