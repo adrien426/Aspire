@@ -201,7 +201,7 @@ body.tuto #pad>.share{display:none}body.tuto #pad>.opt{left:auto;right:calc(10px
 @media(prefers-reduced-motion:reduce){.hint{animation:none;filter:drop-shadow(0 0 6px var(--b)) brightness(1.5)}}
 @media(orientation:portrait) and (max-width:700px){#coach,body:not([data-device=touch]) #coach{width:calc(100vw - 20px);max-width:none}body.tuto #feed{top:calc(104px + var(--st))}body.tuto #pad>.opt{right:auto;left:calc(50% - 31px)}}
 /* petits écrans couchés : accueil sans défilement, consigne plus serrée, bilan à côté de la voiture */
-@media(max-height:340px) and (orientation:landscape){
+@media(max-height:360px) and (orientation:landscape){
   h1{font-size:46px;margin-bottom:6px}.panel.bare{width:min(400px,62vw)}.bare .go{font-size:24px;padding:4px 14px;margin:4px 0}.bare .gorow .alt{font-size:20px;padding:4px 10px}nav button{min-height:38px;font-size:17px;padding:4px 14px}
   #coach p{font-size:13.5px}
 }
