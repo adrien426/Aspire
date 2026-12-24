@@ -10,14 +10,23 @@ const U = v => v / 32;
 // interpolation linéaire par morceaux : [[entrée, sortie], …]
 const lut = (P, x) => { for (let i = 1; i < P.length; i++) if (x < P[i][0]) return lerp(P[i - 1][1], P[i][1], clamp((x - P[i - 1][0]) / (P[i][0] - P[i - 1][0]), 0, 1)); return P[P.length - 1][1]; };
 
-// demi-largeur, demi-longueur, plafond, pans coupés (|x| + |z| ≤ K), arrondis, buts
-const AR = { W: 128, L: 160, H: 64, K: 252, R: 8, RT: 8, GW: 27.9, GH: 20.1, GD: 27.5 };
+// demi-largeur, demi-longueur, plafond, pans coupés (|x| + |z| ≤ K), arrondis, buts, paniers.
+// Football et hockey partagent la même enceinte ; le basket a la sienne, plus petite, avec deux paniers
+// hexagonaux « en alvéole » adossés aux murs du fond (rayon, hauteur du cercle, centre à ±z).
+const STADE = { W: 128, L: 160, H: 64, K: 252, R: 8, RT: 8, GW: 27.9, GH: 20.1, GD: 27.5, hoop: null };
+const ARENAS = {
+  foot: STADE,
+  hockey: STADE,
+  basket: { W: 96, L: 124, H: 64, K: 190, R: 8, RT: 8, GW: 0, GH: 0, GD: 0, hoop: { r: 21, y: 12, z: 104.9, tube: 0.9 } }
+};
+const AR = { mode: 'foot', ...STADE };
+const HEX = [0, 1, 2, 3, 4, 5].map(k => [Math.cos(k * Math.PI / 3), Math.sin(k * Math.PI / 3)]);
 const TUNE = {
   g: U(650), max: U(2300), sonic: U(2200), keep: U(2100), brake: U(3500), coast: U(525),
   boostGround: U(2975 / 3), boostAir: U(3175 / 3), burn: 100 / 3, airThr: U(200 / 3),
   jump: U(875 / 3), hold: U(4375 / 3), holdT: 0.2, dodge: U(500), flipT: 0.65, dodgeWindow: 1.25, dz: 0.5,
   ballR: U(92.75), ballMax: U(6000), drag: 0.03, bounce: 0.6,
-  mass: 30, boost: 'normal', demo: 'normal', speed: 1 // options de match
+  mass: 30, lift: 0.35, pop: 0, popV: 0, boost: 'normal', demo: 'normal', speed: 1 // options de match
 };
 const BASE = { ...TUNE }; // les variantes modifient TUNE puis reviennent à ces valeurs
 // accélération des roues, courbure de braquage, angles normal et de dérapage, force des touches, bousculades (unités d'origine)
@@ -28,7 +37,7 @@ const SLIDE = [[0, 0.39235], [2500, 0.1261]];
 const HIT = [[0, 0.65], [500, 0.65], [2300, 0.55], [4600, 0.3]];
 const BUMP = [[0, 1], [1400, 1100], [2200, 1530]], BUMPAIR = [[0, 1], [1400, 1390], [2200, 1945]], BUMPUP = [[0, 0], [1400, 278], [2200, 417]];
 
-const filletR = (ax, az) => az > AR.L - AR.R - 6 ? AR.R * clamp((ax - AR.GW) / AR.R, 0, 1) : AR.R;
+const filletR = (ax, az) => AR.GW && az > AR.L - AR.R - 6 ? AR.R * clamp((ax - AR.GW) / AR.R, 0, 1) : AR.R;
 const corner = (a, b, r) => a < r && b < r ? r - Math.hypot(r - a, r - b) : Math.min(a, b);
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 
@@ -37,7 +46,7 @@ function arenaDist(x, y, z) {
   const ax = Math.abs(x), az = Math.abs(z);
   const dw = smin(Math.min(AR.W - ax, AR.L - az), (AR.K - ax - az) * Math.SQRT1_2, 4);
   let wall = dw;
-  if (az > AR.L - 16) {
+  if (AR.GW && az > AR.L - 16) {
     const db = Math.min(AR.GW - ax, AR.GH - y);
     if (db > 0) wall = dw > 0 ? Math.hypot(dw, db) : Math.min(db, AR.L + AR.GD - az);
     else if (dw < 0) wall = Math.max(dw, db);
@@ -56,8 +65,12 @@ function arenaNormal(p, out) {
 const _n = new V3(), _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _g = new V3(), _h = new V3(), _i = new V3(), _q = new Q4(), _q2 = new Q4();
 
 class Ball {
-  constructor() { this.p = new V3(0, TUNE.ballR, 0); this.v = new V3(); this.w = new V3(); this.q = new Q4(); this.r = TUNE.ballR; this.floor = false; this.impact = 0; }
-  copy(b) { this.p.copy(b.p); this.v.copy(b.v); this.w.copy(b.w); this.r = b.r; return this; }
+  constructor() { this.p = new V3(0, TUNE.ballR, 0); this.v = new V3(); this.w = new V3(); this.q = new Q4(); this.r = this.hh = TUNE.ballR; this.disc = false; this.floor = false; this.impact = 0; }
+  copy(b) { this.p.copy(b.p); this.v.copy(b.v); this.w.copy(b.w); this.r = b.r; this.hh = b.hh; this.disc = b.disc; return this; }
+  // ballon rond, ou palet de rayon r et de demi-hauteur hh
+  shape(r, hh = r) { this.r = r; this.hh = hh; this.disc = hh !== r; }
+  // distance du centre à la surface face à une normale : sphère, ou cylindre toujours à plat
+  reach(n) { return this.disc ? this.r * Math.hypot(n.x, n.z) + this.hh * Math.abs(n.y) : this.r; }
   step(dt) {
     const { p, v, w, r } = this;
     v.y -= TUNE.g * dt;
@@ -66,29 +79,71 @@ class Ball {
     p.addScaledVector(v, dt);
     const d = arenaDist(p.x, p.y, p.z);
     this.floor = false; this.impact = 0;
-    if (d < r) {
-      const n = arenaNormal(p, _n);
-      p.addScaledVector(n, r - d);
-      this.floor = n.y > 0.8;
-      const vn = v.dot(n);
-      if (vn < 0) {
-        this.impact = -vn;
-        const hard = vn < -1.2;
-        // vitesse du point de contact le long de la paroi : glissement plus rotation
-        const slip = _a.copy(v).addScaledVector(n, -vn).add(_b.crossVectors(n, w).multiplyScalar(r)), s = slip.length();
-        v.addScaledVector(n, -(1 + (hard ? TUNE.bounce : 0)) * vn);
-        if (s > 1e-4) {
-          const j = hard ? 0.285 * Math.min(s, -2 * vn) : Math.min(s * 2 / 7, -0.35 * vn);
-          slip.multiplyScalar(-j / s); v.add(slip); w.addScaledVector(_b.crossVectors(slip, n), 2.5 / r);
-        }
-      }
-    }
+    if (d < r) { if (this.disc) this.glide(d, dt); else this.rebound(d); }
+    if (AR.hoop) this.hoopHit();
     const wl = w.length();
     if (wl > 0.001) {
       if (wl > 6) w.multiplyScalar(6 / wl);
       this.q.premultiply(_q.setFromAxisAngle(_a.copy(w).normalize(), Math.min(wl, 6) * dt)).normalize();
     }
   }
+  rebound(d) {
+    const { p, v, w, r } = this, n = arenaNormal(p, _n);
+    p.addScaledVector(n, r - d);
+    this.floor = n.y > 0.8;
+    const vn = v.dot(n);
+    if (vn >= 0) return;
+    this.impact = -vn;
+    const hard = vn < -1.2;
+    // vitesse du point de contact le long de la paroi : glissement plus rotation
+    const slip = _a.copy(v).addScaledVector(n, -vn).add(_b.crossVectors(n, w).multiplyScalar(r)), s = slip.length();
+    v.addScaledVector(n, -(1 + (hard ? TUNE.bounce : 0)) * vn);
+    if (s > 1e-4) {
+      const j = hard ? 0.285 * Math.min(s, -2 * vn) : Math.min(s * 2 / 7, -0.35 * vn);
+      slip.multiplyScalar(-j / s); v.add(slip); w.addScaledVector(_b.crossVectors(slip, n), 2.5 / r);
+    }
+  }
+  // palet : rebondit peu sur la glace, franchement sur les bandes, et glisse au lieu de rouler
+  glide(d, dt) {
+    const { p, v, w } = this, n = arenaNormal(p, _n), reach = this.reach(n);
+    if (d >= reach) return;
+    p.addScaledVector(n, reach - d);
+    this.floor = n.y > 0.8;
+    const vn = v.dot(n);
+    if (vn < 0) { this.impact = -vn; v.addScaledVector(n, -(1 + (vn < -1.2 ? lerp(0.7, 0.25, Math.abs(n.y)) : 0)) * vn); }
+    if (this.floor) {
+      const s = Math.hypot(v.x, v.z), k = s > 1e-4 ? Math.max(0, s - 1.6 * dt) / s : 0;
+      v.x *= k; v.z *= k; if (Math.abs(v.y) < 1.5) v.y = 0;
+    }
+    w.x = w.z = 0;
+  }
+  // panier : six pans de filet du sol jusqu'au cercle ; l'arête haute de ces pans est le cercle
+  hoopHit() {
+    const h = AR.hoop, { p, v, r } = this, lx = p.x, lz = p.z - (p.z > 0 ? h.z : -h.z), reach = r + h.tube;
+    if (p.y > h.y + reach || lx * lx + lz * lz > (h.r + reach) * (h.r + reach)) return;
+    let best = 1e9, qx = 0, qz = 0;
+    for (let k = 0; k < 6; k++) {
+      const [a, b] = HEX[k], [c, e] = HEX[(k + 1) % 6], ax = a * h.r, az = b * h.r, ex = c * h.r - ax, ez = e * h.r - az;
+      const t = clamp(((lx - ax) * ex + (lz - az) * ez) / (ex * ex + ez * ez), 0, 1), x = ax + ex * t, z = az + ez * t, d2 = (lx - x) * (lx - x) + (lz - z) * (lz - z);
+      if (d2 < best) { best = d2; qx = x; qz = z; }
+    }
+    const qy = clamp(p.y, 0, h.y), n = _a.set(lx - qx, p.y - qy, lz - qz), d = n.length();
+    if (d >= reach) return;
+    if (d < 1e-3) n.set(qx, 0, qz).normalize(); else n.multiplyScalar(1 / d);
+    p.addScaledVector(n, reach - d);
+    const vn = v.dot(n);
+    if (vn >= 0) return;
+    const rim = qy >= h.y;
+    this.impact = Math.max(this.impact, -vn);
+    v.addScaledVector(n, -(1 + (rim ? 0.55 : 0.2)) * vn);
+  }
+}
+// but ou panier dans lequel le ballon vient d'entrer : signe de z, sinon 0
+function scoredSide(b, depth = 1) {
+  const h = AR.hoop, { x, y, z } = b.p;
+  if (!h) return Math.abs(z) > AR.L + b.r * depth ? Math.sign(z) : 0;
+  const lz = Math.abs(Math.abs(z) - h.z), k = Math.sqrt(3);
+  return y < h.y - b.r * 0.5 && lz < h.r * k / 2 - 0.2 && k * Math.abs(x) + lz < k * h.r - 0.4 ? Math.sign(z) : 0;
 }
 
 // Mêmes performances pour toutes ; seule la boîte de collision change : longueur, largeur, hauteur,
@@ -121,6 +176,8 @@ class Car {
     this.prevJump = this.prevBoost = false; this.stuck = this.low = 0; this.dead = 0; this.lastHit = 9; this.boosting = this.fast = false; this.steer = this.dx = this.dy = 0; this.ev = [];
     this.axes();
   }
+  // copie d'un état, pour essayer un geste sans toucher au match
+  copy(o) { const { p, v, w, q, f, u, x, n, in: i, ev, ...rest } = o; Object.assign(this, rest); this.p.copy(p); this.v.copy(v); this.w.copy(w); this.q.copy(q); this.f.copy(f); this.u.copy(u); this.x.copy(x); this.n.copy(n); this.in = { ...i }; this.ev = []; return this; }
   axes() { this.f.set(0, 0, 1).applyQuaternion(this.q); this.u.set(0, 1, 0).applyQuaternion(this.q); this.x.set(1, 0, 0).applyQuaternion(this.q); }
   spin(axis, ang) { this.q.premultiply(_q.setFromAxisAngle(axis, ang)).normalize(); }
   center(out) { return out.copy(this.p).addScaledVector(this.f, this.box.ox).addScaledVector(this.u, this.box.oy); }
@@ -277,8 +334,10 @@ function hitBall(car, ball) {
   const n = _n.copy(rel).sub(cp), d = n.length();
   if (d >= ball.r) { car.touching = false; return 0; }
   if (d < 1e-3) n.copy(rel).normalize(); else n.multiplyScalar(1 / d);
+  const reach = ball.reach(n);
+  if (d >= reach) { car.touching = false; return 0; }
   const speed = _c.copy(ball.v).sub(car.v).length(); // vitesse relative avant le choc
-  ball.p.addScaledVector(n, (ball.r - d) * 0.86); car.p.addScaledVector(n, (d - ball.r) * 0.14);
+  ball.p.addScaledVector(n, (reach - d) * 0.86); car.p.addScaledVector(n, (d - reach) * 0.14);
   // les quatre roues sur le ballon : pirouette rendue, sans limite de temps
   if (!car.grounded && n.dot(car.u) < -0.85 && (car.jumped || !car.canDodge)) { car.canDodge = true; car.jumped = car.holding = false; car.ev.push('reset'); }
   const r = cp.add(c).sub(car.p); // bras de levier depuis le centre de gravité
@@ -297,12 +356,16 @@ function hitBall(car, ball) {
   }
   // au premier instant du contact : poussée du centre de la voiture vers le ballon, aplatie et un peu rabattue vers l'avant
   if (!car.touching) {
-    const k = _e.copy(ball.p).sub(car.p); k.y *= 0.35; k.normalize(); k.addScaledVector(car.f, -0.35 * k.dot(car.f)).normalize();
+    const k = _e.copy(ball.p).sub(car.p); k.y *= TUNE.lift; k.normalize(); k.addScaledVector(car.f, -0.35 * k.dot(car.f)).normalize();
+    // au basket, une frappe en plein saut lève franchement le ballon : de quoi tenter le panier
+    const lift = !car.grounded && car.v.y > 2 ? TUNE.pop : 0;
+    if (lift) { k.y += lift; k.normalize(); ball.v.y += TUNE.popV; }
     const s = Math.min(speed, U(4600));
     ball.v.addScaledVector(k, s * lut(HIT, s * 32) * Math.sqrt(30 / TUNE.mass));
     force = Math.max(force, speed);
   }
   car.touching = true;
+  if (ball.disc) ball.w.x = ball.w.z = 0;
   if (force > 3) car.lastHit = 0;
   return force;
 }
@@ -340,16 +403,25 @@ const PRED = { dt: 1 / 40, n: 160, pts: Array.from({ length: 160 }, () => new V3
 function predict(ball) {
   const b = PRED.b.copy(ball); PRED.goal = 0; PRED.at = 9;
   for (let i = 0; i < PRED.n; i++) {
-    if (!PRED.goal) { b.step(PRED.dt); if (Math.abs(b.p.z) > AR.L + b.r * 0.6) { PRED.goal = Math.sign(b.p.z); PRED.at = i * PRED.dt; } }
+    if (!PRED.goal) { b.step(PRED.dt); const s = scoredSide(b, 0.6); if (s) { PRED.goal = s; PRED.at = i * PRED.dt; } }
     PRED.pts[i].copy(b.p);
   }
 }
 
-// Fleurs à nectar : 6 grandes (plein de boost, 10 s), 28 petites (+12, 4 s). Disposition propre à Scarabolide.
+// Fleurs à nectar : 6 grandes (plein de boost, 10 s) et des petites (+12, 4 s). Dispositions propres à Scarabolide.
 const PADS = [];
-{
+function layPads() {
+  PADS.length = 0;
   const add = (x, z, big) => PADS.push({ x, z, big, t: 0 });
+  if (AR.mode === 'basket') {
+    for (const s of [-1, 1]) { add(74, 80 * s, true); add(-74, 80 * s, true); add(80 * s, 0, true); }
+    for (const s of [-1, 1]) { add(0, 30 * s); add(0, 66 * s); add(30 * s, 0); for (const t of [-1, 1]) { add(26 * s, 52 * t); add(54 * s, 34 * t); add(46 * s, 84 * t); } }
+    return;
+  }
   for (const s of [-1, 1]) { add(98, 124 * s, true); add(-98, 124 * s, true); add(110 * s, 0, true); }
   for (const s of [-1, 1]) { add(0, 34 * s); add(0, 84 * s); add(0, 132 * s); add(32 * s, 0); }
   for (const s of [-1, 1]) for (const t of [-1, 1]) { add(22 * s, 56 * t); add(64 * s, 38 * t); add(84 * s, 80 * t); add(44 * s, 114 * t); add(104 * s, 46 * t); }
 }
+layPads();
+// changer de terrain : les dimensions et les plots sont lus à chaque usage, le décor est reconstruit à part
+function setArena(mode) { const m = ARENAS[mode] ? mode : 'foot'; Object.assign(AR, ARENAS[m], { mode: m }); layPads(); }

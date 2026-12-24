@@ -71,7 +71,7 @@ function camera(dt) {
   if (G.phase === 'replay') {
     const b = ballM.position, s = G.rside, m = G.scorer?.mesh; setFov(tall ? 70 : 52);
     if (G.rcam === 1 && m) { const d = _a.copy(b).sub(m.position).setY(0).normalize(); cp.copy(m.position).addScaledVector(d, -10); cp.y += 3.4; if (camSnap) cam.position.copy(cp); else cam.position.lerp(cp, 1 - Math.exp(-6 * dt)); }
-    else if (G.rcam === 2) cam.position.set(Math.sign(G.rx) * 11, 13, s * (AR.L + 21)); else cam.position.set(G.rx, 17, s * (AR.L - 75)).lerp(b, 0.22);
+    else if (G.rcam === 2) { if (AR.hoop) cam.position.set(Math.sign(G.rx) * 34, 27, s * (AR.L - 56)); else cam.position.set(Math.sign(G.rx) * 11, 13, s * (AR.L + 21)); } else cam.position.set(G.rx, 17, s * (AR.L - 75)).lerp(b, 0.22);
     look.lerp(b, camSnap ? 1 : 1 - Math.exp(-8 * dt)); cam.lookAt(look); shake(dt); camSnap = false; return;
   }
 
@@ -117,7 +117,7 @@ function camera(dt) {
   want2 = clamp(want2, -1.45, 1.45);
   look.copy(cf).multiplyScalar(Math.cos(want2)).addScaledVector(up, Math.sin(want2)).multiplyScalar(10).add(cam.position);
   // survol d'ouverture, depuis le côté de ton équipe
-  if (G.phase === 'count' && G.intro > 0 && !calm) { const s = 1 - G.intro / 2.8, e = s * s * (3 - 2 * s), m = c.team ? -1 : 1; cp.copy(cam.position); cam.position.lerpVectors(_a.set(105 * m, 46, 34 * m), cp, e); look.lerp(_a.set(-20 * m, 10, -95 * m), 1 - Math.min(1, e * 1.25)); }
+  if (G.phase === 'count' && G.intro > 0 && !calm) { const s = 1 - G.intro / 2.8, e = s * s * (3 - 2 * s), m = c.team ? -1 : 1; cp.copy(cam.position); cam.position.lerpVectors(_a.set(AR.W * 0.82 * m, 46, 34 * m), cp, e); look.lerp(_a.set(-20 * m, 10, -95 * m), 1 - Math.min(1, e * 1.25)); }
   cam.up.copy(up); cam.lookAt(look);
   const v = clamp((c.v.length() - 45) / 25, 0, 1); setFov(lerp(cam.fov, f + (calm ? 0 : v * 2 + (c.boosting ? 2 : 0)), camSnap ? 1 : 1 - Math.exp(-6 * dt))); shake(dt); camSnap = false;
 }

@@ -24,12 +24,22 @@ La façon de travailler :
 
 Réglage unique : *Settings → Pages → Build and deployment → Source : **Deploy from a branch** → Branch : **gh-pages** / **(root)** → Save*.
 
+## Trois jeux
+
+Dans **Régler le match** (ou dans le salon en ligne), la ligne **Jeu** choisit entre :
+
+- **Football** : le grand terrain et ses deux buts.
+- **Basket** : un parquet plus petit et deux paniers hexagonaux en alvéole. Coup d'envoi par un entre-deux (le ballon est lancé en l'air). **Tir en saut** : percuter le ballon pendant que la voiture monte le soulève franchement.
+- **Hockey** : une patinoire à la taille du football et un palet plat, lourd, qui glisse et rebondit sur les bandes.
+
+Les terrains du basket et du hockey, leurs marquages, leurs plots de boost, les paniers et le palet sont dessinés pour Scarabolide. Les exercices et le tutoriel se font au football ; seul le football compte pour le rang pour l'instant.
+
 ## En ligne
 
 Depuis l'accueil, **En ligne** : choisir un pseudo, **Créer un salon**, puis **Inviter avec un lien** (le lien porte le code du salon, `?salon=CODE`). Les amis ouvrent le lien, choisissent un pseudo et rejoignent.
 
 - De 2 à 6 joueurs, en 1v1, 2v2 ou 3v3. Les places libres sont tenues par des bots, si l'hôte le veut.
-- L'hôte choisit le format, le niveau des bots et la durée ; ses options spéciales valent pour tout le salon.
+- L'hôte choisit le jeu, le format, le niveau des bots et la durée ; ses options spéciales valent pour tout le salon.
 - Arrivée en cours de match : le nouveau prend la voiture d'un bot. Si un joueur part, un bot prend sa place.
 - Messages rapides comme en solo ; le ralenti est passé quand tous les joueurs le demandent.
 - Les matchs entre amis ne comptent pas pour le rang.
@@ -48,7 +58,7 @@ Neuf étapes guidées, une commande à la fois, avec le bouton à presser qui cl
 
 ## Dimensions et physique
 
-L'arène, le ballon, les vitesses, les sauts, les pirouettes et le boost reprennent les valeurs mesurées et publiées par la communauté pour le jeu de référence du genre ([RocketSim](https://github.com/ZealanL/RocketSim), [wiki RLBot](https://github.com/RLBot/RLBot/wiki/Useful-Game-Values)), à raison de 32 unités d'origine par mètre : terrain de 256 × 320 m, buts de 56 × 20 m, vitesse maximale de 72 m/s. La disposition des plots de boost, les voitures, le stade et le code sont propres à Scarabolide.
+L'arène du football et du hockey, le ballon, les vitesses, les sauts, les pirouettes et le boost reprennent les valeurs mesurées et publiées par la communauté pour le jeu de référence du genre ([RocketSim](https://github.com/ZealanL/RocketSim), [wiki RLBot](https://github.com/RLBot/RLBot/wiki/Useful-Game-Values)), à raison de 32 unités d'origine par mètre : terrain de 256 × 320 m, buts de 56 × 20 m, vitesse maximale de 72 m/s. La disposition des plots de boost, les voitures, le stade et le code sont propres à Scarabolide.
 
 ## Réglages
 

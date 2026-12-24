@@ -7,6 +7,32 @@ const LEVELS = {
   expert: { name: 'Expert', elo: 1250, speed: 1, err: 2.5, lag: 0, boost: 1, jump: 1, aerial: 1, skill: 1, plan: 1, doze: 0 }
 };
 const _bg = new V3(), _bt = new V3(), _bh = new V3(), _bl = new V3(), _bm = new V3(), _bs = new V3();
+// basket : le tir en saut est essayé « à blanc » sur une copie ; le bot ne saute que s'il mène au panier
+const DRY = { car: null, ball: new Ball() };
+function lobScores(car, ball, twice) {
+  const c = (DRY.car || (DRY.car = new Car(car.team, car.type))).copy(car), b = DRY.ball.copy(ball), own = Math.sign(homeZ(car));
+  c.in = noInput(); c.in.thr = 1;
+  for (let t = 0; t < 3; t += 1 / 120) {
+    c.in.jump = t < 0.2 || twice && t >= 0.22 && t < 0.27;
+    c.step(1 / 120, false); b.step(1 / 120); hitBall(c, b);
+    const s = scoredSide(b); if (s) return s !== own;
+    if (t > 0.8 && b.v.y < 0 && b.p.y < AR.hoop.y - 4) return false;
+  }
+  return false;
+}
+function tryLob(car, ball, L, b, dt) {
+  if (b.lob >= 0) { // geste en cours : on le mène au bout
+    const i = car.in; b.lob += dt; i.thr = 1; i.sx = i.sy = i.roll = 0; i.boost = i.slide = false; i.jump = b.lob < 0.2 || b.twice && b.lob >= 0.22 && b.lob < 0.27;
+    if (b.lob > 0.45) b.lob = -1;
+    return true;
+  }
+  if ((b.look -= dt) > 0 || !car.grounded || car.n.y < 0.9 || ball.p.y > 9) return false;
+  b.look = 1 / 30 + L.lag * 0.6;
+  const dx = ball.p.x - car.p.x, dz = ball.p.z - car.p.z, d = Math.hypot(dx, dz);
+  if (d > 16 || dx * car.f.x + dz * car.f.z < d * 0.8 || Math.hypot(ball.p.x, -Math.sign(homeZ(car)) * AR.hoop.z - ball.p.z) > 90) return false;
+  for (const twice of [true, false]) if (lobScores(car, ball, twice)) { b.lob = 0; b.twice = twice; return tryLob(car, ball, L, b, dt); }
+  return false;
+}
 const homeZ = car => car.team ? AR.L : -AR.L;
 const CRUISE = U(1410); // vitesse de pointe sans boost
 // vitesse la plus haute à laquelle les roues tiennent une courbure donnée (1/m)
@@ -27,7 +53,8 @@ function strike(k, x, z, out) {
 }
 
 function botThink(car, cars, ball, level, dt, kickoff) {
-  const L = LEVELS[level], i = car.in, b = car.ai || (car.ai = { t: 0, seq: 0, ex: 0, wait: 0, nap: 0, late: 0, tgt: new V3(), kx: (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 1.8), kd: Math.random() * 0.16 });
+  const L = LEVELS[level], i = car.in, b = car.ai || (car.ai = { t: 0, seq: 0, ex: 0, wait: 0, nap: 0, late: 0, tgt: new V3(), kx: (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 1.8), kd: Math.random() * 0.16, lob: -1, look: 0 });
+  if (AR.hoop && tryLob(car, ball, L, b, dt)) return;
   if (car.grounded && !(b.air > 0) && b.wait > 0) { b.wait -= dt; i.jump = false; return; } // temps de réaction : la dernière commande continue
   b.wait = L.lag;
   i.jump = i.boost = i.slide = false; i.roll = 0; i.sy = 0; i.sx = 0; i.thr = 1;
@@ -56,8 +83,9 @@ function botThink(car, cars, ball, level, dt, kickoff) {
   }
 
   const fast = car.boost > 14 && (b.go || (L.plan > 0 && (danger || kickoff))), last = danger ? Math.max(2, Math.floor(PRED.at / PRED.dt)) : PRED.n - 1;
+  const goalZ = AR.hoop ? -Math.sign(hz) * AR.hoop.z : -hz; // au basket, on vise le panier
   const gx = clamp(b.ex, -AR.GW - 10, AR.GW + 10), guard = danger || (near.z - hz) * -side < 48;
-  const goalward = (k, out) => { const q = PRED.pts[k]; return guard ? strike(k, q.x + (q.x > 0 ? 70 : -70), q.z - side * 65, out) : strike(k, gx, -hz, out); };
+  const goalward = (k, out) => { const q = PRED.pts[k]; return guard ? strike(k, q.x + (q.x > 0 ? 70 : -70), q.z - side * 65, out) : strike(k, gx, goalZ, out); };
   if (!kickoff && !danger && L.plan) {
     // l'adversaire sera là bien avant : se replacer entre le ballon et le but plutôt que de se jeter
     const back = (car.p.z - near.z) * side, late = mine - foe;
@@ -78,7 +106,7 @@ function botThink(car, cars, ball, level, dt, kickoff) {
       if (!L.aerial || q.y > 45 || car.boost < 40 || t < 0.6 || t > 2.6 || car.n.y < 0.95) continue;
       _bh.copy(q).sub(car.p).addScaledVector(car.v, -t); _bh.y += 0.5 * TUNE.g * t * t - (TUNE.jump + TUNE.hold * TUNE.holdT) * t;
       const need = _bh.multiplyScalar(2 / (t * t)).length(); _bt.copy(q).sub(car.p).setY(0).normalize();
-      if (need < 28 && _bt.dot(car.f) > 0.9 && (q.z - car.p.z) * side < 0 && _bt.dot(strike(n, 0, -hz, _bm)) > 0.5) { b.air = t + 0.15; b.left = t; b.tgt.copy(q).addScaledVector(_bm, -ball.r * 0.6); b.hold = 0; return flyTo(car, b, dt); }
+      if (need < 28 && _bt.dot(car.f) > 0.9 && (q.z - car.p.z) * side < 0 && _bt.dot(strike(n, 0, goalZ, _bm)) > 0.5) { b.air = t + 0.15; b.left = t; b.tgt.copy(q).addScaledVector(_bm, -ball.r * 0.6); b.hold = 0; return flyTo(car, b, dt); }
       continue;
     }
     const line = _bt.set(q.x - car.p.x, 0, q.z - car.p.z).normalize().dot(goalward(n, _bm));
@@ -100,10 +128,14 @@ function botThink(car, cars, ball, level, dt, kickoff) {
   go(car, _bg, L, b, fast && (line > 0.5 || danger || kickoff || dist > 70));
   // en avance : ralentir pour frapper au bon moment
   if (!kickoff && !danger && line > 0.7 && T > 0.4 && car.v.length() * T > (dist - ball.r) * 1.25) { i.thr = 0; i.boost = false; }
+  // à portée de panier : arriver à allure mesurée, et garder le saut pour le tir
+  const shoot = AR.hoop && Math.hypot(ball.p.x, -side * AR.hoop.z - ball.p.z) < 75;
+  if (shoot && !danger && close2(car, ball, 30) && car.v.length() > 30) { i.thr = 0; i.boost = false; }
   // saut puis pirouette au bon moment
   const now = _bt.copy(ball.p).sub(car.p), close = now.length(), rel = _bm.copy(ball.v).sub(car.v), rate = Math.max(1, -rel.dot(now) / close), ttc = (close - ball.r - 2.4) / rate, miss = Math.abs(now.x * rel.z - now.z * rel.x) / (Math.hypot(rel.x, rel.z) || 1);
-  if (b.hop && miss < 3.2 && ttc < b.tt && now.setY(0).normalize().dot(car.f) > 0.8 && (line > 0.6 || danger || kickoff) && car.v.length() > 17 && car.n.y > 0.9 && ball.p.y < 10) { b.seq = 0.001; i.jump = true; b.wait = 0; }
+  if (!shoot && b.hop && miss < 3.2 && ttc < b.tt && now.setY(0).normalize().dot(car.f) > 0.8 && (line > 0.6 || danger || kickoff) && car.v.length() > 17 && car.n.y > 0.9 && ball.p.y < 10) { b.seq = 0.001; i.jump = true; b.wait = 0; }
 }
+const close2 = (car, ball, d) => (ball.p.x - car.p.x) ** 2 + (ball.p.z - car.p.z) ** 2 < d * d;
 function jumpSeq(car, b, ball, dt) {
   const i = car.in; b.seq += dt;
   i.jump = b.seq < 0.18 && ball.p.y > ball.r + 1.5;

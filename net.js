@@ -3,7 +3,7 @@
 // présenter les appareils), puis tout passe directement d'un appareil à l'autre (WebRTC).
 // L'hôte fait tourner le match. Chaque invité envoie ses commandes datées, prédit l'action et se recale sur les photos de l'hôte.
 
-const NET_V = 1; // à augmenter dès que les messages ou la physique changent
+const NET_V = 2; // à augmenter dès que les messages ou la physique changent
 const PEERJS = ['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js', 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu'];
 const ROOM = 'scarabolide-v1-', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PHASES = ['count', 'play', 'goal', 'replay', 'end'];
@@ -23,7 +23,7 @@ const known = (k, o, d) => typeof k === 'string' && Object.hasOwn(o, k) ? k : d;
 const cleanLook = l => ({ car: known(l?.car, CHASSIS, 'cetoine'), livery: known(l?.livery, LIVERY, 'course'), accent: known(l?.accent, ACCENTS, 'ivoire'), rim: known(l?.rim, RIMS, 'cinq'), finish: known(l?.finish, FINISH, 'metal') });
 const cleanDz = v => clamp(+v || 0.5, 0.2, 0.9);
 function cleanCfg(c) {
-  const out = { size: ['1', '2', '3'].includes(c?.size) ? c.size : '2', bots: c?.bots === '0' ? '0' : '1', level: known(c?.level, LEVELS, 'normal'), time: ['2', '3', '5', '10', '0'].includes(c?.time) ? c.time : '5', mood: known(c?.mood, SKIES, 'jour') };
+  const out = { mode: known(c?.mode, MODES, 'foot'), size: ['1', '2', '3'].includes(c?.size) ? c.size : '2', bots: c?.bots === '0' ? '0' : '1', level: known(c?.level, LEVELS, 'normal'), time: ['2', '3', '5', '10', '0'].includes(c?.time) ? c.time : '5', mood: known(c?.mood, SKIES, 'jour') };
   for (const [k, [, opts]] of Object.entries(MUT)) out[k] = opts.some(o => o[0] === c?.[k]) ? c[k] : RULES[k];
   return out;
 }
@@ -94,7 +94,7 @@ async function netHost() {
       try { peer = await openPeer(ROOM + code); } catch (e) { if (e.type !== 'unavailable-id' || n > 3) throw e; }
     }
     if (mine !== NET.attempt) return peer.destroy();
-    Object.assign(NET, { peer, code, role: 'host', id: 0, cfg: { size: SET.size, bots: '1', level: SET.level, time: SET.time } });
+    Object.assign(NET, { peer, code, role: 'host', id: 0, cfg: { mode: SET.mode, size: SET.size, bots: '1', level: SET.level, time: SET.time } });
     NET.players = [{ id: 0, name: netName(), team: 0, look: netLook(), dz: SET.dzDodge }];
     peer.on('connection', netWelcome);
     // la liaison avec le service de présentation se rétablit seule (téléphone mis en veille, réseau changé)
@@ -385,6 +385,7 @@ function netWorld(t, live, fresh) {
   for (const p of PADS) if (p.t > 0) p.t -= STEP;
   for (let a = 0; a < G.cars.length; a++) for (let b = a + 1; b < G.cars.length; b++) hitCars(G.cars[a], G.cars[b]);
   if (!live) return;
+  if (t === NET.startTick && AR.hoop) ball.v.y = TOSS; // entre-deux, comme chez l'hôte
   ball.step(STEP);
   if (fresh && ball.impact > 8) bounceFx();
   for (const c of G.cars) { const s = hitBall(c, ball); if (s > 0 && fresh && t - (c.fxAt || 0) > 12) { c.fxAt = t; hitFx(c, s); } }
@@ -480,8 +481,8 @@ function drawRoom() {
   const sig = host + JSON.stringify(R.cfg);
   if (sig !== roomDrawn) {
     roomDrawn = sig;
-    if (host) $('roomOpts').innerHTML = seg('netSize', 'Format', { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3' }, false, R.cfg.size) + seg('netBots', 'Places libres', [['1', 'Des bots'], ['0', 'Personne']], false, R.cfg.bots) + seg('netLevel', 'Niveau des bots', names(LEVELS), false, R.cfg.level) + seg('netTime', 'Durée', [['2', '2 min'], ['3', '3 min'], ['5', '5 min'], ['10', '10 min'], ['0', 'Sans fin']], false, R.cfg.time);
-    else $('roomOpts').replaceChildren(el('p', '', `${size} contre ${size} · ${bots ? `places libres tenues par des bots (${level})` : 'sans bots'} · ${R.cfg.time === '0' ? 'sans limite de temps' : R.cfg.time + ' minutes'}`));
+    if (host) $('roomOpts').innerHTML = seg('netMode', 'Jeu', MODES, false, R.cfg.mode) + seg('netSize', 'Format', { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3' }, false, R.cfg.size) + seg('netBots', 'Places libres', [['1', 'Des bots'], ['0', 'Personne']], false, R.cfg.bots) + seg('netLevel', 'Niveau des bots', names(LEVELS), false, R.cfg.level) + seg('netTime', 'Durée', [['2', '2 min'], ['3', '3 min'], ['5', '5 min'], ['10', '10 min'], ['0', 'Sans fin']], false, R.cfg.time);
+    else $('roomOpts').replaceChildren(el('p', '', `${MODES[R.cfg.mode]} · ${size} contre ${size} · ${bots ? `places libres tenues par des bots (${level})` : 'sans bots'} · ${R.cfg.time === '0' ? 'sans limite de temps' : R.cfg.time + ' minutes'}`));
   }
   $('netStart').hidden = !host; $('netSwap').hidden = R.playing;
   $('roomState').textContent = R.playing ? 'Match en cours : tu joueras dès qu’une place se libère.' : host ? 'Envoie le lien, puis reviens sur le jeu : le salon ne répond que quand le jeu est à l’écran.' : 'En attente du lancement par l’hôte…';
