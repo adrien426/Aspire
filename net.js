@@ -25,6 +25,7 @@ const cleanDz = v => clamp(+v || 0.5, 0.2, 0.9);
 function cleanCfg(c) {
   const out = { mode: known(c?.mode, MODES, 'foot'), size: ['1', '2', '3', '4'].includes(c?.size) ? c.size : '2', bots: c?.bots === '0' ? '0' : '1', level: known(c?.level, LEVELS, 'normal'), time: ['2', '3', '5', '10', '0'].includes(c?.time) ? c.time : '5', rounds: ['1', '3', '5'].includes(c?.rounds) ? c.rounds : '3', mood: known(c?.mood, SKIES, 'jour') };
   for (const [k, [, opts]] of Object.entries(MUT)) out[k] = opts.some(o => o[0] === c?.[k]) ? c[k] : RULES[k];
+  out.variant = known(c?.variant, VARIANTS, '');
   // match classé : le jeu concerné et le niveau moyen de chaque équipe
   if (Object.hasOwn(PLAYLISTS, c?.ranked)) Object.assign(out, { ranked: c.ranked, mmr: [0, 1].map(t => clamp(Math.round(+c.mmr?.[t]) || 300, 0, 2500)) });
   return out;
@@ -163,6 +164,7 @@ function netTo(id, m) { if (NET.role !== 'host') return; const p = NET.players.f
 const netEv = m => { if (G.net && NET.role === 'host') netAll(m); };
 function netLobby() {
   if (NET.role !== 'host') return;
+  NET.cfg.variant = variantOf(SET); // les règles sont les options spéciales de l'hôte
   netAll(['lobby', { players: NET.players.map(p => ({ id: p.id, name: p.name, team: p.team })), cfg: NET.cfg, playing: NET.playing, code: NET.code }]);
   drawRoom();
 }
@@ -519,8 +521,8 @@ function drawRoom() {
   const sig = host + JSON.stringify(R.cfg);
   if (sig !== roomDrawn) {
     roomDrawn = sig;
-    if (host) $('roomOpts').innerHTML = seg('netMode', 'Jeu', MODES, false, R.cfg.mode, 'grid') + seg('netSize', solo ? 'Joueurs' : 'Format', solo ? { 1: '2', 2: '4', 3: '6', 4: '8' } : { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3', 4: '4 v 4' }, false, R.cfg.size) + seg('netBots', 'Places libres', [['1', 'Des bots'], ['0', 'Personne']], false, R.cfg.bots) + seg('netLevel', 'Niveau des bots', names(LEVELS), false, R.cfg.level) + (solo ? seg('netRounds', 'Manches pour gagner', [['1', '1'], ['3', '3'], ['5', '5']], false, R.cfg.rounds) : seg('netTime', 'Durée', [['2', '2 min'], ['3', '3 min'], ['5', '5 min'], ['10', '10 min'], ['0', 'Sans fin']], false, R.cfg.time));
-    else $('roomOpts').replaceChildren(el('p', '', `${MODES[R.cfg.mode]} · ${solo ? `${2 * size} joueurs` : `${size} contre ${size}`} · ${bots ? `places libres tenues par des bots (${level})` : 'sans bots'} · ${solo ? `${R.cfg.rounds} manche(s) pour gagner` : R.cfg.time === '0' ? 'sans limite de temps' : R.cfg.time + ' minutes'}`));
+    if (host) $('roomOpts').innerHTML = seg('netMode', 'Jeu', MODES, false, R.cfg.mode, 'grid') + seg('netSize', solo ? 'Joueurs' : 'Format', solo ? { 1: '2', 2: '4', 3: '6', 4: '8' } : { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3', 4: '4 v 4' }, false, R.cfg.size) + seg('netBots', 'Places libres', [['1', 'Des bots'], ['0', 'Personne']], false, R.cfg.bots) + seg('netLevel', 'Niveau des bots', names(LEVELS), false, R.cfg.level) + (solo ? '' : seg('netVariant', 'Variante', Object.entries(VARIANTS).map(([k, v]) => [k, v[0]]), false, R.cfg.variant, 'grid')) + (solo ? seg('netRounds', 'Manches pour gagner', [['1', '1'], ['3', '3'], ['5', '5']], false, R.cfg.rounds) : seg('netTime', 'Durée', [['2', '2 min'], ['3', '3 min'], ['5', '5 min'], ['10', '10 min'], ['0', 'Sans fin']], false, R.cfg.time));
+    else $('roomOpts').replaceChildren(el('p', '', `${MODES[R.cfg.mode]}${solo || R.cfg.variant === 'classique' ? '' : ` · ${VARIANTS[R.cfg.variant]?.[0] || 'règles spéciales'}`} · ${solo ? `${2 * size} joueurs` : `${size} contre ${size}`} · ${bots ? `places libres tenues par des bots (${level})` : 'sans bots'} · ${solo ? `${R.cfg.rounds} manche(s) pour gagner` : R.cfg.time === '0' ? 'sans limite de temps' : R.cfg.time + ' minutes'}`));
   }
   $('netStart').hidden = !host; $('netSwap').hidden = R.playing || solo;
   $('roomState').textContent = R.playing ? 'Match en cours : tu joueras dès qu’une place se libère.' : host ? 'Envoie le lien, puis reviens sur le jeu : le salon ne répond que quand le jeu est à l’écran.' : 'En attente du lancement par l’hôte…';
@@ -554,6 +556,7 @@ document.addEventListener('input', e => {
   else if (t.id === 'netCode') t.value = t.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   else if (NET.role === 'host' && t.type === 'radio' && t.name.startsWith('net')) {
     const k = t.name.slice(3).toLowerCase(); NET.cfg[k] = t.value;
+    if (k === 'variant') { Object.assign(SET, RULES, { goals: SET.goals }, VARIANTS[t.value][2]); store.set('set', SET); drawSetup(); }
     // le format ne descend pas sous le nombre de joueurs d'une équipe
     const most = Math.max(...[0, 1].map(s => NET.players.filter(p => p.team === s).length)); if (+NET.cfg.size < most) { NET.cfg.size = String(most); roomDrawn = ''; }
     netLobby();

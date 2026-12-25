@@ -13,7 +13,18 @@ const MUT = {
   mWeight: ['Poids du ballon', [['0.5', 'Léger'], ['1', 'Normal'], ['2', 'Lourd']]],
   mBounce: ['Rebond du ballon', [['0.3', 'Faible'], ['0.6', 'Normal'], ['0.8', 'Fort'], ['0.95', 'Fou']]],
   mDemo: ['Démolitions', [['normal', 'Normales'], ['non', 'Aucune'], ['contact', 'Au contact']]],
-  mSpeed: ['Vitesse du jeu', [['0.6', 'Ralentie'], ['1', 'Normale'], ['1.25', 'Rapide']]]
+  mSpeed: ['Vitesse du jeu', [['0.6', 'Ralentie'], ['1', 'Normale'], ['1.25', 'Rapide']]],
+  mGhost: ['Ballon fantôme', [['non', 'Non'], ['oui', 'Oui']]]
+};
+// les variantes : des réglages d'options spéciales tout prêts
+const VARIANTS = {
+  classique: ['Classique', 'Les règles de base.', {}],
+  plage: ['Ballon de plage', 'Un gros ballon léger qui flotte.', { mSize: '1.4', mWeight: '0.5', mBounce: '0.8', mGrav: '0.5' }],
+  canon: ['Boulets de canon', 'Ballon vif, nitro puissant et illimité.', { mWeight: '0.5', mBounce: '0.8', mPower: '1.5', mBoost: 'infini' }],
+  lune: ['Clair de lune', 'Faible gravité : tout le monde vole.', { mGrav: '0.5', mBoost: 'recharge' }],
+  vitesse: ['Démons de vitesse', 'Jeu plus rapide, chaque contact démolit.', { mSpeed: '1.25', mBoost: 'infini', mDemo: 'contact' }],
+  folle: ['Balle folle', 'Un petit ballon qui rebondit partout.', { mSize: '0.65', mBounce: '0.95' }],
+  fantome: ['Ballon fantôme', 'Le ballon ne se montre que par éclairs : suis son ombre au sol.', { mGhost: 'oui' }]
 };
 const SKIES = { auto: 'Varié', couchant: 'Couchant', jour: 'Jour', nuit: 'Nuit' };
 const MODES = { foot: 'Football', pouvoirs: 'Pouvoirs', alveoles: 'Alvéoles', chercheur: 'Chercheur', aiguillon: 'Aiguillon', basket: 'Basket', hockey: 'Hockey', ejection: 'Éjection' };
@@ -42,7 +53,9 @@ const PRESETS = {
   large: ['Vue large', { dist: 340, height: 140, angle: -6, stiff: 0.35 }]
 };
 const CAMKEYS = ['fov', 'dist', 'height', 'angle', 'stiff', 'swivel', 'trans'];
-const RULES = { goals: '0', mBoost: 'normal', mPower: '1', mGrav: '1', mSize: '1', mWeight: '1', mBounce: '0.6', mDemo: 'normal', mSpeed: '1' };
+const RULES = { goals: '0', mBoost: 'normal', mPower: '1', mGrav: '1', mSize: '1', mWeight: '1', mBounce: '0.6', mDemo: 'normal', mSpeed: '1', mGhost: 'non' };
+// la variante que décrivent ces réglages (le nombre de buts pour gagner n'en fait pas partie), ou rien
+const variantOf = o => Object.keys(VARIANTS).find(k => Object.keys(RULES).every(r => r === 'goals' || o[r] === (VARIANTS[k][2][r] ?? RULES[r]))) || '';
 const DEF = { v: 5, mode: 'foot', size: '2', level: 'normal', time: '5', rounds: '3', mood: 'auto', car: 'cetoine', livery: 'course', accent: 'ivoire', rim: 'cinq', finish: 'metal', trail: 'flamme', topper: 'aucun', boom: 'eclats', quality: 'auto', fps: false, ...CFG, ...RULES, sound: true, vib: true, ballcam: true, vol: 100, volCar: 100, volCrowd: 100, volMusic: 60, hudScale: 100, tags: true, chatOn: true };
 const SAVED = store.get('set', {}); if (!(SAVED.v >= 2)) delete SAVED.time; if (!(SAVED.v >= 3)) delete SAVED.sens; if (!(SAVED.v >= 4)) delete SAVED.rollKeys; if (!(SAVED.v >= 5) && SAVED.finish === 'vernis') delete SAVED.finish; // d'anciens réglages ne masquent pas les nouvelles valeurs conseillées
 const SET = window.SET = { ...DEF, ...SAVED, v: 5 };
@@ -55,7 +68,7 @@ const special = () => Object.keys(RULES).some(k => SET[k] !== RULES[k]) || SET.t
 function rules(std, o = SET) {
   Object.assign(TUNE, BASE); TUNE.dz = SET.dzDodge; if (std) return;
   TUNE.g *= +o.mGrav; TUNE.ballR *= +o.mSize; TUNE.mass *= +o.mWeight; TUNE.bounce = +o.mBounce; TUNE.boostGround *= +o.mPower; TUNE.boostAir *= +o.mPower;
-  TUNE.boost = o.mBoost; TUNE.demo = o.mDemo; TUNE.speed = +o.mSpeed;
+  TUNE.boost = o.mBoost; TUNE.demo = o.mDemo; TUNE.speed = +o.mSpeed; TUNE.ghost = o.mGhost === 'oui';
 }
 const PROF = store.get('prof', { elo: 300, m: 0, w: 0, but: 0, tir: 0, passe: 0, arret: 0, demo: 0, best: 0, rings: 0, slalom: 0 });
 initXp(); lockedOut(SET);
@@ -773,11 +786,11 @@ const seg = (key, label, opts, sw, val = SET[key], cls = '') => `<fieldset><lege
 const names = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.name || v]));
 const keys = L => '<dl>' + L.map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}${c ? `. Clavier : ${c}` : ''}</dd></div>`).join('') + '</dl>';
 const PLURAL = { facile: 'faciles', normal: 'normaux', expert: 'experts' };
-const playSub = () => { const n = LEVELS[SET.level].name.toLowerCase(), t = SET.time === '0' ? 'sans limite de temps' : `${SET.time} minutes`; $('playSub').textContent = SET.mode === 'ejection' ? `Éjection : ${2 * SET.size} joueurs, bots ${PLURAL[n] || n}, ${SET.rounds} manche${SET.rounds > 1 ? 's' : ''} pour gagner` : `${SET.mode === 'foot' ? '' : MODES[SET.mode] + ' : '}${SET.size} contre ${SET.size}, bots ${PLURAL[n] || n}, ${t}${Object.keys(RULES).some(k => SET[k] !== RULES[k]) ? ', règles spéciales' : ''}`; };
+const playSub = () => { const n = LEVELS[SET.level].name.toLowerCase(), t = SET.time === '0' ? 'sans limite de temps' : `${SET.time} minutes`; $('playSub').textContent = SET.mode === 'ejection' ? `Éjection : ${2 * SET.size} joueurs, bots ${PLURAL[n] || n}, ${SET.rounds} manche${SET.rounds > 1 ? 's' : ''} pour gagner` : `${SET.mode === 'foot' ? '' : MODES[SET.mode] + ' : '}${SET.size} contre ${SET.size}, bots ${PLURAL[n] || n}, ${t}${variantOf(SET) === 'classique' ? SET.goals !== '0' ? ', règles spéciales' : '' : variantOf(SET) ? ', ' + VARIANTS[variantOf(SET)][0].toLowerCase() : ', règles spéciales'}`; };
 const drawSetup = () => {
   const open = $('mut')?.open ? ' open' : '';
   const solo = SET.mode === 'ejection';
-  $('setup').innerHTML = seg('mode', 'Jeu', MODES, 0, SET.mode, 'grid') + `<p class="note" id="modeNote">${MODE_NOTES[SET.mode]}</p>` + seg('size', solo ? 'Joueurs' : 'Format', solo ? { 1: '2', 2: '4', 3: '6', 4: '8' } : { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3', 4: '4 v 4' }) + seg('level', 'Niveau des bots', names(LEVELS)) + (solo ? seg('rounds', 'Manches pour gagner', [['1', '1'], ['3', '3'], ['5', '5']]) : seg('time', 'Durée', [['2', '2 min'], ['3', '3 min'], ['5', '5 min'], ['10', '10 min'], ['0', 'Sans fin']])) + seg('mood', 'Ciel', SKIES) +
+  $('setup').innerHTML = seg('mode', 'Jeu', MODES, 0, SET.mode, 'grid') + `<p class="note" id="modeNote">${MODE_NOTES[SET.mode]}</p>` + (solo ? '' : seg('variant', 'Variante', Object.entries(VARIANTS).map(([k, v]) => [k, v[0]]), 0, variantOf(SET), 'grid') + `<p class="note">${VARIANTS[variantOf(SET)]?.[1] || 'Réglages sur mesure, dans les options spéciales.'}</p>`) + seg('size', solo ? 'Joueurs' : 'Format', solo ? { 1: '2', 2: '4', 3: '6', 4: '8' } : { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3', 4: '4 v 4' }) + seg('level', 'Niveau des bots', names(LEVELS)) + (solo ? seg('rounds', 'Manches pour gagner', [['1', '1'], ['3', '3'], ['5', '5']]) : seg('time', 'Durée', [['2', '2 min'], ['3', '3 min'], ['5', '5 min'], ['10', '10 min'], ['0', 'Sans fin']])) + seg('mood', 'Ciel', SKIES) +
     `<details id="mut"${open}><summary>Options spéciales</summary>${Object.entries(MUT).map(([k, [label, opts]]) => seg(k, label, opts)).join('')}<button data-reset="rules">Règles standard</button></details>`;
 };
 drawSetup();
@@ -835,10 +848,11 @@ document.addEventListener('input', e => {
     const a = k.slice(5), other = Object.keys(ACTIONS).find(q => SET.bind[q] === t.value); SET.bind = { ...SET.bind, [other]: SET.bind[a], [a]: t.value };
     store.set('set', SET); drawSettings(); padLabels(G.drill === 'tuto' ? DEFBIND : SET.bind); return $(k).focus();
   }
+  if (k === 'variant') { Object.assign(SET, RULES, { goals: SET.goals }, VARIANTS[t.value][2]); store.set('set', SET); drawSetup(); playSub(); return $(`variant-${t.value}`)?.focus(); }
   if (!(k in SET)) return;
   SET[k] = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value; store.set('set', SET); if (t.type === 'range') $('o-' + k).textContent = fmt(t.value);
   if (k === 'btnSize' || k === 'btnOpa' || k === 'rollKeys') padStyle(); if (k === 'hudScale') hudSize(); if (k === 'vol') SND.volume(); if (k === 'chatOn' && !SET.chatOn) $('chat').textContent = ''; if (k === 'dzDodge') TUNE.dz = SET.dzDodge;
-  if (CAMKEYS.includes(k)) markPreset(); if (k === 'quality') pickQ(); if (k === 'sound') SND.on = SET.sound; if (k === 'mood') setSky(); if (k === 'mode') { setup({ demo: true }); playSub(); drawSetup(); $('mode-' + SET.mode)?.focus(); } if (['car', 'livery', 'accent', 'rim', 'finish', 'trail', 'topper', 'boom'].includes(k)) { note(); hero(); } if (k === 'boom') previewBoom();
+  if (k in RULES) { drawSetup(); $(`${k}-${t.value}`)?.focus(); } if (CAMKEYS.includes(k)) markPreset(); if (k === 'quality') pickQ(); if (k === 'sound') SND.on = SET.sound; if (k === 'mood') setSky(); if (k === 'mode') { setup({ demo: true }); playSub(); drawSetup(); $('mode-' + SET.mode)?.focus(); } if (['car', 'livery', 'accent', 'rim', 'finish', 'trail', 'topper', 'boom'].includes(k)) { note(); hero(); } if (k === 'boom') previewBoom();
 });
 function drawStats() {
   const d = classement(), pc = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) + ' %' : '0 %';
@@ -899,6 +913,13 @@ function play(dt) {
   if (G.phase !== 'replay') sync(dt);
 }
 const eV = new V3(), before = {};
+// ballon fantôme : il ne se montre qu'à chaque choc, par brefs éclairs, porté ou de tout près (son ombre reste)
+const ghostV = new V3(); let ghostT = 0;
+function ghost() {
+  const m = ballM.children[0]; if (!m) return;
+  if (ball.v.distanceTo(ghostV) > 9) ghostT = clockT; ghostV.copy(ball.v);
+  m.visible = !TUNE.ghost || G.phase !== 'play' || clockT - ghostT < 0.3 || clockT % 2.5 < 0.15 || MX.carrier >= 0 || !!me && me.p.distanceToSquared(ball.p) < 100;
+}
 const hear = p => 1 / (1 + cam.position.distanceTo(p) / 70);
 function buttons() {
   // ce qui ne sert pas à conduire : croix, Share, Options
@@ -922,7 +943,8 @@ function update(dt) {
   if (!PAD.cross) G.skip = false; else if (G.phase !== 'replay') G.skip = true; // ne pas passer le ralenti avec un appui déjà tenu
   if (!G.paused) {
     if (G.phase === 'menu') ballM.position.copy(ball.p); else play(dt);
-    eV.crossVectors(ball.v, _b.set(0, 1, 0)); if (eV.lengthSq() > 1) eV.normalize(); rb.col[BALL_TRAIL].copy(WHITE); rb.add(BALL_TRAIL, ballM.position, eV, ball.r * 0.42, ballM.visible && G.phase === 'play' && ball.v.lengthSq() > 2500 ? 0.22 : 0, dt);
+    ghost();
+    eV.crossVectors(ball.v, _b.set(0, 1, 0)); if (eV.lengthSq() > 1) eV.normalize(); rb.col[BALL_TRAIL].copy(WHITE); rb.add(BALL_TRAIL, ballM.position, eV, ball.r * 0.42, ballM.visible && ballM.children[0]?.visible && G.phase === 'play' && ball.v.lengthSq() > 2500 ? 0.22 : 0, dt);
     W.view?.update(dt, clockT, G.cars, ball, ballM, fx, cam, G.phase !== 'replay' && !G.demo);
     fx.step(dt); rb.flush(); boom.step(dt, cam); showsStep(dt); if (G.phase === 'menu' && HERO.g) heroLive(dt); skids.u.now.value = clockT; W.glassU.hit.value.w += dt; W.stepPads(clockT, cam.position); W.ads.offset.x = clockT * 0.006;
   }
