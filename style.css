@@ -223,6 +223,8 @@ body:not([data-device=touch]) #fpsv{top:auto;bottom:4px}
 #again:disabled{filter:saturate(.3);opacity:.7;cursor:default}
 .foot{position:sticky;bottom:0;z-index:2;display:flex;gap:8px;align-items:stretch;margin-top:8px;background:rgb(12 19 29/.97);box-shadow:0 0 0 7px rgb(12 19 29/.97)}
 .foot .go{flex:1;margin:0;font-size:24px}.foot>button:not(.go){flex:none}
+/* la barre collée en bas ne doit pas recouvrir le choix que la manette ou le clavier vient d'amener à l'écran */
+.panel{scroll-padding-bottom:78px}.foot>*,.panel>[data-back]{scroll-margin-bottom:-78px}
 #pause .foot{flex-direction:column;gap:6px}#pause .foot .go{flex:none}
 body.paused #big,body.paused #feed,body.paused #chat{display:none}
 @media(orientation:portrait) and (max-width:700px){#train .panel>[data-back],#stats .panel>[data-back]{position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 7px rgb(12 19 29/.95)}}
