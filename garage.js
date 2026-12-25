@@ -33,6 +33,22 @@ function addXp(n) {
 // un choix encore verrouillé (ou inconnu) revient au premier de sa liste
 function lockedOut(set) {
   for (const [key, , table] of UNLOCKS) if (!(set[key] in table) || table[set[key]].lv > myLevel()) set[key] = Object.keys(table)[0];
+  if (!Object.hasOwn(GLOWS, set.glow) || GLOWS[set.glow].tier > bestEarned()) set.glow = 'aucune';
+  if (set.title && !earned().some(e => `${e[1]}:${e[0]}` === set.title)) set.title = '';
+}
+
+// ---------- lueurs de saison ----------
+// une lueur sous la voiture par rang, gagnée avec les récompenses du classé
+const GLOWS = {
+  aucune: { name: 'Aucune' }, bronze: { name: 'Bronze', tier: 0 }, argent: { name: 'Argent', tier: 1 }, or: { name: 'Or', tier: 2 }, platine: { name: 'Platine', tier: 3 },
+  diamant: { name: 'Diamant', tier: 4 }, maitre: { name: 'Maître', tier: 5 }, grand: { name: 'Grand maître', tier: 6 }, legende: { name: 'Légende', tier: 7 }
+};
+let UNDER_TEX = null;
+function underglow(key, box) {
+  const g = GLOWS[key]; if (!g || g.tier === undefined) return null;
+  UNDER_TEX = UNDER_TEX || canvasTex(128, 128, c => { const r = c.createRadialGradient(64, 64, 6, 64, 64, 62); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.6, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 128, 128); });
+  const m = new THREE.Mesh(topGeo('under', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ map: UNDER_TEX, color: lin(TIERS[g.tier], 1.5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  m.scale.set(box.w * 2.2, 1, box.l * 1.45); m.renderOrder = 2; return m;
 }
 
 // ---------- accessoires de toit ----------

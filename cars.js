@@ -418,7 +418,7 @@ function trimHulls(keep = 14) {
   }
 }
 function carMesh(type, team, look = {}) {
-  const { livery = 'uni', accent = 'ivoire', rim = 'cinq', finish = 'vernis', big = false, trail = 'flamme', topper = 'aucun', paint = null } = look;
+  const { livery = 'uni', accent = 'ivoire', rim = 'cinq', finish = 'vernis', big = false, trail = 'flamme', topper = 'aucun', paint = null, glow = 'aucune' } = look;
   const M = { ...sharedMats() }, B = BODY_CACHE[type] || (BODY_CACHE[type] = buildBody(type)), c = B.shape, G = new THREE.Group(), body = new THREE.Group(), acc = lin(ACCENTS[accent].c);
   const f = { vernis: [0.0, 0.42, 1, 0.04], metal: [0.72, 0.36, 1, 0.05], mat: [0.25, 0.55, 0.12, 0.5] }[finish];
   M.paint = new THREE.MeshPhysicalMaterial({ map: paintTex(c, paint ?? TEAMS[team].c, livery, accent, big), metalness: f[0], roughness: f[1], clearcoat: f[2], clearcoatRoughness: f[3], envMapIntensity: 1.15 });
@@ -455,7 +455,8 @@ function carMesh(type, team, look = {}) {
     j.h.position.set(x, y, -c.H - 0.2); body.add(j.o, j.c, j.h); j.o.visible = j.c.visible = j.h.visible = false; jets.push(j);
   }
   const top = buildTopper(topper, team, type, c, hull, paint); if (top) body.add(top);
-  root.userData = { wheels, flaps, jets, body, top, trail, glow: M.glow, open: 0, roll: 0, pitch: 0, lean: 0, vf: 0, lift: 0, sy: 0, sv: 0, vn: 0, air: false, own: [M.paint, M.glow], tex: M.paint.map };
+  const under = underglow(glow, box); if (under) { under.position.set(0, 0.06 - REST, box.ox); root.add(under); }
+  root.userData = { wheels, flaps, jets, body, top, trail, glow: M.glow, open: 0, roll: 0, pitch: 0, lean: 0, vf: 0, lift: 0, sy: 0, sv: 0, vn: 0, air: false, own: [M.paint, M.glow, ...(under ? [under.material] : [])], tex: M.paint.map };
   return root;
 }
 // flammes de nitro : panache ambre, cœur blanc bleuté à « diamants de choc » et halo à la tuyère

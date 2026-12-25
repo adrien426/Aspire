@@ -1,5 +1,5 @@
 'use strict';
-// Mode classé : un rang par jeu et dix matchs de placement. Les joueurs se trouvent sans serveur à nous : quelques files
+// Mode classé : un rang par jeu, des saisons d'un trimestre avec leurs récompenses, et dix matchs de placement. Les joueurs se trouvent sans serveur à nous : quelques files
 // d'attente portent un nom connu sur le service de présentation de PeerJS. Le premier arrivé en occupe une et attend, les
 // suivants l'y rejoignent ; si personne ne vient, le match se joue contre des bots du niveau du joueur.
 
@@ -14,12 +14,40 @@ const PLAYLISTS = {
 };
 const PLACEMENTS = 10, FILES = 4, WAIT = 25000, MORE = 8000; // matchs de placement, files par jeu, attentes en millisecondes
 const TIERS = ['#c98a52', '#c9d3de', '#ffc531', '#5fdccb', '#5aa9ff', '#b57bff', '#ff5a7a', '#ffffff'];
+const tierOf = mmr => Math.min(7, Math.floor(mmr / 200));
+
+// ---------- saisons ----------
+// Une saison par trimestre, à partir de l'automne 2026. À chaque saison les points reviennent doucement vers le départ, les
+// placements sont à refaire et les récompenses à regagner. Pour débloquer celle d'un rang : dix victoires classées à ce rang
+// ou plus haut, après avoir débloqué les précédentes.
+const SEASON_ONE = 2026 * 4 + 3; // année × 4 + trimestre de la première saison : octobre 2026
+const SEASON_NAMES = ['Hiver', 'Printemps', 'Été', 'Automne'], REWARD_WINS = 10;
+function season(now = new Date()) {
+  const q = Math.floor(now.getMonth() / 3), end = new Date(now.getFullYear(), q * 3 + 3, 1);
+  return { n: Math.max(1, now.getFullYear() * 4 + q - SEASON_ONE + 1), name: `${SEASON_NAMES[q]} ${now.getFullYear()}`, days: Math.max(1, Math.ceil((end - now) / 864e5)) };
+}
+// les récompenses gagnées, toutes saisons confondues : le plus haut rang débloqué (-1 : aucun)
+const earned = () => { const g = store.get('classe', {}).got; return Array.isArray(g) ? g.filter(e => Array.isArray(e) && e[1] >= 0 && e[1] < 8) : []; };
+const bestEarned = () => earned().reduce((t, e) => Math.max(t, e[1]), -1);
+// un titre est un « rang:saison » gagné
+const titleText = v => { const [t, s] = String(v).split(':').map(Number); return RANKS[t] ? `${RANKS[t]} · S${s}` : ''; };
 
 // ---------- rangs, gardés sur cet appareil ----------
 function classement() {
-  const d = store.get('classe', { online: true });
+  const d = store.get('classe', { online: true }), now = season().n;
   const start = PROF.m ? clamp(PROF.elo, 100, 1100) : 300; // l'ancien rang unique sert de point de départ
   for (const k in PLAYLISTS) { const e = d[k] || {}; d[k] = { mmr: clamp(Number.isFinite(e.mmr) ? e.mmr : start, 0, 2500), m: e.m | 0, w: e.w | 0, best: e.best | 0 }; }
+  d.rw = { level: clamp(d.rw?.level | 0, 0, 8), wins: clamp(d.rw?.wins | 0, 0, REWARD_WINS - 1) };
+  if (d.season !== now) {
+    // nouvelle saison : remise douce, placements à refaire (les joueurs d'avant les saisons gardent tout pour la première)
+    if (d.season) {
+      const placed = Object.keys(PLAYLISTS).filter(k => d[k].m >= PLACEMENTS);
+      d.last = placed.length ? { s: d.season, tier: Math.max(...placed.map(k => tierOf(d[k].best))) } : null;
+      for (const k in PLAYLISTS) d[k] = { mmr: Math.round(300 + (d[k].mmr - 300) * 0.6), m: 0, w: 0, best: 0 };
+      d.rw = { level: 0, wins: 0 }; d.fresh = true; delete d.pending;
+    }
+    d.season = now; store.set('classe', d);
+  }
   return d;
 }
 const rankName = r => r.m < PLACEMENTS ? `Placement ${r.m}/${PLACEMENTS}` : rank(r.mmr).name;
@@ -29,22 +57,36 @@ function rankedApply(pl, opp, win) {
   const d = classement(), r = d[pl], before = r.mmr, k = r.m < PLACEMENTS ? 96 - r.m * 6 : 32;
   const gain = Math.round(k * (win - 1 / (1 + 10 ** ((opp - r.mmr) / 400))));
   r.mmr = clamp(r.mmr + (win ? Math.max(1, gain) : Math.min(-1, gain)), 0, 2500); r.m++; r.w += +win; r.best = Math.max(r.best, r.mmr);
-  delete d.pending; store.set('classe', d); return { r, before };
+  // la récompense de saison avance avec chaque victoire au rang visé ou plus haut
+  let reward = null; const rw = d.rw;
+  if (win && rw.level < 8 && tierOf(r.mmr) >= rw.level && ++rw.wins >= REWARD_WINS) {
+    reward = rw.level; d.got = [...earned(), [d.season, rw.level]]; rw.level++; rw.wins = 0;
+  }
+  delete d.pending; store.set('classe', d); return { r, before, reward, rw, season: d.season };
 }
 // le match en cours est noté : s'il est quitté ou la page fermée, c'est une défaite
 function rankedBegin(R) { const d = classement(); d.pending = { pl: R.pl, opp: R.opp }; store.set('classe', d); }
 function rankedVoid() { const d = classement(); delete d.pending; store.set('classe', d); }
 function rankedForfeit() {
   const p = store.get('classe', {}).pending; if (!p || !Object.hasOwn(PLAYLISTS, p.pl)) return;
-  rankedApply(p.pl, +p.opp || 300, false); notice(`Match classé abandonné : une défaite est comptée en ${PLAYLISTS[p.pl].name}.`);
+  const { r, before } = rankedApply(p.pl, +p.opp || 300, false); notice(`Match classé abandonné : une défaite est comptée en ${PLAYLISTS[p.pl].name}.`);
+  remember({ mode: PLAYLISTS[p.pl].mode, size: PLAYLISTS[p.pl].size, win: false, kind: 'classé', pl: p.pl, d: r.mmr - before, note: 'abandon' });
 }
+// rend le texte de fin et l'écart de points
 function rankedEnd(R, win) {
-  const old = rankName(classement()[R.pl]), { r, before } = rankedApply(R.pl, R.opp, win), name = PLAYLISTS[R.pl].name;
-  if (r.m < PLACEMENTS) return `${name} : match de placement ${r.m} sur ${PLACEMENTS}.`;
-  const now = rank(r.mmr).name, D = r.mmr - before;
-  if (r.m === PLACEMENTS) return `${name}, placements terminés : ${now}, ${r.mmr} points.`;
-  return `${now !== old ? (D > 0 ? 'Promotion ! ' : 'Rétrogradation. ') : ''}${name} : ${now}, ${r.mmr} points (${D < 0 ? '−' : '+'}${Math.abs(D)}).`;
+  const old = rankName(classement()[R.pl]), { r, before, reward, rw, season: s } = rankedApply(R.pl, R.opp, win), name = PLAYLISTS[R.pl].name;
+  const prize = reward !== null ? ` Récompense débloquée : lueur ${RANKS[reward]} et titre « ${titleText(reward + ':' + s)} », au garage.` : win && rw.level < 8 && rw.wins ? ` Récompense ${RANKS[rw.level]} : ${rw.wins} victoires sur ${REWARD_WINS}.` : '';
+  const D = r.mmr - before, out = text => ({ text: text + prize, d: D });
+  if (r.m < PLACEMENTS) return out(`${name} : match de placement ${r.m} sur ${PLACEMENTS}.`);
+  const now = rank(r.mmr).name;
+  if (r.m === PLACEMENTS) return out(`${name}, placements terminés : ${now}, ${r.mmr} points.`);
+  return out(`${now !== old ? (D > 0 ? 'Promotion ! ' : 'Rétrogradation. ') : ''}${name} : ${now}, ${r.mmr} points (${D < 0 ? '−' : '+'}${Math.abs(D)}).`);
 }
+
+// ---------- historique ----------
+// les trente derniers matchs, classés ou non
+const history = () => { const L = store.get('hist', {}).list; return Array.isArray(L) ? L : []; };
+const remember = e => store.set('hist', { list: [{ at: Date.now(), ...e }, ...history()].slice(0, 30) });
 
 // ---------- bots ----------
 // réglages des bots pour un niveau donné, entre « facile », « normal » et « expert »
@@ -59,7 +101,10 @@ function botLevel(mmr) {
 // ---------- écrans ----------
 const SEARCH = { pl: null, since: 0, timer: 0, note: '' };
 function drawRanked() {
-  const d = classement();
+  const d = classement(), S = season(), rw = d.rw, next = rw.level < 8 ? rw.level : -1;
+  if (d.fresh) { delete d.fresh; store.set('classe', d); notice(`Nouvelle saison : tes points ont été rapprochés du départ et les placements sont à refaire.`, 8000); }
+  $('season').innerHTML = `<p><b>Saison ${S.n} · ${S.name}</b><span>encore ${S.days} jour${S.days > 1 ? 's' : ''}${d.last ? ` · saison ${d.last.s} : ${RANKS[d.last.tier]}` : ''}</span></p>`
+    + (next < 0 ? '<p>Toutes les récompenses de la saison sont gagnées.</p>' : `<p><i class="badge" style="--c:${TIERS[next]}"></i><span>Récompense ${RANKS[next]} : ${rw.wins} victoires sur ${REWARD_WINS}${next ? ` à ce rang ou plus haut` : ''}</span></p><div class="bar"><i style="width:${rw.wins / REWARD_WINS * 100}%;background:${TIERS[next]}"></i></div>`);
   $('queues').innerHTML = Object.entries(PLAYLISTS).map(([k, p]) => `<button data-queue="${k}">${badge(d[k])}<b>${p.name} <small>${p.note}</small></b><em>${rankName(d[k])}${d[k].m < PLACEMENTS ? '' : ` · ${d[k].mmr}`}</em></button>`).join('');
   $('rkOnline').checked = d.online !== false;
 }

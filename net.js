@@ -20,7 +20,7 @@ const NEUTRAL = packIn(noInput());
 // tout ce qui vient d'un autre appareil est vérifié avant usage
 const cleanName = s => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim();
 const known = (k, o, d) => typeof k === 'string' && Object.hasOwn(o, k) ? k : d;
-const cleanLook = l => ({ car: known(l?.car, CHASSIS, 'cetoine'), livery: known(l?.livery, LIVERY, 'course'), accent: known(l?.accent, ACCENTS, 'ivoire'), rim: known(l?.rim, RIMS, 'cinq'), finish: known(l?.finish, FINISH, 'metal'), trail: known(l?.trail, TRAILS, 'flamme'), topper: known(l?.topper, TOPPERS, 'aucun'), boom: known(l?.boom, BOOMS, 'eclats') });
+const cleanLook = l => ({ car: known(l?.car, CHASSIS, 'cetoine'), livery: known(l?.livery, LIVERY, 'course'), accent: known(l?.accent, ACCENTS, 'ivoire'), rim: known(l?.rim, RIMS, 'cinq'), finish: known(l?.finish, FINISH, 'metal'), trail: known(l?.trail, TRAILS, 'flamme'), topper: known(l?.topper, TOPPERS, 'aucun'), boom: known(l?.boom, BOOMS, 'eclats'), glow: known(l?.glow, GLOWS, 'aucune'), title: /^[0-7]:[1-9]\d{0,2}$/.test(l?.title) ? l.title : '' });
 const cleanDz = v => clamp(+v || 0.5, 0.2, 0.9);
 function cleanCfg(c) {
   const out = { mode: known(c?.mode, MODES, 'foot'), size: ['1', '2', '3', '4'].includes(c?.size) ? c.size : '2', bots: c?.bots === '0' ? '0' : '1', level: known(c?.level, LEVELS, 'normal'), time: ['2', '3', '5', '10', '0'].includes(c?.time) ? c.time : '5', rounds: ['1', '3', '5'].includes(c?.rounds) ? c.rounds : '3', mood: known(c?.mood, SKIES, 'jour') };
@@ -92,7 +92,7 @@ function netLost(text, left) {
   if (pl && G.phase === 'end') return netLeave();    // match classé terminé : rien à signaler
   if (pl && G.ranked) {
     // un adversaire qui s'en va en plein match offre la victoire ; une coupure n'est comptée pour personne
-    if (left && G.cars.some(c => c.pid === 0 && c.team !== me.team)) text = `L’adversaire est parti : victoire. ${rankedEnd(G.ranked, true)}`; else { rankedVoid(); text += ' Match annulé, ton rang ne change pas.'; }
+    if (left && G.cars.some(c => c.pid === 0 && c.team !== me.team)) { const res = rankedEnd(G.ranked, true); remember({ mode: AR.mode, size: G.cars.length / 2, win: true, kind: 'classé', pl: G.ranked.pl, d: res.d, note: 'abandon adverse' }); text = `L’adversaire est parti : victoire. ${res.text}`; } else { rankedVoid(); text += ' Match annulé, ton rang ne change pas.'; }
     netLeave(); menu(); show('ranked'); return notice(text);
   }
   netLeave(); menu(); netOpen(''); netMsg(text);
@@ -186,7 +186,7 @@ function netDress(c, r) {
   if (Object.keys(look).some(k => c.look[k] !== look[k])) { scene.remove(c.mesh); freeCar(c.mesh); c.type = look.car; c.box = CHASSIS[c.type]; c.mesh = dress(c, look); scene.add(c.mesh); }
   c.look = look;
   if (c.tag) { scene.remove(c.tag); c.tag.material.map.dispose(); c.tag.material.dispose(); }
-  c.tag = c.human ? null : nameTag(c.name, c.team, c.solo?.css);
+  c.tag = c.human ? null : nameTag(c.name, c.team, c.solo?.css, c.look.title);
 }
 
 // ---------- hôte : le match ----------
