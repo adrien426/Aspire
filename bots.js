@@ -53,7 +53,33 @@ function strike(k, x, z, out) {
 }
 
 function botThink(car, cars, ball, level, dt, kickoff) {
-  const L = typeof level === 'string' ? LEVELS[level] : level, i = car.in, b = car.ai || (car.ai = { t: 0, seq: 0, ex: 0, wait: 0, nap: 0, late: 0, tgt: new V3(), kx: (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 1.8), kd: Math.random() * 0.16, lob: -1, look: 0, dash: 0 });
+  const L = typeof level === 'string' ? LEVELS[level] : level;
+  botDrive(car, cars, ball, L, dt, kickoff);
+  botPower(car, cars, ball, L, dt);
+}
+// pouvoirs : le bot laisse passer un instant après l'avoir reçu, puis guette la bonne occasion
+function botPower(car, cars, ball, L, dt) {
+  const i = car.in, b = car.ai; i.use = false;
+  if (!b) return;
+  if (!car.pw || car.dead > 0) { b.pwd = 0.4 + Math.random() * 1.4 + L.lag * 4; b.held = 0; return; }
+  b.held = (b.held || 0) + dt;
+  if ((b.pwd -= dt) > 0 || car.prevUse) return; // prevUse : relâcher avant de rappuyer
+  const side = Math.sign(homeZ(car)), d = car.p.distanceTo(ball.p), ahead = _bs.copy(ball.p).sub(car.p).dot(car.f) > 0, danger = PRED.goal === side, theirs = (car.p.z - ball.p.z) * side > 0; // ballon entre moi et leur but
+  switch (POWERS[car.pw].id) {
+    case 'aimant': i.use = d < 34 && d > 6 && (theirs || danger); break;
+    case 'givre': i.use = d < 85 && danger && PRED.at < 2.2; break;
+    case 'miel': i.use = d < 14 && ahead && theirs; break;
+    case 'gelee': i.use = d < 28 && ahead; break;
+    case 'essaim': i.use = cars.some(o => o.team !== car.team && o.dead <= 0 && o.p.distanceTo(car.p) < 55 && o.p.distanceTo(ball.p) < d + 8); break;
+    case 'criquet': i.use = d > 14 && d < 65 && ball.p.y > 6 && theirs; break;
+    case 'rempart': i.use = danger && PRED.at > 0.3 && PRED.at < 3; break;
+    case 'rafale': i.use = d < 75 && (danger || Math.abs(ball.p.z + side * AR.L) < 100 && theirs); break;
+  }
+  if (b.held > 15) i.use = true; // à force d'attendre, il finit par s'en servir
+  if (i.use) b.pwd = 0.8; // raté : il retentera un peu plus tard
+}
+function botDrive(car, cars, ball, L, dt, kickoff) {
+  const i = car.in, b = car.ai || (car.ai = { t: 0, seq: 0, ex: 0, wait: 0, nap: 0, late: 0, tgt: new V3(), kx: (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 1.8), kd: Math.random() * 0.16, lob: -1, look: 0, dash: 0 });
   if (AR.hoop && tryLob(car, ball, L, b, dt)) return;
   if (b.dash > 0) return dashFlip(car, b, dt);
   if (car.grounded && !(b.air > 0) && b.wait > 0) { b.wait -= dt; i.jump = false; return; } // temps de réaction : la dernière commande continue
@@ -67,6 +93,7 @@ function botThink(car, cars, ball, level, dt, kickoff) {
   b.seq = 0;
   if (b.nap > 0 && !kickoff) { b.nap -= step; i.thr = car.v.length() < 15 ? 0.6 : 0; return; }
 
+  if (AR.mode === 'chercheur' && seekDrive(car, cars, ball, L, b)) return;
   const hz = homeZ(car), side = Math.sign(hz), near = PRED.pts[8], danger = PRED.goal === side;
   // rôle : le premier à pouvoir jouer le ballon attaque, le suivant soutient, le dernier couvre
   const time = c => eta(c, near, ball, 1, c.boost > 15) + ((c.p.z - near.z) * side < 0 ? 0.7 : 0) + (c.dead > 0 ? 9 : 0);
@@ -84,8 +111,8 @@ function botThink(car, cars, ball, level, dt, kickoff) {
   }
 
   const fast = car.boost > 14 && (b.go || (L.plan > 0 && (danger || kickoff))), last = danger ? Math.max(2, Math.floor(PRED.at / PRED.dt)) : PRED.n - 1;
-  const goalZ = AR.hoop ? -Math.sign(hz) * AR.hoop.z : -hz; // au basket, on vise le panier
-  const gx = clamp(b.ex, -AR.GW - 10, AR.GW + 10), guard = danger || (near.z - hz) * -side < 48;
+  const goalZ = AR.hoop ? -Math.sign(hz) * AR.hoop.z : AR.tiles ? -side * 90 : -hz; // au basket, on vise le panier ; sur les alvéoles, le sol d'en face
+  const gx = AR.tiles ? clamp(b.ex * 3, -70, 70) : clamp(b.ex, -AR.GW - 10, AR.GW + 10), guard = danger || (near.z - hz) * -side < 48;
   const goalward = (k, out) => { const q = PRED.pts[k]; return guard ? strike(k, q.x + (q.x > 0 ? 70 : -70), q.z - side * 65, out) : strike(k, gx, goalZ, out); };
   if (!kickoff && !danger && L.plan) {
     // l'adversaire sera là bien avant : se replacer entre le ballon et le but plutôt que de se jeter
@@ -135,6 +162,32 @@ function botThink(car, cars, ball, level, dt, kickoff) {
   // saut puis pirouette au bon moment
   const now = _bt.copy(ball.p).sub(car.p), close = now.length(), rel = _bm.copy(ball.v).sub(car.v), rate = Math.max(1, -rel.dot(now) / close), ttc = (close - ball.r - 2.4) / rate, miss = Math.abs(now.x * rel.z - now.z * rel.x) / (Math.hypot(rel.x, rel.z) || 1);
   if (!shoot && (b.hop || kickoff && L.plan > 0) && miss < 3.2 && ttc < b.tt && now.setY(0).normalize().dot(car.f) > 0.8 && (line > 0.6 || danger || kickoff) && car.v.length() > 17 && car.n.y > 0.9 && ball.p.y < 10) { b.seq = 0.001; i.jump = true; b.wait = 0; }
+}
+// ballon chercheur : inutile de lui courir après, il revient tout seul. On monte la garde, et on se met en travers quand il arrive.
+function seekDrive(car, cars, ball, L, b) {
+  const hz = homeZ(car), side = Math.sign(hz), mates = cars.filter(c => c.team === car.team && c.dead <= 0), place = mates.indexOf(car);
+  // à l'engagement, seul le plus proche va au ballon
+  if (!MX.seek) return car !== mates.reduce((a, c) => c.p.distanceToSquared(ball.p) < a.p.distanceToSquared(ball.p) ? c : a) && guardGoal(car, ball, L, b, mates.length, place);
+  if (MX.seek !== side) return guardGoal(car, ball, L, b, mates.length, place);
+  for (let n = 1; n < PRED.n; n += 2) {
+    const q = PRED.pts[n], t = n * PRED.dt;
+    if (q.y > ball.r + 5 || (q.z - hz) * -side < 2 || eta(car, q, ball, L.speed, car.boost > 5) > t + 0.12) continue;
+    go(car, _bg.set(q.x, 0, q.z), L, b, true);
+    if (Math.hypot(q.x - car.p.x, q.z - car.p.z) < 5) car.in.thr = 0; // déjà placé : attendre
+    if (t < 0.32 && q.y > ball.r + 1.4 && car.grounded && close2(car, ball, 26) && Math.random() < 0.3 + L.jump * 0.7) { car.in.jump = true; b.seq = 0.001; b.wait = 0; }
+    return true;
+  }
+  return guardGoal(car, ball, L, b, mates.length, place);
+}
+// en éventail devant la cage, tournés vers le jeu
+function guardGoal(car, ball, L, b, count, place) {
+  const hz = homeZ(car), side = Math.sign(hz), spread = count > 1 ? place / (count - 1) - 0.5 : 0;
+  _bg.set(clamp(ball.p.x * 0.3, -14, 14) + spread * 34, 0, hz - side * (14 + (place % 2) * 12));
+  const far = Math.hypot(_bg.x - car.p.x, _bg.z - car.p.z);
+  if (far > 9) go(car, _bg, L, b, far > 60);
+  // sur place : petits mouvements pour se tourner vers le ballon
+  else { const to = _bt.copy(ball.p).sub(car.p).setY(0).normalize(), a = Math.atan2(-to.dot(car.x), to.dot(car.f)); car.in.thr = Math.abs(a) > 0.5 ? 0.35 : 0; car.in.sx = clamp(a * 2, -1, 1); }
+  return true;
 }
 const close2 = (car, ball, d) => (ball.p.x - car.p.x) ** 2 + (ball.p.z - car.p.z) ** 2 < d * d;
 function jumpSeq(car, b, ball, dt) {

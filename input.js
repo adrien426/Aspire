@@ -1,15 +1,17 @@
 'use strict';
 // Manette tactile, clavier et vraie manette : tout aboutit au même état PAD.
-const PAD = { x: 0, y: 0, lx: 0, ly: 0, cross: 0, circle: 0, square: 0, tri: 0, l1: 0, r1: 0, l2: 0, r2: 0, r3: 0, opt: 0, share: 0, up: 0, down: 0, left: 0, right: 0 };
+const PAD = { x: 0, y: 0, lx: 0, ly: 0, cross: 0, circle: 0, square: 0, tri: 0, l1: 0, r1: 0, l2: 0, r2: 0, r3: 0, l3: 0, opt: 0, share: 0, up: 0, down: 0, left: 0, right: 0 };
 const PADSRC = { touch: { ...PAD }, keys: { ...PAD }, gp: { ...PAD } };
 // boutons réassignables : action → [nom, bouton d'origine, petit texte sur le bouton tactile]
-const ACTIONS = { jump: ['Saut', 'cross', 'saut'], boost: ['Boost', 'circle', 'boost'], slide: ['Glisse', 'square', 'glisse'], cam: ['Caméra ballon', 'tri', 'caméra'], rollL: ['Tonneau à gauche', 'l1', 'tonneau'], rollR: ['Tonneau à droite', 'r1', 'tonneau'], gas: ['Accélérer', 'r2', 'gaz'], brake: ['Freiner et reculer', 'l2', 'frein'], rear: ['Regarder derrière', 'r3', 'arrière'] };
-const BUTTONS = { cross: '✕ Croix', circle: '○ Rond', square: '□ Carré', tri: '△ Triangle', l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', r3: 'R3 (stick droit)' };
+const ACTIONS = { jump: ['Saut', 'cross', 'saut'], boost: ['Boost', 'circle', 'boost'], slide: ['Glisse', 'square', 'glisse'], cam: ['Caméra ballon', 'tri', 'caméra'], rollL: ['Tonneau à gauche', 'l1', 'tonneau'], rollR: ['Tonneau à droite', 'r1', 'tonneau'], gas: ['Accélérer', 'r2', 'gaz'], brake: ['Freiner et reculer', 'l2', 'frein'], rear: ['Regarder derrière', 'r3', 'arrière'], item: ['Pouvoir', 'l3', 'pouvoir'] };
+const BUTTONS = { cross: '✕ Croix', circle: '○ Rond', square: '□ Carré', tri: '△ Triangle', l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', r3: 'R3 (stick droit)', l3: 'L3 (stick gauche)' };
 const DEFBIND = Object.fromEntries(Object.entries(ACTIONS).map(([a, v]) => [a, v[1]]));
 // chaque bouton a une action et une seule ; sinon on reprend la disposition d'origine
 function cleanBind(b) {
   const out = {}, used = new Set();
   for (const a in ACTIONS) { const k = b?.[a]; if (Object.hasOwn(BUTTONS, k) && !used.has(k)) { out[a] = k; used.add(k); } }
+  // une action ajoutée depuis (le pouvoir) prend son bouton d'origine, ou le premier libre : les réglages du joueur restent
+  for (const a in ACTIONS) if (!out[a] && b?.[a] === undefined) { const k = used.has(DEFBIND[a]) ? Object.keys(BUTTONS).find(q => !used.has(q)) : DEFBIND[a]; if (k) { out[a] = k; used.add(k); } }
   return used.size === Object.keys(ACTIONS).length ? out : { ...DEFBIND };
 }
 // à la manette et au tactile, chaque action lit le bouton choisi ; le clavier garde ses touches, le tutoriel aussi
@@ -27,7 +29,7 @@ document.body.dataset.device = device;
   const btns = [...pad.querySelectorAll('[data-b]')], T = PADSRC.touch, ptr = new Map(); let boxes = [], cross = null;
   const mid = e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, hw: r.width / 2, hh: r.height / 2 }; };
   const measure = () => {
-    boxes = btns.filter(e => e.getClientRects().length).map(e => ({ e, k: e.dataset.b, ...mid(e), round: e.classList.contains('face'), dp: e.classList.contains('dp'), slim: e.classList.contains('sh') }));
+    boxes = btns.filter(e => e.getClientRects().length).map(e => ({ e, k: e.dataset.b, ...mid(e), round: e.classList.contains('face'), dp: e.classList.contains('dp'), slim: e.classList.contains('sh'), tight: e.classList.contains('pw') }));
     cross = dpad.getClientRects().length ? mid(dpad) : null;
   };
   // croix directionnelle : une seule direction à la fois, celle de la branche sous le doigt
@@ -38,7 +40,7 @@ document.body.dataset.device = device;
     return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
   };
   const inside = (b, x, y) => b.dp ? way(x, y) === b.k
-    : b.round ? Math.hypot(x - b.x, y - b.y) < b.hw * 1.46 // les zones se chevauchent : un pouce entre rond et croix presse les deux
+    : b.round ? Math.hypot(x - b.x, y - b.y) < b.hw * (b.tight ? 1.12 : 1.46) // les zones se chevauchent : un pouce entre rond et croix presse les deux ; celle du pouvoir reste serrée
       : Math.abs(x - b.x) < b.hw + 8 && Math.abs(y - b.y) < b.hh + (b.slim ? 2 : 8);
   const update = () => {
     const now = {}; // L1 et R1 peuvent exister en double (en haut et près du pouce) : l'un ou l'autre suffit
@@ -90,7 +92,7 @@ document.body.dataset.device = device;
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { m = null; PADSRC.keys.lx = PADSRC.keys.ly = 0; });
 }
 
-const KEYMAP = { Space: 'cross', ShiftLeft: 'circle', ShiftRight: 'circle', ControlLeft: 'square', KeyC: 'tri', KeyQ: 'l1', KeyE: 'r1', KeyV: 'r3', Tab: 'share', Digit1: 'up', Digit2: 'left', Digit3: 'right', Digit4: 'down' };
+const KEYMAP = { Space: 'cross', ShiftLeft: 'circle', ShiftRight: 'circle', ControlLeft: 'square', KeyC: 'tri', KeyQ: 'l1', KeyE: 'r1', KeyV: 'r3', KeyF: 'l3', Tab: 'share', Digit1: 'up', Digit2: 'left', Digit3: 'right', Digit4: 'down' };
 const held = new Set();
 const keyState = () => {
   const K = PADSRC.keys, h = c => held.has(c); for (const k in K) if (k !== 'lx' && k !== 'ly') K[k] = 0;
@@ -117,7 +119,7 @@ function pollPads() {
     const b = n => g.buttons[n]?.value || +(g.buttons[n]?.pressed || 0), dz = v => Math.abs(v) < 0.14 ? 0 : v;
     P.x = dz(g.axes[0] || 0); P.y = -dz(g.axes[1] || 0);
     P.lx = dz(g.axes[2] || 0); P.ly = -dz(g.axes[3] || 0);
-    ['cross', 'circle', 'square', 'tri', 'l1', 'r1', 'l2', 'r2', 'share', 'opt'].forEach((k, n) => P[k] = b(n)); P.r3 = b(11); ['up', 'down', 'left', 'right'].forEach((k, n) => P[k] = b(12 + n));
+    ['cross', 'circle', 'square', 'tri', 'l1', 'r1', 'l2', 'r2', 'share', 'opt'].forEach((k, n) => P[k] = b(n)); P.r3 = b(11); P.l3 = b(10); ['up', 'down', 'left', 'right'].forEach((k, n) => P[k] = b(12 + n));
     if (Object.values(P).some(v => Math.abs(v) > 0.3)) setDevice('gp');
     const hit = k => P[k] > 0.5 && !(gpPrev[k] > 0.5);
     if (hit('opt')) window.onOptions?.();

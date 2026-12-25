@@ -3,18 +3,18 @@
 // présenter les appareils), puis tout passe directement d'un appareil à l'autre (WebRTC).
 // L'hôte fait tourner le match. Chaque invité envoie ses commandes datées, prédit l'action et se recale sur les photos de l'hôte.
 
-const NET_V = 5; // à augmenter dès que les messages ou la physique changent
+const NET_V = 6; // à augmenter dès que les messages ou la physique changent
 const PEERJS = ['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js', 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu'];
 const ROOM = 'scarabolide-v1-', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PHASES = ['count', 'play', 'goal', 'replay', 'end'];
 // état d'une voiture qui voyage dans une photo, en plus de sa position et de sa vitesse
-const CAR_BITS = ['grounded', 'canDodge', 'jumped', 'holding', 'touching', 'boosting', 'fast', 'prevJump', 'prevBoost', 'freed'];
+const CAR_BITS = ['grounded', 'canDodge', 'jumped', 'holding', 'touching', 'boosting', 'fast', 'prevJump', 'prevBoost', 'freed', 'prevUse'];
 const CAR_TIMES = ['jt', 'dt', 'spun', 'jend', 'ps', 'bt', 'bumpT', 'fastT', 'air', 'rate', 'stuck', 'low', 'lastHit', 'steer', 'dx', 'dy', 'dead', 'push', 'ry', 'rz', 'ax', 'ay', 'az'];
 const STATS = ['but', 'passe', 'arret', 'tir', 'demo', 'touche', 'pts'];
 
-// commandes d'un pas sur 32 bits : gaz, volant, nez, puis saut, boost, glisse et tonneau
-const packIn = i => ((Math.round(i.thr * 127) + 128) | (Math.round(i.sx * 127) + 128) << 8 | (Math.round(i.sy * 127) + 128) << 16 | (!!i.jump | !!i.boost << 1 | !!i.slide << 2 | (i.roll + 1) << 3) << 24) >>> 0;
-const unpackIn = (n, i) => { const b = n >>> 24; i.thr = ((n & 255) - 128) / 127; i.sx = ((n >>> 8 & 255) - 128) / 127; i.sy = ((n >>> 16 & 255) - 128) / 127; i.jump = !!(b & 1); i.boost = !!(b & 2); i.slide = !!(b & 4); i.roll = clamp((b >> 3 & 3) - 1, -1, 1); return i; };
+// commandes d'un pas sur 32 bits : gaz, volant, nez, puis saut, boost, glisse, tonneau et pouvoir
+const packIn = i => ((Math.round(i.thr * 127) + 128) | (Math.round(i.sx * 127) + 128) << 8 | (Math.round(i.sy * 127) + 128) << 16 | (!!i.jump | !!i.boost << 1 | !!i.slide << 2 | (i.roll + 1) << 3 | !!i.use << 5) << 24) >>> 0;
+const unpackIn = (n, i) => { const b = n >>> 24; i.thr = ((n & 255) - 128) / 127; i.sx = ((n >>> 8 & 255) - 128) / 127; i.sy = ((n >>> 16 & 255) - 128) / 127; i.jump = !!(b & 1); i.boost = !!(b & 2); i.slide = !!(b & 4); i.roll = clamp((b >> 3 & 3) - 1, -1, 1); i.use = !!(b & 32); return i; };
 const NEUTRAL = packIn(noInput());
 
 // tout ce qui vient d'un autre appareil est vérifié avant usage
@@ -23,13 +23,13 @@ const known = (k, o, d) => typeof k === 'string' && Object.hasOwn(o, k) ? k : d;
 const cleanLook = l => ({ car: known(l?.car, CHASSIS, 'cetoine'), livery: known(l?.livery, LIVERY, 'course'), accent: known(l?.accent, ACCENTS, 'ivoire'), rim: known(l?.rim, RIMS, 'cinq'), finish: known(l?.finish, FINISH, 'metal') });
 const cleanDz = v => clamp(+v || 0.5, 0.2, 0.9);
 function cleanCfg(c) {
-  const out = { mode: known(c?.mode, MODES, 'foot'), size: ['1', '2', '3'].includes(c?.size) ? c.size : '2', bots: c?.bots === '0' ? '0' : '1', level: known(c?.level, LEVELS, 'normal'), time: ['2', '3', '5', '10', '0'].includes(c?.time) ? c.time : '5', mood: known(c?.mood, SKIES, 'jour') };
+  const out = { mode: known(c?.mode, MODES, 'foot'), size: ['1', '2', '3', '4'].includes(c?.size) ? c.size : '2', bots: c?.bots === '0' ? '0' : '1', level: known(c?.level, LEVELS, 'normal'), time: ['2', '3', '5', '10', '0'].includes(c?.time) ? c.time : '5', mood: known(c?.mood, SKIES, 'jour') };
   for (const [k, [, opts]] of Object.entries(MUT)) out[k] = opts.some(o => o[0] === c?.[k]) ? c[k] : RULES[k];
   // match classé : le jeu concerné et le niveau moyen de chaque équipe
   if (Object.hasOwn(PLAYLISTS, c?.ranked)) Object.assign(out, { ranked: c.ranked, mmr: [0, 1].map(t => clamp(Math.round(+c.mmr?.[t]) || 300, 0, 2500)) });
   return out;
 }
-const cleanRoster = L => (Array.isArray(L) ? L : []).slice(0, 6).map((r, i) => ({ team: r?.team === 1 ? 1 : 0, pid: Number.isInteger(r?.pid) ? r.pid : null, name: cleanName(r?.name) || 'Joueur ' + (i + 1), dz: cleanDz(r?.dz), ...cleanLook(r) }));
+const cleanRoster = L => (Array.isArray(L) ? L : []).slice(0, 8).map((r, i) => ({ team: r?.team === 1 ? 1 : 0, pid: Number.isInteger(r?.pid) ? r.pid : null, name: cleanName(r?.name) || 'Joueur ' + (i + 1), dz: cleanDz(r?.dz), ...cleanLook(r) }));
 
 const NET = {
   role: null, peer: null, conn: null, code: '', id: 0, players: [], room: null, cfg: null, match: null, playing: false, attempt: 0,
@@ -131,7 +131,7 @@ function netAdmit(conn, h) {
   const no = why => { conn.send(['no', why]); setTimeout(() => conn.close(), 800); return null; };
   if (h?.v !== NET_V) return no('version');
   const R = NET.ranked && PLAYLISTS[NET.ranked];
-  if (R ? h.ranked !== NET.ranked || NET.playing || NET.players.length >= 2 * R.size : h.ranked || NET.players.length >= 6) return no('full');
+  if (R ? h.ranked !== NET.ranked || NET.playing || NET.players.length >= 2 * R.size : h.ranked || NET.players.length >= 8) return no('full');
   let id = 1; while (NET.players.some(q => q.id === id)) id++;
   let name = cleanName(h.name) || 'Joueur ' + id; if (NET.players.some(q => q.name === name)) name = name.slice(0, 11) + ' ' + (id + 1);
   const count = t => NET.players.filter(q => q.team === t).length, team = count(0) <= count(1) ? 0 : 1;
@@ -155,7 +155,7 @@ function netFromGuest(p, m) {
 }
 function netTeam(p, t) {
   if (NET.playing || NET.ranked || p.team === t) return;
-  const n = NET.players.filter(q => q.team === t).length; if (n >= 3) return;
+  const n = NET.players.filter(q => q.team === t).length; if (n >= 4) return;
   p.team = t; if (n + 1 > +NET.cfg.size) NET.cfg.size = String(n + 1); netLobby();
 }
 function netAll(m, except) { for (const p of NET.players) if (p !== except && p.conn?.open) p.conn.send(m); }
@@ -246,7 +246,7 @@ function netDrive(c) {
   if (p.ticks[NET.tick & 511] === NET.tick) p.last = p.ins[NET.tick & 511]; else if (NET.tick - p.newest > 60) p.last = NEUTRAL; // une demi-seconde sans rien : on lâche tout
   unpackIn(p.last, c.in); return true;
 }
-const SNAP = new DataView(new ArrayBuffer(1024));
+const SNAP = new DataView(new ArrayBuffer(2048));
 function netSnap() {
   NET.sent = NET.tick;
   const d = SNAP; let o = 0;
@@ -262,6 +262,7 @@ function netSnap() {
   }
   vec(ball.p); vec(ball.v); vec(ball.w); quat(ball.q);
   for (const p of PADS) u8(clamp(Math.ceil(p.t * 20), 0, 255));
+  o = modeWrite(d, o, G.cars);
   for (const p of NET.players) {
     const dc = p.conn?.rt; if (!dc || dc.readyState !== 'open' || dc.bufferedAmount > 32768) continue;
     // avance des commandes de cet invité sur l'horloge de l'hôte, pour qu'il règle la sienne (rien s'il n'arrive plus rien)
@@ -308,7 +309,7 @@ function netFromHost(m) {
   if (type === 'hi') { NET.id = a | 0; netMsg(''); NET.answer?.(true); if (NET.ranked) return; show('room'); try { history.replaceState(null, '', '?salon=' + NET.code); } catch { /* page ouverte depuis un fichier */ } }
   else if (type === 'no') { if (NET.answer) NET.answer(false); else netLost(a === 'version' ? 'Ton jeu et celui de l’hôte n’ont pas la même version : rechargez la page tous les deux.' : 'Ce salon est complet.'); }
   else if (type === 'bye') netLost('L’hôte a fermé le salon.', true);
-  else if (type === 'lobby') { NET.room = { players: (Array.isArray(a?.players) ? a.players : []).slice(0, 6).map(p => ({ id: p?.id | 0, team: p?.team === 1 ? 1 : 0, name: cleanName(p?.name) })), cfg: cleanCfg(a?.cfg), playing: !!a?.playing, code: NET.code }; if (NET.ranked) drawSearch(); else drawRoom(); }
+  else if (type === 'lobby') { NET.room = { players: (Array.isArray(a?.players) ? a.players : []).slice(0, 8).map(p => ({ id: p?.id | 0, team: p?.team === 1 ? 1 : 0, name: cleanName(p?.name) })), cfg: cleanCfg(a?.cfg), playing: !!a?.playing, code: NET.code }; if (NET.ranked) drawSearch(); else drawRoom(); }
   else if (type === 'start') {
     const roster = cleanRoster(a?.roster); if (!roster.some(r => r.pid === NET.id)) return;
     if (NET.ranked) rankedStop();
@@ -333,6 +334,7 @@ function netFromHost(m) {
   else if (type === 'say') { const c = car(a), s = Object.hasOwn(CHAT, b) && CHAT[b][m[3] | 0]; if (c && s) line('chat', [[1, c.name + ' : '], [0, s]], 2200); }
   else if (type === 'chat') { const c = car(a), s = Object.hasOwn(QUICK, b) && Object.hasOwn(QUICK[b][1], m[3]) && QUICK[b][1][m[3]]; if (c && s) line('chat', [[1, c.name + ' : '], [0, s]], 2600); }
   else if (type === 'extra') toast('Prolongation : le prochain but gagne', 3500);
+  else if (type === 'mode') { const x = m[2] | 0, y = m[3] | 0; if (typeof a === 'string' && (a !== 'got' && a !== 'use' || POWERS[y])) modeFx([a, x, y]); }
   else if (type === 'skips') NET.skips = [a | 0, b | 0];
   else if (type === 'end') {
     G.score[0] = a?.[0] | 0; G.score[1] = a?.[1] | 0; netSetStats(b); G.cars.forEach((c, i) => { c.mvp = i === m[3]; });
@@ -395,6 +397,10 @@ function netWorld(t, live, fresh) {
   for (const c of G.cars) {
     if (c.dead > 0) { c.dead = Math.max(0.001, c.dead - STEP); continue; }
     unpackIn(c === me ? NET.histT[t & 511] === t ? NET.hist[t & 511] : NEUTRAL : c.netIn, c.in);
+  }
+  modePre(G.cars, ball, STEP);
+  for (const c of G.cars) {
+    if (c.dead > 0) continue;
     c.step(STEP, false);
     if (fresh && c === me) rollTrick(c, STEP);
     boostRule(c, STEP);
@@ -403,11 +409,19 @@ function netWorld(t, live, fresh) {
   }
   for (const p of PADS) if (p.t > 0) p.t -= STEP;
   for (let a = 0; a < G.cars.length; a++) for (let b = a + 1; b < G.cars.length; b++) hitCars(G.cars[a], G.cars[b]);
-  if (!live) return;
-  if (t === NET.startTick && AR.hoop) ball.v.y = TOSS; // entre-deux, comme chez l'hôte
-  ball.step(STEP);
-  if (fresh && ball.impact > 8) bounceFx();
-  for (const c of G.cars) { const s = hitBall(c, ball); if (s > 0 && fresh && t - (c.fxAt || 0) > 12) { c.fxAt = t; hitFx(c, s); } }
+  if (live) {
+    if (t === NET.startTick && (AR.hoop || AR.tiles)) ball.v.y = TOSS; // entre-deux, comme chez l'hôte
+    MX.off = !!G.timed && !G.over && G.clock <= 0;
+    modeBall(G.cars, ball, STEP);
+    if (fresh && ball.impact > 8) bounceFx();
+    for (let k = 0; k < G.cars.length; k++) {
+      if (!modeHits(k)) continue;
+      const c = G.cars[k], s = hitBall(c, ball); if (s <= 0) continue;
+      modeTouch(G.cars, c, ball, s);
+      if (fresh && t - (c.fxAt || 0) > 12) { c.fxAt = t; hitFx(c, s); }
+    }
+  }
+  MX.ev.length = 0; // les annonces des modes viennent de l'hôte
 }
 // horloge : l'invité avance un peu plus vite ou plus lentement pour que ses commandes arrivent juste avant que l'hôte en ait besoin
 function netSync(margin, tick) {
@@ -429,7 +443,7 @@ function netApply(buf) {
   const u8 = () => d.getUint8(o++), i16 = () => { const v = d.getInt16(o); o += 2; return v; }, u32 = () => { const v = d.getUint32(o); o += 4; return v; }, f32 = () => { const v = d.getFloat32(o); o += 4; return v; };
   if (u8() !== 2) return;
   const tick = u32(), margin = i16(), phase = PHASES[u8()], start = u32(), flags = u8(), sa = u8(), sb = u8(), clock = f32(), n = u8();
-  if (tick <= NET.lastSnap || n !== G.cars.length || !phase || buf.byteLength < o + n * (40 + 2 * CAR_TIMES.length) + 44 + PADS.length) return;
+  if (tick <= NET.lastSnap || n !== G.cars.length || !phase || buf.byteLength < o + n * (40 + 2 * CAR_TIMES.length) + 44 + PADS.length + modeBytes(n)) return;
   NET.lastSnap = tick; netSync(margin, tick);
   for (const c of G.cars) { c.seen.copy(c.p).add(c.off); c.seenQ.copy(c.qoff).multiply(c.q); c.wasDead = c.dead > 0; }
   NET.bSeen.copy(ball.p).add(NET.bOff);
@@ -443,6 +457,7 @@ function netApply(buf) {
   }
   vec(ball.p); vec(ball.v); vec(ball.w); quat(ball.q);
   for (const p of PADS) p.t = u8() / 20;
+  o = modeRead(d, o, G.cars);
   for (let t = tick + 1, end = Math.min(NET.tick, tick + 90); t <= end; t++) { const ph = netPhase(t); if (ph === 'play' || ph === 'goal') netWorld(t, ph === 'play', false); }
   for (const c of G.cars) {
     c.ev.length = 0; c.off.copy(c.seen).sub(c.p); c.qoff.copy(c.seenQ).multiply(nq.copy(c.q).invert());
@@ -500,7 +515,7 @@ function drawRoom() {
   const sig = host + JSON.stringify(R.cfg);
   if (sig !== roomDrawn) {
     roomDrawn = sig;
-    if (host) $('roomOpts').innerHTML = seg('netMode', 'Jeu', MODES, false, R.cfg.mode) + seg('netSize', 'Format', { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3' }, false, R.cfg.size) + seg('netBots', 'Places libres', [['1', 'Des bots'], ['0', 'Personne']], false, R.cfg.bots) + seg('netLevel', 'Niveau des bots', names(LEVELS), false, R.cfg.level) + seg('netTime', 'Durée', [['2', '2 min'], ['3', '3 min'], ['5', '5 min'], ['10', '10 min'], ['0', 'Sans fin']], false, R.cfg.time);
+    if (host) $('roomOpts').innerHTML = seg('netMode', 'Jeu', MODES, false, R.cfg.mode, 'grid') + seg('netSize', 'Format', { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3', 4: '4 v 4' }, false, R.cfg.size) + seg('netBots', 'Places libres', [['1', 'Des bots'], ['0', 'Personne']], false, R.cfg.bots) + seg('netLevel', 'Niveau des bots', names(LEVELS), false, R.cfg.level) + seg('netTime', 'Durée', [['2', '2 min'], ['3', '3 min'], ['5', '5 min'], ['10', '10 min'], ['0', 'Sans fin']], false, R.cfg.time);
     else $('roomOpts').replaceChildren(el('p', '', `${MODES[R.cfg.mode]} · ${size} contre ${size} · ${bots ? `places libres tenues par des bots (${level})` : 'sans bots'} · ${R.cfg.time === '0' ? 'sans limite de temps' : R.cfg.time + ' minutes'}`));
   }
   $('netStart').hidden = !host; $('netSwap').hidden = R.playing;

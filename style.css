@@ -80,6 +80,9 @@ body:not([data-device=touch]) #pad{display:none}
 .on{background:rgb(233 240 248/.94)!important;color:var(--bg);--k:currentColor}.on small{color:var(--bg)}
 .sh.on,.mid.on,.face.on{transform:translateY(3px);box-shadow:0 1px 0 rgb(4 6 10/.6),0 0 18px rgb(190 220 255/.7)}
 .dp.on{box-shadow:none;transform:translateY(1px)}.knob.on{color:var(--bg)}
+/* bouton du pouvoir : en bas à gauche du losange, visible seulement quand le mode en donne (ou s'il porte une autre action) */
+.face.pw{width:calc(var(--f)*.86);height:calc(var(--f)*.86);left:0;bottom:0;--k:#ffc53d;--c:#ffc53d}.face.pw svg{width:calc(var(--f)*.4);stroke-width:2.2}
+.face.pwonly{display:none}body.pouvoirs .face.pwonly{display:grid}.face.pw.wait{opacity:.5}
 .face.on{background:var(--c)!important;box-shadow:0 1px 0 rgb(4 6 10/.6),0 0 22px 3px var(--c)}.face.on svg{stroke:var(--bg)}
 .tri{--c:#4fe0b5}.cr{--c:#8db4ff}.sq{--c:#ff9bd2}.ci{--c:#ff6b75}.roll{--c:#ffd35a}
 #pad>*,.face,#gauge{transition:opacity .25s}
@@ -224,6 +227,8 @@ body.paused #big,body.paused #feed,body.paused #chat{display:none}
   #settings .panel>[data-back],#help .panel>[data-back],#garage .panel>[data-back]{display:block;width:auto;min-height:40px;margin:6px 0 0 auto}
   #pause .foot .go{min-height:40px}#pause .row button{min-height:40px}
   #pause h2{float:left;margin:0 12px 0 0;font-size:24px;line-height:28px}.pscore{font-size:19px;margin:0 0 2px!important}#pause table{clear:both}th,td{padding:2px 4px;font-size:13.5px}
+  /* huit joueurs : tout le monde doit rester visible */
+  table.many th,table.many td{padding:0 4px;font-size:13px;line-height:19px}#end h2{font-size:28px;margin-bottom:4px}#end .panel p{margin:2px 0 6px;font-size:14px}
 }
 /* mode classé */
 .gorow .rk{flex:0 0 auto;width:auto;background:var(--ink);color:var(--bg)}.gorow .rk:hover{background:#fff}
@@ -249,6 +254,14 @@ body.paused #big,body.paused #feed,body.paused #chat{display:none}
 #gauge{transform:scale(var(--hud,1));transform-origin:bottom right}
 [data-device=touch] #gauge{transform-origin:center}
 #chat,#quick{transform:scale(var(--hud,1));transform-origin:top left}
+/* pouvoir en main, au-dessus de la jauge (au doigt, c'est le bouton lui-même qui le montre) */
+#power{position:absolute;right:calc(20px + var(--sr));bottom:calc(152px + var(--sb));width:124px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;transform:scale(var(--hud,1));transform-origin:bottom right}
+#power i{width:58px;height:66px;display:grid;place-content:center;background:rgb(12 19 29/.9);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);color:var(--mut);font:800 22px/1 "Barlow Condensed","Arial Narrow",Arial,sans-serif;font-style:normal}
+#power svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#power.ready i{background:var(--c,var(--b));color:var(--dk)}
+#power b{font-size:14px;font-weight:700;text-shadow:0 1px 4px #000}
+[data-device=touch] #power{display:none}
+.seg.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (orientation:portrait) and (max-width:700px){
   #score{transform:scale(var(--hud,1));transform-origin:top left}
   [data-device=touch] #chat,[data-device=touch] #quick{transform-origin:bottom left}

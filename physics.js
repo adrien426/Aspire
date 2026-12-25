@@ -13,11 +13,14 @@ const lut = (P, x) => { for (let i = 1; i < P.length; i++) if (x < P[i][0]) retu
 // demi-largeur, demi-longueur, plafond, pans coupés (|x| + |z| ≤ K), arrondis, buts, paniers.
 // Football et hockey partagent la même enceinte ; le basket a la sienne, plus petite, avec deux paniers
 // hexagonaux « en alvéole » adossés aux murs du fond (rayon, hauteur du cercle, centre à ±z).
-const STADE = { W: 128, L: 160, H: 64, K: 252, R: 8, RT: 8, GW: 27.9, GH: 20.1, GD: 27.5, hoop: null };
+const STADE = { W: 128, L: 160, H: 64, K: 252, R: 8, RT: 8, GW: 27.9, GH: 20.1, GD: 27.5, hoop: null, tiles: false };
 const ARENAS = {
   foot: STADE,
   hockey: STADE,
-  basket: { W: 96, L: 124, H: 64, K: 190, R: 8, RT: 8, GW: 0, GH: 0, GD: 0, hoop: { r: 21, y: 12, z: 104.9, tube: 0.9 } }
+  pouvoirs: STADE,
+  chercheur: STADE,
+  alveoles: { ...STADE, GW: 0, GH: 0, GD: 0, tiles: true }, // pas de cage : le but est dans le sol
+  basket: { W: 96, L: 124, H: 64, K: 190, R: 8, RT: 8, GW: 0, GH: 0, GD: 0, hoop: { r: 21, y: 12, z: 104.9, tube: 0.9 }, tiles: false }
 };
 const AR = { mode: 'foot', ...STADE };
 const HEX = [0, 1, 2, 3, 4, 5].map(k => [Math.cos(k * Math.PI / 3), Math.sin(k * Math.PI / 3)]);
@@ -40,6 +43,8 @@ const BUMP = [[0, 1], [1400, 1100], [2200, 1530]], BUMPAIR = [[0, 1], [1400, 139
 const filletR = (ax, az) => AR.GW && az > AR.L - AR.R - 6 ? AR.R * clamp((ax - AR.GW) / AR.R, 0, 1) : AR.R;
 const corner = (a, b, r) => a < r && b < r ? r - Math.hypot(r - a, r - b) : Math.min(a, b);
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+// les modes spéciaux branchent ici ce qu'ils ajoutent : un sol percé, et des forces sur le ballon (aussi prises en compte par la prévision)
+const HOOKS = { open: null, ballForce: null };
 
 // Distance signée à la paroi la plus proche (positive à l'intérieur).
 function arenaDist(x, y, z) {
@@ -65,8 +70,8 @@ function arenaNormal(p, out) {
 const _n = new V3(), _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _g = new V3(), _h = new V3(), _i = new V3(), _q = new Q4(), _q2 = new Q4();
 
 class Ball {
-  constructor() { this.p = new V3(0, TUNE.ballR, 0); this.v = new V3(); this.w = new V3(); this.q = new Q4(); this.r = this.hh = TUNE.ballR; this.disc = false; this.floor = false; this.impact = 0; this.pp = new V3(); this.pq = new Q4(); /* état au pas précédent, pour l'affichage */ }
-  copy(b) { this.p.copy(b.p); this.v.copy(b.v); this.w.copy(b.w); this.r = b.r; this.hh = b.hh; this.disc = b.disc; return this; }
+  constructor() { this.p = new V3(0, TUNE.ballR, 0); this.v = new V3(); this.w = new V3(); this.q = new Q4(); this.r = this.hh = TUNE.ballR; this.disc = false; this.floor = false; this.impact = 0; this.sunk = false; this.pp = new V3(); this.pq = new Q4(); /* état au pas précédent, pour l'affichage */ }
+  copy(b) { this.p.copy(b.p); this.v.copy(b.v); this.w.copy(b.w); this.r = b.r; this.hh = b.hh; this.disc = b.disc; this.sunk = b.sunk; return this; }
   // ballon rond, ou palet de rayon r et de demi-hauteur hh
   shape(r, hh = r) { this.r = r; this.hh = hh; this.disc = hh !== r; }
   // distance du centre à la surface face à une normale : sphère, ou cylindre toujours à plat
@@ -77,9 +82,11 @@ class Ball {
     v.multiplyScalar(1 - TUNE.drag * dt);
     if (v.lengthSq() > TUNE.ballMax * TUNE.ballMax) v.setLength(TUNE.ballMax);
     p.addScaledVector(v, dt);
-    const d = arenaDist(p.x, p.y, p.z);
     this.floor = false; this.impact = 0;
-    if (d < r) { if (this.disc) this.glide(d, dt); else this.rebound(d); }
+    // au-dessus d'une alvéole ouverte, le sol ne retient plus le ballon : il tombe dans le trou
+    if (!this.sunk && HOOKS.open && p.y < r && v.y <= 0 && HOOKS.open(p.x, p.z)) this.sunk = true;
+    if (this.sunk) { v.x *= 1 - 4 * dt; v.z *= 1 - 4 * dt; }
+    else { const d = arenaDist(p.x, p.y, p.z); if (d < r) { if (this.disc) this.glide(d, dt); else this.rebound(d); } }
     if (AR.hoop) this.hoopHit();
     const wl = w.length();
     if (wl > 0.001) {
@@ -141,6 +148,7 @@ class Ball {
 // but ou panier dans lequel le ballon vient d'entrer : signe de z, sinon 0
 function scoredSide(b, depth = 1) {
   const h = AR.hoop, { x, y, z } = b.p;
+  if (AR.tiles) return b.sunk && y < -b.r * depth ? Math.sign(z) || 1 : 0; // tombé dans le trou de ce côté
   if (!h) return Math.abs(z) > AR.L + b.r * depth ? Math.sign(z) : 0;
   const lz = Math.abs(Math.abs(z) - h.z), k = Math.sqrt(3);
   return y < h.y - b.r * 0.5 && lz < h.r * k / 2 - 0.2 && k * Math.abs(x) + lz < k * h.r - 0.4 ? Math.sign(z) : 0;
@@ -158,7 +166,7 @@ const CHASSIS = {
   dytique: chassis('Dytique', 'Prototype ultra plat et large. Frappes tendues, dribble exigeant.', [2.14, 0.86, 3.9], [128.82, 84.67, 29.39, 9.01, 12.09])
 };
 const REST = U(17); // hauteur du centre de gravité, roues au sol
-const noInput = () => ({ thr: 0, sx: 0, sy: 0, roll: 0, jump: false, boost: false, slide: false });
+const noInput = () => ({ thr: 0, sx: 0, sy: 0, roll: 0, jump: false, boost: false, slide: false, use: false });
 
 class Car {
   constructor(team, type) {
@@ -421,7 +429,7 @@ const PRED = { dt: 1 / 40, n: 160, pts: Array.from({ length: 160 }, () => new V3
 function predict(ball) {
   const b = PRED.b.copy(ball); PRED.goal = 0; PRED.at = 9;
   for (let i = 0; i < PRED.n; i++) {
-    if (!PRED.goal) { b.step(PRED.dt); const s = scoredSide(b, 0.6); if (s) { PRED.goal = s; PRED.at = i * PRED.dt; } }
+    if (!PRED.goal) { if (HOOKS.ballForce) HOOKS.ballForce(b, PRED.dt, i * PRED.dt); b.step(PRED.dt); const s = scoredSide(b, 0.6); if (s) { PRED.goal = s; PRED.at = i * PRED.dt; } }
     PRED.pts[i].copy(b.p);
   }
 }
@@ -431,6 +439,7 @@ const PADS = [];
 function layPads() {
   PADS.length = 0;
   const add = (x, z, big) => PADS.push({ x, z, big, t: 0 });
+  if (AR.tiles) return; // sur le sol d'alvéoles, pas de fleurs : le nitro est illimité
   if (AR.mode === 'basket') {
     for (const s of [-1, 1]) { add(74, 80 * s, true); add(-74, 80 * s, true); add(80 * s, 0, true); }
     for (const s of [-1, 1]) { add(0, 30 * s); add(0, 66 * s); add(30 * s, 0); for (const t of [-1, 1]) { add(26 * s, 52 * t); add(54 * s, 34 * t); add(46 * s, 84 * t); } }

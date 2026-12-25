@@ -109,7 +109,7 @@ vec3 tint(vec2 w){
 function buildWorld(scene, renderer) {
   const root = new THREE.Group(); scene.add(root);
   const O = outline(), N = O.length, D = THREE.DoubleSide, F32 = (a, n) => new THREE.Float32BufferAttribute(a, n), S = o => new THREE.MeshStandardMaterial(o);
-  const w = { crowdU: { t: { value: 0 }, hype: { value: 0 } }, pads: [], halos: [], mats: [], mode: AR.mode, grass: AR.mode === 'foot', word: AR.hoop ? 'PANIER !' : 'BUT !' };
+  const w = { crowdU: { t: { value: 0 }, hype: { value: 0 } }, pads: [], halos: [], mats: [], mode: AR.mode, grass: !AR.hoop && AR.mode !== 'hockey' && !AR.tiles, word: AR.hoop ? 'PANIER !' : 'BUT !' };
   w.root = root;
   const teamMix = (z, k = 1) => lin(z > 0 ? TEAMS[1].glow : TEAMS[0].glow, k);
 
@@ -144,9 +144,10 @@ function buildWorld(scene, renderer) {
   };
   const flat = (shape, hole) => { const g = new THREE.ShapeGeometry(shape), p = g.attributes.position, n = g.attributes.normal, ix = g.index.array; for (let k = 0; k < p.count; k++) { p.setXYZ(k, p.getX(k), 0, p.getY(k)); n.setXYZ(k, 0, 1, 0); } for (let k = 0; k < ix.length; k += 3) { const t = ix[k]; ix[k] = ix[k + 1]; ix[k + 1] = t; } return g; };
   const field = new THREE.Shape(O.map(o => { const r = filletR(Math.abs(o.x), Math.abs(o.z)); return new THREE.Vector2(o.x + o.nx * r, o.z + o.nz * r); }));
-  const floorM = w.grass ? grassMat : AR.hoop ? S({ map: woodTex(), roughness: 0.34, metalness: 0, envMapIntensity: 0.45 }) : S({ map: iceTex(), roughness: 0.2, metalness: 0.05, envMapIntensity: 0.55 });
-  const skirtM = w.grass ? grassMat : S({ color: lin(AR.hoop ? 0x2a1c12 : 0x16283c), roughness: 0.8 });
-  const lawn = new THREE.Mesh(flat(field), floorM); lawn.receiveShadow = true; root.add(lawn);
+  const floorM = w.grass ? grassMat : AR.tiles ? null : AR.hoop ? S({ map: woodTex(), roughness: 0.34, metalness: 0, envMapIntensity: 0.45 }) : S({ map: iceTex(), roughness: 0.2, metalness: 0.05, envMapIntensity: 0.55 });
+  const skirtM = w.grass ? grassMat : S({ color: lin(AR.hoop ? 0x2a1c12 : AR.tiles ? 0x1c1710 : 0x16283c), roughness: 0.8 });
+  // sur le sol d'alvéoles, ce sont les alvéoles elles-mêmes qui font le sol
+  if (floorM) { const lawn = new THREE.Mesh(flat(field), floorM); lawn.receiveShadow = true; root.add(lawn); }
   // sous la courbe des parois et juste derrière : ce que l'on voit quand la caméra passe derrière
   const rim = new THREE.Shape(O.map(o => new THREE.Vector2(o.x - o.nx * 14, o.z - o.nz * 14))); rim.holes.push(field); const apron = new THREE.Mesh(flat(rim), skirtM); apron.position.y = -0.02; root.add(apron);
   if (AR.GW) for (const s of [1, -1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2 * AR.GW, AR.GD + 0.2), floorM); m.rotation.x = -Math.PI / 2; m.position.set(0, 0, s * (AR.L + AR.GD / 2 + 0.1)); m.receiveShadow = true; root.add(m); }
@@ -158,6 +159,8 @@ function buildWorld(scene, renderer) {
   if (w.grass) {
     ribbon([[-AR.W + AR.R, 0], [-28, 0]], 0.7); ribbon([[28, 0], [AR.W - AR.R, 0]], 0.7); ribbon([[-28, 0], [28, 0]], 0.7); ribbon(hexa(28), 0.7, true); ribbon(hexa(2), 1.3, true);
     for (const s of [1, -1]) { const z = v => s * (AR.L - v); ribbon([[-46, z(1)], [-46, z(20)], [-26, z(40)], [26, z(40)], [46, z(20)], [46, z(1)]], 0.7); ribbon([[-AR.GW, z(0)], [AR.GW, z(0)]], 0.9); ribbon(hexa(1.2, 0, z(27)), 0.8, true); ribbon([[-26, z(40)], [-14, z(49)], [14, z(49)], [26, z(40)]], 0.6); }
+  } else if (AR.tiles) {
+    // aucune ligne : le dessin du sol est celui des alvéoles
   } else if (!AR.hoop) {
     const red = 0xc4203a, blue = 0x1f4f9e;
     ribbon([[-AR.W + AR.R, 0], [AR.W - AR.R, 0]], 1.4, false, red); ribbon(hexa(26), 0.9, true, blue); ribbon(hexa(1.6), 1.6, true, red);
@@ -177,7 +180,7 @@ function buildWorld(scene, renderer) {
     }
   }
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', F32(LN.p, 3)); lg.setAttribute('normal', F32(LN.p.map((_, k) => +(k % 3 === 1)), 3)); lg.setAttribute('color', F32(LN.c, 3)); lg.setIndex(LN.i);
-  const lines = new THREE.Mesh(lg, S({ vertexColors: true, roughness: 0.9, transparent: true, opacity: 0.86, side: D, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); lines.receiveShadow = true; root.add(lines);
+  const lines = LN.p.length && new THREE.Mesh(lg, S({ vertexColors: true, roughness: 0.9, transparent: true, opacity: 0.86, side: D, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); if (lines) { lines.receiveShadow = true; root.add(lines); }
 
   // brins d'herbe en relief autour de la caméra
   const nT = 15000, tg = new THREE.InstancedBufferGeometry(), tp = [], tc = [], ST = 26;
@@ -395,6 +398,9 @@ function buildWorld(scene, renderer) {
     }
     gems.instanceMatrix.needsUpdate = true;
   };
+
+  // ---------- décor propre au mode ----------
+  w.view = buildModeView(root, AR.mode);
 
   // ---------- ambiance ----------
   w.setMood = id => {

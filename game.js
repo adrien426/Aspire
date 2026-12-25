@@ -16,7 +16,15 @@ const MUT = {
   mSpeed: ['Vitesse du jeu', [['0.6', 'Ralentie'], ['1', 'Normale'], ['1.25', 'Rapide']]]
 };
 const SKIES = { auto: 'Varié', couchant: 'Couchant', jour: 'Jour', nuit: 'Nuit' };
-const MODES = { foot: 'Football', basket: 'Basket', hockey: 'Hockey' };
+const MODES = { foot: 'Football', pouvoirs: 'Pouvoirs', alveoles: 'Alvéoles', chercheur: 'Chercheur', basket: 'Basket', hockey: 'Hockey' };
+const MODE_NOTES = {
+  foot: 'Le jeu de base : des voitures, un ballon, deux cages.',
+  pouvoirs: 'Un pouvoir tombe toutes les dix secondes : aimant, givre, miel, rafale… L3 (ou F) pour le lancer.',
+  alveoles: 'Pas de cages : frappe le ballon au sol chez l’adversaire pour briser ses alvéoles, puis fais-le tomber dans le trou.',
+  chercheur: 'Après la première touche, le ballon fonce tout seul vers le but adverse, de plus en plus vite. Renvoie-le !',
+  basket: 'Deux paniers, un terrain en bois : saute pour marquer.',
+  hockey: 'Un palet qui glisse sur la glace.'
+};
 const QUAL = [
   { name: 'Basse', dpr: 0.85, sh: 0, post: false, tuft: 0, crowd: 0.35, tree: 0.4 },
   { name: 'Moyenne', dpr: 1.1, sh: 1024, post: false, tuft: 3500, crowd: 0.6, tree: 0.7 },
@@ -60,8 +68,8 @@ const DRILLS = {
 // parcours de conduite : zigzag, long virage, puis deux demi-tours serrés
 const SLALOM = [[0, -88], [17, -56], [-17, -24], [17, 8], [-17, 40], [4, 84], [48, 112], [86, 84], [78, 26], [50, -18], [82, -66], [34, -104]];
 const RINGS = [[0, 9, -62], [18, 18, -28], [0, 28, 8], [-30, 32, 40], [-56, 22, 72], [-26, 38, 104], [22, 44, 86], [52, 30, 44], [36, 18, 2], [0, 12, -36]];
-const BOTS = ['Bourdon', 'Cigale', 'Hanneton', 'Luciole', 'Criquet', 'Libellule'];
-const LOOKS = [{ livery: 'lame', accent: 'noir', rim: 'turbine', finish: 'metal' }, { livery: 'bandes', accent: 'ivoire', rim: 'multi', finish: 'vernis' }, { livery: 'alveoles', accent: 'noir', rim: 'cinq', finish: 'mat' }, { livery: 'uni', accent: 'noir', rim: 'turbine', finish: 'metal' }, { livery: 'lame', accent: 'ivoire', rim: 'cinq', finish: 'vernis' }, { livery: 'bandes', accent: 'noir', rim: 'multi', finish: 'vernis' }];
+const BOTS = ['Bourdon', 'Cigale', 'Hanneton', 'Luciole', 'Criquet', 'Libellule', 'Grillon', 'Phalène'];
+const LOOKS = [{ livery: 'lame', accent: 'noir', rim: 'turbine', finish: 'metal' }, { livery: 'bandes', accent: 'ivoire', rim: 'multi', finish: 'vernis' }, { livery: 'alveoles', accent: 'noir', rim: 'cinq', finish: 'mat' }, { livery: 'uni', accent: 'noir', rim: 'turbine', finish: 'metal' }, { livery: 'lame', accent: 'ivoire', rim: 'cinq', finish: 'vernis' }, { livery: 'bandes', accent: 'noir', rim: 'multi', finish: 'vernis' }, { livery: 'uni', accent: 'ivoire', rim: 'multi', finish: 'mat' }, { livery: 'alveoles', accent: 'ivoire', rim: 'turbine', finish: 'metal' }];
 const CHAT = { but: ['Bien joué !', 'Quel but !', 'Superbe !'], encaisse: ['On se reprend.', 'Pas de chance.', 'Je couvre.'], arret: ['Quel arrêt !', 'Merci !'], passe: ['Belle passe !'] };
 // messages rapides : une branche de la croix choisit le thème, une seconde la phrase
 const DIRS = ['up', 'left', 'right', 'down'], ARROWS = { up: '▲', left: '◀', right: '▶', down: '▼' };
@@ -81,7 +89,8 @@ renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESF
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, 0.4, 2200);
 setArena(SET.mode);
 let W = buildWorld(scene, renderer);
-const fx = new Parts(scene), rb = new Ribbons(scene), skids = new Skids(scene), boom = new Boom(scene), post = new Post(renderer);
+// deux traînées par voiture (huit au plus), et une dernière pour le ballon
+const BALL_TRAIL = 16, fx = new Parts(scene), rb = new Ribbons(scene, BALL_TRAIL + 1), skids = new Skids(scene), boom = new Boom(scene), post = new Post(renderer);
 let halo = lampHalos(W.root, W);
 const blobT = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.8)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
 const blob = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; scene.add(m); return m; };
@@ -163,9 +172,9 @@ function clearCars() { for (const c of G.cars) { scene.remove(c.mesh, c.blob, c.
 
 // contre des bots : toi d'abord, puis les bots, équipe par équipe
 function soloRoster(o, n) {
-  const size = o.drill ? 1 : +n, types = Object.keys(CHASSIS), rot = Math.random() * types.length | 0, L = [];
+  const size = o.drill ? 1 : +n || 2, types = Object.keys(CHASSIS), rot = Math.random() * types.length | 0, L = [];
   for (let t = 0; t < (o.drill ? 1 : 2); t++) for (let k = 0; k < size; k++) {
-    const human = !t && !k, i = t * 3 + k;
+    const human = !t && !k, i = t * 4 + k;
     L.push({ team: t, human, name: human ? 'Toi' : BOTS[i], car: human ? SET.car : types[(rot + i) % types.length], ...(human ? myLook() : LOOKS[i]) });
   }
   return L;
@@ -181,8 +190,9 @@ function setup(o) {
   // en classé : le jeu, le format et la durée viennent de la file choisie, avec les règles standard
   const net = o.net, file = o.ranked && PLAYLISTS[o.ranked.pl], opt = net ? net.cfg : file ? { ...RULES, mode: file.mode, size: String(file.size), time: '5' } : SET;
   const mode = o.drill ? 'foot' : opt.mode || 'foot'; // les exercices se font au football
-  useArena(mode); padLabels(o.drill === 'tuto' ? DEFBIND : SET.bind);
+  useArena(mode); padLabels(o.drill === 'tuto' ? DEFBIND : SET.bind); modeReset([]); MX.ev.length = 0; document.body.classList.toggle('pouvoirs', mode === 'pouvoirs' && !o.demo);
   rules(o.drill || o.demo, opt);
+  if (mode === 'alveoles' && TUNE.boost === 'normal') TUNE.boost = 'infini'; // pas de fleurs sur le sol d'alvéoles
   if (mode === 'hockey') { const k = TUNE.ballR / BASE.ballR; TUNE.mass *= 1.5; ball.shape(3.4 * k, 1.15 * k); } else ball.shape(TUNE.ballR * (mode === 'basket' ? 1.04 : 1));
   // basket : le ballon se soulève plus facilement, et le percuter en montant l'envoie vers le panier (tir en saut)
   if (mode === 'basket') { TUNE.lift = 0.55; TUNE.pop = 1; TUNE.popV = 10; }
@@ -218,7 +228,8 @@ function kickoff() {
 function kickoffShow() {
   ballM.visible = true; for (const c of G.cars) c.mesh.visible = true;
   for (const p of PADS) p.t = TUNE.boost === 'aucun' ? 1e9 : 0;
-  G.phase = 'count'; G.wait = 3.01; G.count = 0; G.kick = true; G.toss = !!AR.hoop; G.rec.length = 0; G.touches = []; G.lastTouch = null; G.save = null; camSnap = true; big(); W.drawAds(); HC.scr = '';
+  modeReset(G.cars); ball.sunk = false; // pouvoirs remis à zéro, alvéoles réparées
+  G.phase = 'count'; G.wait = 3.01; G.count = 0; G.kick = true; G.toss = !!(AR.hoop || AR.tiles); G.rec.length = 0; G.touches = []; G.lastTouch = null; G.save = null; camSnap = true; big(); W.drawAds(); HC.scr = '';
 }
 // anneaux de voltige, créés au premier besoin ; le prochain à franchir est le plus vif
 const gates = [];
@@ -351,7 +362,7 @@ function goal(z) {
 }
 function showGoal(team, sc, helper, kmh) {
   const who = c => c.human ? 'Toi' : c.name;
-  rumble(380, 1); explode(ball.p, team, Math.sign(ball.p.z));
+  rumble(380, 1); explode(_e.copy(ball.p).setY(Math.max(ball.p.y, 1.5)), team, Math.sign(ball.p.z));
   G.phase = 'goal'; G.wait = 1.8; G.hype = 1; G.scorer = sc || null; G.goalInfo = { goal: team, who: sc ? who(sc) : 'Contre son camp', kmh }; ballM.visible = false; W.drawAds(team);
   big(goalWord() + ' !', sc ? `${who(sc)}${helper ? `, passe de ${helper.human ? 'toi' : helper.name}` : ''} · ${kmh} km/h` : `Contre son camp · ${kmh} km/h`); SND.goal();
   hud(true);
@@ -373,7 +384,7 @@ function humanInput(c) {
   i.sx = clamp(PAD.x * k * s, -1, 1); i.sy = clamp(PAD.y * k * s, -1, 1); if (Math.abs(i.sx) < 0.04) i.sx = 0;
   i.thr = clamp(PAD.r2 - PAD.l2, -1, 1);
   if (SET.auto && device === 'touch' && !PAD.r2 && !PAD.l2 && m > 0.25) i.thr = PAD.y < -0.6 ? -1 : 1;
-  i.jump = PAD.cross > 0.5; i.boost = PAD.circle > 0.5; i.slide = PAD.square > 0.5; i.roll = (PAD.r1 > 0.5) - (PAD.l1 > 0.5);
+  i.jump = PAD.cross > 0.5; i.boost = PAD.circle > 0.5; i.slide = PAD.square > 0.5; i.roll = (PAD.r1 > 0.5) - (PAD.l1 > 0.5); i.use = PAD.l3 > 0.5;
 }
 const wrecked = [];
 // tonneau : un tour complet sur l'axe, hors pirouette
@@ -393,13 +404,47 @@ function takePads(c, show) {
   for (const p of PADS) if (p.t <= 0 && c.boost < 100 && c.p.y < 3 && (p.x - c.p.x) ** 2 + (p.z - c.p.z) ** 2 < (p.big ? 42 : 20)) { p.t = p.big ? 10 : 4; c.boost = Math.min(100, c.boost + (p.big ? 100 : 12)); if (!show) continue; fx.burst(_d.set(p.x, p.big ? 2.4 : 0.6, p.z), p.big ? 26 : 8, p.big ? 13 : 7, AMBER, 0.5, 0.4, 0.05, 8); if (c.human) SND.tone(p.big ? 520 : 760, 0.16, 'sine', 0.22, p.big ? 1300 : 1100); }
 }
 function bounceFx() { SND.bounce(ball.impact, ball.floor, hear(ball.p)); if (!ball.floor && arenaDist(ball.p.x, ball.p.y, ball.p.z) < ball.r + 0.5) { const n = arenaNormal(ball.p, _n); W.glassU.hit.value.set(ball.p.x - n.x * ball.r, ball.p.y - n.y * ball.r, ball.p.z - n.z * ball.r, 0); } }
+// ce que les modes spéciaux font entendre et annoncent ; chez l'invité, ces nouvelles viennent de l'hôte
+function powerSound(id, near) {
+  const T = (f, d, type, v, to, at) => SND.tone(f, d, type, v * near, to, at);
+  if (id === 'aimant') T(300, 0.5, 'sine', 0.25, 900);
+  else if (id === 'givre') { SND.puff(0.6, 6000, 0.3 * near, 1500); T(2200, 0.3, 'sine', 0.12, 1100); }
+  else if (id === 'miel') T(160, 0.35, 'sine', 0.3, 70);
+  else if (id === 'gelee') [0, 4, 7, 12].forEach((n, k) => T(523 * 2 ** (n / 12), 0.18, 'triangle', 0.16, 523 * 2 ** (n / 12), k * 0.06));
+  else if (id === 'essaim') { T(210, 0.8, 'sawtooth', 0.09, 190); T(223, 0.8, 'sawtooth', 0.08, 204); }
+  else if (id === 'criquet') { T(400, 0.16, 'square', 0.14, 1200); T(400, 0.16, 'square', 0.14, 1200, 0.18); }
+  else if (id === 'rempart') { SND.puff(0.4, 500, 0.5 * near, 80); T(90, 0.4, 'square', 0.18, 60); }
+  else SND.puff(0.9, 3200, 0.55 * near, 200);
+}
+function modeFx(e) {
+  const [type, a, b] = e, c = G.cars[a], near = hear(ball.p), mine = !!c && c === me;
+  if (type === 'got') { if (mine) { SND.tone(660, 0.12, 'triangle', 0.25, 990); SND.tone(990, 0.16, 'triangle', 0.2, 1480, 0.1); toast(`Pouvoir : ${POWERS[b].name}`, 2200); } }
+  else if (type === 'use') { if (!c) return; powerSound(POWERS[b].id, hear(c.p)); if (mine) rumble(60, 0.7); else toast(`${c.name} : ${POWERS[b].name}`, 1400); }
+  else if (type === 'nope') { if (mine) { SND.tone(220, 0.12, 'square', 0.12, 170); toast('Hors de portée pour le moment', 1100); } }
+  else if (type === 'swarm') { if (c) SND.tone(180, 0.6, 'sawtooth', 0.1 * hear(c.p), 150); if (mine) { toast('Les abeilles sont sur toi !', 1600); G.shake = 0.3; } }
+  else if (type === 'stick') SND.tone(140, 0.2, 'sine', 0.3 * near, 90);
+  else if (type === 'release') SND.tone(260, 0.16, 'triangle', 0.25 * near, 520);
+  else if (type === 'thaw') { SND.puff(0.35, 5200, 0.35 * near, 900); SND.tone(1800, 0.12, 'triangle', 0.14 * near, 600); }
+  else if (type === 'wall') SND.bounce(30, false, near);
+  else if (type === 'turn') { SND.puff(0.3, 1400, 0.3 * near, 200); SND.tone(520, 0.25, 'sawtooth', 0.1 * near, 260); }
+  else if (type === 'break') { SND.crunch(near * (0.6 + a * 0.3)); SND.puff(0.5, 700, 0.5 * near, 60); if (a > 1) { G.shake = Math.max(G.shake || 0, 0.35); SND.ooh(0.7); } }
+}
+function flushMode() {
+  // un « hors de portée » de bot n'intéresse personne
+  for (const e of MX.ev) { modeFx(e); if (e[0] !== 'nope' || G.cars[e[1]]?.pid != null) netEv(['mode', ...e]); }
+  MX.ev.length = 0;
+}
 function tick(dt) {
-  keep(); G.t += dt;
+  keep(); G.t += dt; flushMode();
   const live = G.phase === 'play';
   G.predT -= dt; if (G.predT <= 0) { if (live) predict(ball); G.predT = 0.08; afterTouch(); }
   for (const c of G.cars) {
     if (c.dead > 0) { c.dead -= dt; if (c.dead <= 0) { const s = Math.sign(homeZ(c)); c.reset(pick(AR.hoop ? [-62, -50, 50, 62] : [-84, -72, 72, 84]), s * (AR.hoop ? 96 : 144), s > 0 ? Math.PI : 0); c.boost = 33; c.mesh.visible = true; if (c.human) camSnap = true; } continue; }
     if (c.human) humanInput(c); else if (c.pid != null && netDrive(c)) { /* commandes d'un invité */ } else if (live) botThink(c, G.cars, ball, G.bots, dt, G.kick); else c.in = noInput();
+  }
+  modePre(G.cars, ball, dt); if (live) modeGrant(G.cars, dt);
+  for (const c of G.cars) {
+    if (c.dead > 0) continue;
     const flying = G.drill === 'libre' || G.drill === 'tuto' || !!course();
     c.step(dt, flying && c.human);
     if (c.human) rollTrick(c, dt);
@@ -415,10 +460,11 @@ function tick(dt) {
   // au tutoriel, le ballon peut être absent ou attendre, immobile, qu'on le touche
   if (!G.tuto || (G.tuto.ball && !G.tuto.frozen)) {
     if (G.toss) { G.toss = false; ball.v.y = TOSS; }
-    ball.step(dt);
+    MX.off = !!G.timed && !G.over && G.clock <= 0; // à zéro, le ballon chercheur redevient un ballon : il finira par toucher le sol
+    modeBall(G.cars, ball, dt);
     if (ball.impact > 8) bounceFx();
   }
-  for (const c of G.cars) { const s = hitBall(c, ball); if (s > 0) onTouch(c, s); }
+  for (let k = 0; k < G.cars.length; k++) { if (!modeHits(k)) continue; const c = G.cars[k], s = hitBall(c, ball); if (s > 0) { onTouch(c, s); modeTouch(G.cars, c, ball, s); } }
   if (scoredSide(ball)) return goal(ball.p.z);
   if (G.tuto) return tutoTick(dt);
   if (G.drill) {
@@ -435,13 +481,13 @@ function tick(dt) {
 }
 function extra() { G.over = 'extra'; G.clock = 0; kickoff(); netEv(['extra']); toast('Prolongation : le prochain but gagne', 3500); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const table = () => `<table><thead><tr><th>Joueur</th><th>Score</th><th>${goalWord()}s</th><th>Passes</th><th>Arrêts</th><th>Tirs</th></tr></thead><tbody>${[...G.cars].sort((a, b) => a.team - b.team || b.st.pts - a.st.pts).map(c => `<tr class="${c.human ? 'me' : ''}"><td><i style="background:${TEAMS[c.team].css}"></i>${esc(c.name)}${c.mvp ? ' <em class="mvp">MVP</em>' : ''}</td><td>${c.st.pts}</td><td>${c.st.but}</td><td>${c.st.passe}</td><td>${c.st.arret}</td><td>${c.st.tir}</td></tr>`).join('')}</tbody></table>`;
+const table = () => `<table class="${G.cars.length > 6 ? 'many' : ''}"><thead><tr><th>Joueur</th><th>Score</th><th>${goalWord()}s</th><th>Passes</th><th>Arrêts</th><th>Tirs</th></tr></thead><tbody>${[...G.cars].sort((a, b) => a.team - b.team || b.st.pts - a.st.pts).map(c => `<tr class="${c.human ? 'me' : ''}"><td><i style="background:${TEAMS[c.team].css}"></i>${esc(c.name)}${c.mvp ? ' <em class="mvp">MVP</em>' : ''}</td><td>${c.st.pts}</td><td>${c.st.but}</td><td>${c.st.passe}</td><td>${c.st.arret}</td><td>${c.st.tir}</td></tr>`).join('')}</tbody></table>`;
 // podium : les vainqueurs devant la caméra, le meilleur au centre
 function podium(team) {
   G.phase = 'end'; big(); $('feed').textContent = ''; showGates(false); tutoHide();
   $('again').textContent = G.ranked ? 'Match suivant' : isGuest() ? 'En attente de l’hôte' : 'Rejouer'; $('again').disabled = !G.ranked && isGuest(); $('toRoom').hidden = !!G.ranked || !G.net || isGuest();
   for (const c of G.cars) { c.mesh.visible = false; c.dead = 0; c.off.set(0, 0, 0); c.qoff.identity(); }
-  G.win = G.cars.filter(c => c.team === team).sort((a, b) => b.st.pts - a.st.pts); const spots = G.win.length === 2 ? [[-1.6, 0.4, 0.45], [1.8, -0.9, 0.1]] : [[0, 0, 0.3], [3.1, -3.6, 0.1], [-3.1, -3.6, 0.5]]; G.win.forEach((c, k) => { c.reset(...spots[k]); c.mesh.visible = true; }); ballM.visible = false; ball.p.set(0, ball.r, -40); ball.v.set(0, 0, 0); NET.bOff.set(0, 0, 0); camSnap = true;
+  G.win = G.cars.filter(c => c.team === team).sort((a, b) => b.st.pts - a.st.pts); const spots = G.win.length === 2 ? [[-1.6, 0.4, 0.45], [1.8, -0.9, 0.1]] : G.win.length === 4 ? [[-1.7, 0.5, 0.4], [1.9, -0.7, 0.15], [-4.6, -4, 0.55], [4.9, -4.8, 0.05]] : [[0, 0, 0.3], [3.1, -3.6, 0.1], [-3.1, -3.6, 0.5]]; G.win.forEach((c, k) => { c.reset(...spots[k]); c.mesh.visible = true; }); ballM.visible = false; ball.p.set(0, ball.r, -40); ball.v.set(0, 0, 0); NET.bOff.set(0, 0, 0); camSnap = true;
 }
 function finish() {
   const team = G.drill || G.score[0] > G.score[1] ? 0 : 1;
@@ -552,10 +598,24 @@ function hud(force) {
   const gi = G.goalInfo;
   put('info', G.phase === 'replay' ? `${!gi ? 'Ralenti' : gi.who === 'Toi' ? 'Ton ' + goalWord().toLowerCase() : gi.who === 'Contre son camp' ? gi.who : goalWord() + ' de ' + gi.who}${gi ? ` · ${gi.kmh} km/h` : ''} · ${BUTTONS[SET.bind.jump].split(' ')[0]} pour passer${G.net && NET.skips ? ` (${NET.skips[0]}/${NET.skips[1]})` : ''}` : NET.stalled ? 'En attente de l’hôte…' : me?.dead > 0 ? 'Retour en jeu…' : '');
   const key = G.phase === 'goal' && gi ? 'but' : clock + sc; if (HC.scr !== key) { HC.scr = key; W.drawScreen(G.phase === 'goal' && gi ? gi : { score: sc, clock, sub: G.drill ? DRILLS[G.drill].name : G.over ? 'Prolongation' : 'Stade La Ruche' }); }
+  powerHud();
   const free = G.drill === 'libre' || G.drill === 'tuto' || !!course() || TUNE.boost === 'infini', b = free ? 100 : Math.round(me.boost), shown = free ? '∞' : b; if (HC.b !== shown) { HC.b = shown; $('gv').textContent = shown; $('gauge').style.setProperty('--p', b); }
   // flèche vers le ballon quand il est hors champ
   const aim = course() ? course()[G.n]?.position || ball.p : G.tuto ? tutoAim() : ball.p, v = _a.copy(aim || ball.p).project(cam), off = v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1, A = $('arrow'); A.hidden = !aim || !off || G.phase !== 'play';
   if (!A.hidden) { let x = v.x, y = v.y; if (v.z > 1) { x = -x; y = -y; } const m = Math.max(Math.abs(x), Math.abs(y)) || 1; x /= m; y /= m; const w = $('view').clientWidth, h = $('view').clientHeight; A.style.transform = `translate(${w / 2 + x * w * 0.4}px,${h / 2 - y * h * 0.36}px) rotate(${Math.atan2(-y * h, x * w)}rad)`; }
+}
+function powerHud() {
+  const on = AR.mode === 'pouvoirs' && !!me && !G.drill && G.phase !== 'end';
+  const held_ = on && POWERS[me.pw], run = on && me.fxt > 0 ? POWERS[me.fx] : null, left = on ? Math.max(0, Math.ceil(held_ ? 0 : run ? me.fxt : me.pwt)) : 0;
+  const key = on ? `${me.pw}.${me.fx}.${!!run}.${left}` : 'off';
+  if (HC.pw === key) return; HC.pw = key;
+  const box = $('power'), btn = document.querySelector('#pad .pw'); box.hidden = !on;
+  if (!on) return;
+  const kind = held_ || run, label = held_ ? held_.name : run ? `${run.name} · ${left} s` : `dans ${left} s`;
+  box.classList.toggle('ready', !!held_); box.style.setProperty('--c', kind ? kind.color : '');
+  box.querySelector('i').innerHTML = kind ? icon(kind.id) : left; box.querySelector('b').textContent = label;
+  // si le joueur a mis une autre action sur ce bouton, on n'y touche pas
+  if (btn.classList.contains('pwonly')) { btn.querySelector('svg').innerHTML = ICONS[kind?.id] || ''; btn.querySelector('small').textContent = held_ ? held_.name : `${left} s`; btn.classList.toggle('wait', !held_); }
 }
 let current = 'home', setFrom = 'home';
 function show(id) {
@@ -595,20 +655,20 @@ document.addEventListener('visibilitychange', () => {
 // iOS ne rend le son qu'à l'occasion d'un appui
 for (const n of ['touchend', 'click', 'keydown']) addEventListener(n, () => { if (SND.ctx && SND.ctx.state !== 'running' && !document.hidden) SND.ctx.resume().catch(() => {}); }, true);
 
-const seg = (key, label, opts, sw, val = SET[key]) => `<fieldset><legend>${label}</legend><div class="seg${sw ? ' sw' : ''}">${(Array.isArray(opts) ? opts : Object.entries(opts)).map(([v, n]) => `<label><input type="radio" name="${key}" id="${key}-${v}" value="${v}" ${String(val) === v ? 'checked' : ''}><span${sw ? ` style="--c:${sw[v].c}"><em>${n}</em>` : `>${n}`}</span></label>`).join('')}</div></fieldset>`;
+const seg = (key, label, opts, sw, val = SET[key], cls = '') => `<fieldset><legend>${label}</legend><div class="seg${sw ? ' sw' : ''}${cls ? ' ' + cls : ''}">${(Array.isArray(opts) ? opts : Object.entries(opts)).map(([v, n]) => `<label><input type="radio" name="${key}" id="${key}-${v}" value="${v}" ${String(val) === v ? 'checked' : ''}><span${sw ? ` style="--c:${sw[v].c}"><em>${n}</em>` : `>${n}`}</span></label>`).join('')}</div></fieldset>`;
 const names = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.name || v]));
 const keys = L => '<dl>' + L.map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}${c ? `. Clavier : ${c}` : ''}</dd></div>`).join('') + '</dl>';
 const PLURAL = { facile: 'faciles', normal: 'normaux', expert: 'experts' };
 const playSub = () => { const n = LEVELS[SET.level].name.toLowerCase(), t = SET.time === '0' ? 'sans limite de temps' : `${SET.time} minutes`; $('playSub').textContent = `${SET.mode === 'foot' ? '' : MODES[SET.mode] + ' : '}${SET.size} contre ${SET.size}, bots ${PLURAL[n] || n}, ${t}${Object.keys(RULES).some(k => SET[k] !== RULES[k]) ? ', règles spéciales' : ''}`; };
 const drawSetup = () => {
   const open = $('mut')?.open ? ' open' : '';
-  $('setup').innerHTML = seg('mode', 'Jeu', MODES) + seg('size', 'Format', { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3' }) + seg('level', 'Niveau des bots', names(LEVELS)) + seg('time', 'Durée', [['2', '2 min'], ['3', '3 min'], ['5', '5 min'], ['10', '10 min'], ['0', 'Sans fin']]) + seg('mood', 'Ciel', SKIES) +
+  $('setup').innerHTML = seg('mode', 'Jeu', MODES, 0, SET.mode, 'grid') + `<p class="note" id="modeNote">${MODE_NOTES[SET.mode]}</p>` + seg('size', 'Format', { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3', 4: '4 v 4' }) + seg('level', 'Niveau des bots', names(LEVELS)) + seg('time', 'Durée', [['2', '2 min'], ['3', '3 min'], ['5', '5 min'], ['10', '10 min'], ['0', 'Sans fin']]) + seg('mood', 'Ciel', SKIES) +
     `<details id="mut"${open}><summary>Options spéciales</summary>${Object.entries(MUT).map(([k, [label, opts]]) => seg(k, label, opts)).join('')}<button data-reset="rules">Règles standard</button></details>`;
 };
 drawSetup();
 $('garageOpts').innerHTML = seg('car', 'Voiture', names(CHASSIS)) + '<p class="note" id="carNote"></p>' + seg('livery', 'Livrée', LIVERY) + seg('accent', 'Couleur secondaire', names(ACCENTS), ACCENTS) + seg('rim', 'Jantes', RIMS) + seg('finish', 'Peinture', FINISH);
 $('drills').innerHTML = Object.entries(DRILLS).map(([k, d]) => `<button data-drill="${k}">${d.name}<small>${d.note}</small></button>`).join('');
-$('helpKeys').innerHTML = '<p class="note">Disposition d’origine : les boutons se réassignent dans Réglages.</p>' + keys([['✕ Croix', 'Saut, deux fois pour un double saut ou une pirouette', 'Espace'], ['○ Rond', 'Boost, consomme la jauge', 'Maj'], ['□ Carré', 'Glisse au sol, tonneau en l’air avec le stick', 'Ctrl'], ['△ Triangle', 'Caméra ballon ou voiture', 'C'], ['R2 et L2', 'Accélérer, freiner et reculer', 'Z et S'], ['L1 et R1', 'Tonneau à gauche, à droite', 'A et E'], ['Stick gauche', 'Diriger ; en l’air, incliner le nez. Au doigt, pose le pouce n’importe où à gauche', 'ZQSD ou flèches'], ['Stick droit et R3', 'Regarder autour ; R3 regarde derrière (au doigt : tiens le stick sans le bouger)', 'souris, et V'], ['Croix directionnelle', 'Messages rapides : une direction pour le thème, une autre pour la phrase. En entraînement libre : ▲ lance le ballon, ◀ ▶ te fait une passe, ▼ le pose sur ton toit', '1 à 4'], ['Share', 'Maintenu : tableau des scores. En entraînement libre : nouveau ballon', 'Tab'], ['Options', 'Pause', 'Échap']]);
+$('helpKeys').innerHTML = '<p class="note">Disposition d’origine : les boutons se réassignent dans Réglages.</p>' + keys([['✕ Croix', 'Saut, deux fois pour un double saut ou une pirouette', 'Espace'], ['○ Rond', 'Boost, consomme la jauge', 'Maj'], ['□ Carré', 'Glisse au sol, tonneau en l’air avec le stick', 'Ctrl'], ['△ Triangle', 'Caméra ballon ou voiture', 'C'], ['R2 et L2', 'Accélérer, freiner et reculer', 'Z et S'], ['L1 et R1', 'Tonneau à gauche, à droite', 'A et E'], ['Stick gauche', 'Diriger ; en l’air, incliner le nez. Au doigt, pose le pouce n’importe où à gauche', 'ZQSD ou flèches'], ['Stick droit et R3', 'Regarder autour ; R3 regarde derrière (au doigt : tiens le stick sans le bouger)', 'souris, et V'], ['L3 ou bouton pouvoir', 'Mode Pouvoirs : lance le pouvoir que tu as en main', 'F'], ['Croix directionnelle', 'Messages rapides : une direction pour le thème, une autre pour la phrase. En entraînement libre : ▲ lance le ballon, ◀ ▶ te fait une passe, ▼ le pose sur ton toit', '1 à 4'], ['Share', 'Maintenu : tableau des scores. En entraînement libre : nouveau ballon', 'Tab'], ['Options', 'Pause', 'Échap']]);
 $('helpTech').innerHTML = keys([['Tonneau', 'En l’air, maintiens L1 ou R1, ou □ avec le stick. Avec ○ en même temps pour voler en vrille.'], ['Pirouette', '✕, puis une direction et ✕. Gagne de la vitesse et frappe plus fort.'], ['Aérien', '✕ en tirant le stick vers le bas, puis ○ pour voler vers le ballon.'], ['Aérien rapide', '✕ maintenu, ○, puis ✕ sans direction pour monter plus vite.'], ['Dribble', 'Laisse le ballon se poser sur ton toit et garde la même vitesse que lui.'], ['Flick', 'En dribble, ballon plutôt vers l’avant du toit : ✕, puis aussitôt une direction et ✕.'], ['Demi-tour salto', 'Stick bas, ✕ ✕, puis stick haut aussitôt et □ avec une direction pour te redresser.'], ['Atterrissage lancé', 'Petit saut, incline-toi, puis pirouette juste avant de toucher le sol.'], ['Pirouette rechargée', 'En l’air, touche le ballon avec les quatre roues.'], ['Double touche', 'Vise la vitre au-dessus du but, puis reprends le rebond.'], ['Pulvérisation', 'Percute un adversaire de face à pleine vitesse. Il revient 3 secondes plus tard.']]);
 const fmt = v => String(v).replace('.', ',').replace('-', '−');
 const range = (k, label, min, max, step) => `<label class="rg" for="${k}">${label} <output id="o-${k}">${fmt(SET[k])}</output></label><input type="range" id="${k}" min="${min}" max="${max}" step="${step}" value="${SET[k]}">`;
@@ -629,7 +689,8 @@ padStyle();
 // les petits textes des boutons tactiles suivent les réglages ; le bouton du saut reste visible au ralenti
 function padLabels(bind = SET.bind) {
   const act = Object.fromEntries(Object.entries(bind).map(([a, k]) => [k, a]));
-  for (const e of document.querySelectorAll('#pad [data-b]:not(.roll)')) { const a = act[e.dataset.b]; if (!a) continue; const s = e.querySelector('small'); if (s) s.textContent = ACTIONS[a][2]; e.classList.toggle('jump', a === 'jump'); }
+  for (const e of document.querySelectorAll('#pad [data-b]:not(.roll)')) { const a = act[e.dataset.b]; if (!a) continue; const s = e.querySelector('small'); if (s) s.textContent = ACTIONS[a][2]; e.classList.toggle('jump', a === 'jump'); if (e.classList.contains('pw')) e.classList.toggle('pwonly', a === 'item'); }
+  delete HC.pw;
 }
 const hudSize = () => { document.documentElement.style.setProperty('--hud', SET.hudScale / 100); flank(); };
 padLabels(); hudSize();
@@ -644,7 +705,7 @@ document.addEventListener('input', e => {
   if (!(k in SET)) return;
   SET[k] = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value; store.set('set', SET); if (t.type === 'range') $('o-' + k).textContent = fmt(t.value);
   if (k === 'btnSize' || k === 'btnOpa' || k === 'rollKeys') padStyle(); if (k === 'hudScale') hudSize(); if (k === 'vol') SND.volume(); if (k === 'chatOn' && !SET.chatOn) $('chat').textContent = ''; if (k === 'dzDodge') TUNE.dz = SET.dzDodge;
-  if (CAMKEYS.includes(k)) markPreset(); if (k === 'quality') pickQ(); if (k === 'sound') SND.on = SET.sound; if (k === 'mood') setSky(); if (k === 'mode') { setup({ demo: true }); playSub(); } if (['car', 'livery', 'accent', 'rim', 'finish'].includes(k)) { note(); hero(); }
+  if (CAMKEYS.includes(k)) markPreset(); if (k === 'quality') pickQ(); if (k === 'sound') SND.on = SET.sound; if (k === 'mood') setSky(); if (k === 'mode') { setup({ demo: true }); playSub(); $('modeNote').textContent = MODE_NOTES[SET.mode]; } if (['car', 'livery', 'accent', 'rim', 'finish'].includes(k)) { note(); hero(); }
 });
 function drawStats() {
   const d = classement(), pc = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) + ' %' : '0 %';
@@ -725,11 +786,12 @@ function update(dt) {
   if (!PAD.cross) G.skip = false; else if (G.phase !== 'replay') G.skip = true; // ne pas passer le ralenti avec un appui déjà tenu
   if (!G.paused) {
     if (G.phase === 'menu') ballM.position.copy(ball.p); else play(dt);
-    eV.crossVectors(ball.v, _b.set(0, 1, 0)); if (eV.lengthSq() > 1) eV.normalize(); rb.col[12].copy(WHITE); rb.add(12, ballM.position, eV, ball.r * 0.42, ballM.visible && G.phase === 'play' && ball.v.lengthSq() > 2500 ? 0.22 : 0, dt);
+    eV.crossVectors(ball.v, _b.set(0, 1, 0)); if (eV.lengthSq() > 1) eV.normalize(); rb.col[BALL_TRAIL].copy(WHITE); rb.add(BALL_TRAIL, ballM.position, eV, ball.r * 0.42, ballM.visible && G.phase === 'play' && ball.v.lengthSq() > 2500 ? 0.22 : 0, dt);
+    W.view?.update(dt, clockT, G.cars, ball, ballM, fx, cam, G.phase !== 'replay' && !G.demo);
     fx.step(dt); rb.flush(); boom.step(dt, cam); skids.u.now.value = clockT; W.glassU.hit.value.w += dt; W.stepPads(clockT, cam.position); W.ads.offset.x = clockT * 0.006;
   }
   const near = G.phase === 'menu' ? 0.08 : G.phase === 'end' ? 0.7 : Math.abs(ball.p.z) > AR.L - 55 ? 0.45 : 0.12; G.hype += (near - G.hype) * (1 - Math.exp(-(G.hype > near ? 0.7 : 2) * dt)); W.crowdU.hype.value = calm ? 0 : G.hype; W.crowdU.t.value = clockT;
-  const bp = ballM.position; ringM.visible = ballB.visible = ballM.visible && Math.abs(bp.z) < AR.L + AR.GD; ringM.position.set(bp.x, 0.05, bp.z); ballB.position.set(bp.x, 0.03, bp.z); ballB.scale.setScalar(ball.r * (1.7 + bp.y * 0.025)); ballB.material.opacity = clamp(1.15 - bp.y / 45, 0.2, 1); ringM.material.opacity = clamp(bp.y / 12 - 0.35, 0, 0.75); W.glassU.ball.value.copy(bp);
+  const bp = ballM.position; ringM.visible = ballB.visible = ballM.visible && Math.abs(bp.z) < AR.L + AR.GD && !(AR.tiles && (bp.y < 0 || TILES.openAt(bp.x, bp.z))); ringM.position.set(bp.x, 0.05, bp.z); ballB.position.set(bp.x, 0.03, bp.z); ballB.scale.setScalar(ball.r * (1.7 + bp.y * 0.025)); ballB.material.opacity = clamp(1.15 - bp.y / 45, 0.2, 1); ringM.material.opacity = clamp(bp.y / 12 - 0.35, 0, 0.75); W.glassU.ball.value.copy(bp);
   for (const c of G.cars) { const m = c.mesh, y = m.position.y; c.blob.visible = m.visible && y < 14; eV.set(0, 0, 1).applyQuaternion(m.quaternion); c.blob.position.set(m.position.x + eV.x * c.box.ox, 0.03, m.position.z + eV.z * c.box.ox); c.blob.scale.set(c.box.w + 1.1, c.box.l + 1.2, 1); c.blob.rotation.z = Math.atan2(eV.x, eV.z); c.blob.material.opacity = clamp(1 - y / 11, 0, 0.85); }
   if (HERO.b) { HERO.b.visible = !!HERO.g; HERO.b.position.set(0, 0.03, 0); HERO.b.scale.set(3.8, 5.2, 1); }
   camera(dt);
