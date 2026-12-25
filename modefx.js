@@ -19,12 +19,11 @@ const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id] || '
 
 // Construit le décor propre au mode ; tout est rangé sous `root`, et libéré avec le stade
 function buildModeView(root, mode) {
-  if (mode === 'pouvoirs') return powerView(root);
-  if (mode === 'alveoles') return tileView(root);
-  if (mode === 'chercheur') return seekView(root);
   if (mode === 'ejection') return plateView(root);
   if (mode === 'aiguillon') return stingView(root);
-  return null;
+  // les effets des pouvoirs restent invisibles tant qu'aucun n'est lancé : ils accompagnent tous les autres jeux à ballon
+  const own = mode === 'alveoles' ? tileView(root) : mode === 'chercheur' ? seekView(root) : null, power = powerView(root);
+  return own ? { update(...args) { own.update(...args); power.update(...args); } } : power;
 }
 const hexRing = (a, b) => new THREE.RingGeometry(a, b, 6);
 const glowMat = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });

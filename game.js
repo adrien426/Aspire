@@ -14,7 +14,8 @@ const MUT = {
   mBounce: ['Rebond du ballon', [['0.3', 'Faible'], ['0.6', 'Normal'], ['0.8', 'Fort'], ['0.95', 'Fou']]],
   mDemo: ['Démolitions', [['normal', 'Normales'], ['non', 'Aucune'], ['contact', 'Au contact']]],
   mSpeed: ['Vitesse du jeu', [['0.6', 'Ralentie'], ['1', 'Normale'], ['1.25', 'Rapide']]],
-  mGhost: ['Ballon fantôme', [['non', 'Non'], ['oui', 'Oui']]]
+  mGhost: ['Ballon fantôme', [['non', 'Non'], ['oui', 'Oui']]],
+  mRumble: ['Pouvoirs', [['non', 'Non'], ['oui', 'Oui']]]
 };
 // les variantes : des réglages d'options spéciales tout prêts
 const VARIANTS = {
@@ -24,7 +25,8 @@ const VARIANTS = {
   lune: ['Clair de lune', 'Faible gravité : tout le monde vole.', { mGrav: '0.5', mBoost: 'recharge' }],
   vitesse: ['Démons de vitesse', 'Jeu plus rapide, chaque contact démolit.', { mSpeed: '1.25', mBoost: 'infini', mDemo: 'contact' }],
   folle: ['Balle folle', 'Un petit ballon qui rebondit partout.', { mSize: '0.65', mBounce: '0.95' }],
-  fantome: ['Ballon fantôme', 'Le ballon ne se montre que par éclairs : suis son ombre au sol.', { mGhost: 'oui' }]
+  fantome: ['Ballon fantôme', 'Le ballon ne se montre que par éclairs : suis son ombre au sol.', { mGhost: 'oui' }],
+  pouvoirs: ['Avec pouvoirs', 'Les huit pouvoirs s’invitent dans ce jeu.', { mRumble: 'oui' }]
 };
 const SKIES = { auto: 'Varié', couchant: 'Couchant', jour: 'Jour', nuit: 'Nuit' };
 const MODES = { foot: 'Football', pouvoirs: 'Pouvoirs', alveoles: 'Alvéoles', chercheur: 'Chercheur', aiguillon: 'Aiguillon', basket: 'Basket', hockey: 'Hockey', ejection: 'Éjection' };
@@ -53,8 +55,10 @@ const PRESETS = {
   large: ['Vue large', { dist: 340, height: 140, angle: -6, stiff: 0.35 }]
 };
 const CAMKEYS = ['fov', 'dist', 'height', 'angle', 'stiff', 'swivel', 'trans'];
-const RULES = { goals: '0', mBoost: 'normal', mPower: '1', mGrav: '1', mSize: '1', mWeight: '1', mBounce: '0.6', mDemo: 'normal', mSpeed: '1', mGhost: 'non' };
+const RULES = { goals: '0', mBoost: 'normal', mPower: '1', mGrav: '1', mSize: '1', mWeight: '1', mBounce: '0.6', mDemo: 'normal', mSpeed: '1', mGhost: 'non', mRumble: 'non' };
 // la variante que décrivent ces réglages (le nombre de buts pour gagner n'en fait pas partie), ou rien
+// là où les pouvoirs sont déjà le jeu (ou n'y ont pas leur place), on ne les propose pas
+const variantList = mode => Object.entries(VARIANTS).filter(([k]) => k !== 'pouvoirs' || mode !== 'pouvoirs' && mode !== 'aiguillon').map(([k, v]) => [k, v[0]]);
 const variantOf = o => Object.keys(VARIANTS).find(k => Object.keys(RULES).every(r => r === 'goals' || o[r] === (VARIANTS[k][2][r] ?? RULES[r]))) || '';
 const DEF = { v: 5, mode: 'foot', size: '2', level: 'normal', time: '5', rounds: '3', mood: 'auto', car: 'cetoine', livery: 'course', accent: 'ivoire', rim: 'cinq', finish: 'metal', trail: 'flamme', topper: 'aucun', boom: 'eclats', quality: 'auto', fps: false, ...CFG, ...RULES, sound: true, vib: true, ballcam: true, vol: 100, volCar: 100, volCrowd: 100, volMusic: 60, hudScale: 100, tags: true, chatOn: true };
 const SAVED = store.get('set', {}); if (!(SAVED.v >= 2)) delete SAVED.time; if (!(SAVED.v >= 3)) delete SAVED.sens; if (!(SAVED.v >= 4)) delete SAVED.rollKeys; if (!(SAVED.v >= 5) && SAVED.finish === 'vernis') delete SAVED.finish; // d'anciens réglages ne masquent pas les nouvelles valeurs conseillées
@@ -68,7 +72,7 @@ const special = () => Object.keys(RULES).some(k => SET[k] !== RULES[k]) || SET.t
 function rules(std, o = SET) {
   Object.assign(TUNE, BASE); TUNE.dz = SET.dzDodge; if (std) return;
   TUNE.g *= +o.mGrav; TUNE.ballR *= +o.mSize; TUNE.mass *= +o.mWeight; TUNE.bounce = +o.mBounce; TUNE.boostGround *= +o.mPower; TUNE.boostAir *= +o.mPower;
-  TUNE.boost = o.mBoost; TUNE.demo = o.mDemo; TUNE.speed = +o.mSpeed; TUNE.ghost = o.mGhost === 'oui';
+  TUNE.boost = o.mBoost; TUNE.demo = o.mDemo; TUNE.speed = +o.mSpeed; TUNE.ghost = o.mGhost === 'oui'; TUNE.powers = o.mRumble === 'oui';
 }
 const PROF = store.get('prof', { elo: 300, m: 0, w: 0, but: 0, tir: 0, passe: 0, arret: 0, demo: 0, best: 0, rings: 0, slalom: 0 });
 initXp(); lockedOut(SET);
@@ -215,8 +219,9 @@ function setup(o) {
   const net = o.net, file = o.ranked && PLAYLISTS[o.ranked.pl], cup = o.cup ? cupLoad() : null, opt = net ? net.cfg : file ? { ...RULES, mode: file.mode, size: String(file.size), time: '5' } : cup ? { ...RULES, mode: cup.mode, size: String(cup.size), time: '3' } : SET;
   G.cup = cup ? { opp: cupOpponent(cup), round: cup.round } : null;
   const mode = o.drill ? 'foot' : opt.mode || 'foot'; // les exercices se font au football
-  useArena(mode); padLabels(o.drill === 'tuto' ? DEFBIND : SET.bind); modeReset([]); MX.ev.length = 0; document.body.classList.toggle('pouvoirs', (mode === 'pouvoirs' || mode === 'aiguillon') && !o.demo); document.body.classList.toggle('ffa', AR.pit && !o.demo); $('ffa').hidden = !AR.pit || !!o.demo;
+  useArena(mode); padLabels(o.drill === 'tuto' ? DEFBIND : SET.bind); modeReset([]); MX.ev.length = 0; document.body.classList.toggle('ffa', AR.pit && !o.demo); $('ffa').hidden = !AR.pit || !!o.demo;
   rules(o.drill || o.demo, opt);
+  document.body.classList.toggle('pouvoirs', (powered() || mode === 'aiguillon') && !o.demo);
   if (AR.pit) { TUNE.boost = 'recharge'; TUNE.demo = 'non'; EJ.target = +(opt.rounds || SET.rounds) || 3; }
   if (mode === 'alveoles' && TUNE.boost === 'normal') TUNE.boost = 'infini'; // pas de fleurs sur le sol d'alvéoles
   if (mode === 'hockey') { const k = TUNE.ballR / BASE.ballR; TUNE.mass *= 1.5; ball.shape(3.4 * k, 1.15 * k); } else ball.shape(TUNE.ballR * (mode === 'basket' ? 1.04 : 1));
@@ -732,7 +737,7 @@ function hud(force) {
 function powerHud() {
   if (AR.pit) return chargeHud();
   if (AR.mode === 'aiguillon') return stingHud();
-  const on = AR.mode === 'pouvoirs' && !!me && !G.drill && G.phase !== 'end';
+  const on = powered() && !!me && !G.drill && G.phase !== 'end';
   const held_ = on && POWERS[me.pw], run = on && me.fxt > 0 ? POWERS[me.fx] : null, left = on ? Math.max(0, Math.ceil(held_ ? 0 : run ? me.fxt : me.pwt)) : 0;
   const key = on ? `${me.pw}.${me.fx}.${!!run}.${left}` : 'off';
   if (HC.pw === key) return; HC.pw = key;
@@ -790,7 +795,7 @@ const playSub = () => { const n = LEVELS[SET.level].name.toLowerCase(), t = SET.
 const drawSetup = () => {
   const open = $('mut')?.open ? ' open' : '';
   const solo = SET.mode === 'ejection';
-  $('setup').innerHTML = seg('mode', 'Jeu', MODES, 0, SET.mode, 'grid') + `<p class="note" id="modeNote">${MODE_NOTES[SET.mode]}</p>` + (solo ? '' : seg('variant', 'Variante', Object.entries(VARIANTS).map(([k, v]) => [k, v[0]]), 0, variantOf(SET), 'grid') + `<p class="note">${VARIANTS[variantOf(SET)]?.[1] || 'Réglages sur mesure, dans les options spéciales.'}</p>`) + seg('size', solo ? 'Joueurs' : 'Format', solo ? { 1: '2', 2: '4', 3: '6', 4: '8' } : { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3', 4: '4 v 4' }) + seg('level', 'Niveau des bots', names(LEVELS)) + (solo ? seg('rounds', 'Manches pour gagner', [['1', '1'], ['3', '3'], ['5', '5']]) : seg('time', 'Durée', [['2', '2 min'], ['3', '3 min'], ['5', '5 min'], ['10', '10 min'], ['0', 'Sans fin']])) + seg('mood', 'Ciel', SKIES) +
+  $('setup').innerHTML = seg('mode', 'Jeu', MODES, 0, SET.mode, 'grid') + `<p class="note" id="modeNote">${MODE_NOTES[SET.mode]}</p>` + (solo ? '' : seg('variant', 'Variante', variantList(SET.mode), 0, variantOf(SET), 'grid') + `<p class="note">${VARIANTS[variantOf(SET)]?.[1] || 'Réglages sur mesure, dans les options spéciales.'}</p>`) + seg('size', solo ? 'Joueurs' : 'Format', solo ? { 1: '2', 2: '4', 3: '6', 4: '8' } : { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3', 4: '4 v 4' }) + seg('level', 'Niveau des bots', names(LEVELS)) + (solo ? seg('rounds', 'Manches pour gagner', [['1', '1'], ['3', '3'], ['5', '5']]) : seg('time', 'Durée', [['2', '2 min'], ['3', '3 min'], ['5', '5 min'], ['10', '10 min'], ['0', 'Sans fin']])) + seg('mood', 'Ciel', SKIES) +
     `<details id="mut"${open}><summary>Options spéciales</summary>${Object.entries(MUT).map(([k, [label, opts]]) => seg(k, label, opts)).join('')}<button data-reset="rules">Règles standard</button></details>`;
 };
 drawSetup();

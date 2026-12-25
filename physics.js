@@ -31,6 +31,7 @@ const TUNE = {
   g: U(650), max: U(2300), sonic: U(2200), keep: U(2100), brake: U(3500), coast: U(525),
   boostGround: U(2975 / 3), boostAir: U(3175 / 3), burn: 100 / 3, airThr: U(200 / 3),
   jump: U(875 / 3), hold: U(4375 / 3), holdT: 0.2, dodge: U(500), flipT: 0.65, dodgeWindow: 1.25, dz: 0.5,
+  ghost: false, powers: false, // variantes : ballon fantôme, pouvoirs dans les autres jeux
   ballR: U(92.75), ballMax: U(6000), drag: 0.03, bounce: 0.6,
   mass: 30, lift: 0.35, pop: 0, popV: 0, boost: 'normal', demo: 'normal', speed: 1 // options de match
 };

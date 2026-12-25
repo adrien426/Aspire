@@ -23,6 +23,9 @@ const WALL_IN = 9; // le rempart se dresse à cette distance devant la ligne de 
 const MX = { freeze: 0, fv: new V3(), carrier: -1, carry: 0, rel: new V3(), walls: [0, 0], seek: 0, speed: 0, bump: 0, off: false, charge: 0, side: -1, arm: 0, touched: false, ev: [] };
 const _mball = new Ball(), _ma = new V3(), _mb = new V3(), _mc = new V3(), _md = new V3(), _mq = new Q4(), _mm = new THREE.Matrix4();
 
+// les pouvoirs : leur mode, ou la variante « avec pouvoirs » des autres jeux à ballon
+const powered = () => !AR.pit && AR.mode !== 'aiguillon' && (AR.mode === 'pouvoirs' || !!TUNE.powers);
+
 // ---------- le sol d'alvéoles ----------
 // Deux moitiés symétriques d'hexagones à côtés plats. Une alvéole touchée se fêle, puis s'ouvre ; le ballon tombe dedans.
 // La bande centrale et le bord, contre les parois, ne cassent jamais.
@@ -75,10 +78,10 @@ function modeReset(cars) {
 }
 // hôte et jeu en solo seulement : le hasard ne doit tomber qu'une fois
 function modeGrant(cars, dt) {
-  if (AR.mode !== 'pouvoirs') return;
+  if (!powered()) return;
   cars.forEach((c, k) => {
     if (c.pw || c.fxt > 0 || c.dead > 0 || (c.pwt -= dt) > 0) return;
-    let p; do p = 1 + (Math.random() * (POWERS.length - 1) | 0); while (p === c.last);
+    let p; do p = 1 + (Math.random() * (POWERS.length - 1) | 0); while (p === c.last || !AR.GW && p === PW.rempart); // sans cage, pas de rempart
     c.pw = c.last = p; c.pwt = 0; MX.ev.push(['got', k, p]);
   });
 }
@@ -153,7 +156,7 @@ function usePower(cars, k, ball) {
 function modePre(cars, ball, dt) {
   if (AR.pit) return ejectPre(cars, dt);
   if (AR.mode === 'aiguillon') return stingPre(cars, ball, dt);
-  if (AR.mode !== 'pouvoirs') return;
+  if (!powered()) return;
   cars.forEach((c, k) => {
     const press = c.in.use && !c.prevUse; c.prevUse = !!c.in.use;
     if (c.dead > 0) { c.fxt = c.swarm = 0; if (MX.carrier === k) release(cars, ball); return; }
@@ -250,9 +253,9 @@ function stingBall(cars, ball, dt) {
 // ---------- à chaque pas ----------
 // remplace ball.step : gel, ballon porté, aimant, course du ballon chercheur, rempart, sol qui casse
 function modeBall(cars, ball, dt) {
-  const mode = AR.mode;
+  const mode = AR.mode, pw = powered();
   if (mode === 'aiguillon') return stingBall(cars, ball, dt);
-  if (mode === 'pouvoirs') {
+  if (pw) {
     if (MX.freeze > 0) {
       MX.freeze -= dt; ball.v.set(0, 0, 0); ball.impact = 0; ball.floor = false;
       if (MX.freeze <= 0) { MX.freeze = 0; ball.v.copy(MX.fv).multiplyScalar(0.5); MX.ev.push(['thaw']); }
@@ -266,21 +269,24 @@ function modeBall(cars, ball, dt) {
     }
     if (MX.carrier >= 0) release(cars, ball);
     for (const o of cars) if (o.fx === PW.aimant && o.fxt > 0) magnet(o, ball, dt);
-  } else if (mode === 'chercheur') { MX.bump = Math.max(0, MX.bump - dt); seek(ball, dt); }
+  }
+  if (mode === 'chercheur') { MX.bump = Math.max(0, MX.bump - dt); seek(ball, dt); }
   ball.step(dt);
-  if (mode === 'pouvoirs') walls(ball); else if (mode === 'chercheur') seekBounce(ball); else if (AR.tiles) tileImpact(ball);
+  if (pw) walls(ball);
+  if (mode === 'chercheur') seekBounce(ball); else if (AR.tiles) tileImpact(ball);
 }
 // la voiture qui porte le ballon ne le heurte pas
 const modeHits = k => AR.mode === 'aiguillon' ? MX.carrier < 0 : MX.carrier !== k; // porté par l'aiguillon, personne ne le frappe
 // après une touche (hitBall a rendu une force)
 function modeTouch(cars, c, ball, force) {
   const k = cars.indexOf(c);
-  if (AR.mode === 'pouvoirs') {
+  if (powered()) {
     if (MX.freeze > 0) { MX.freeze = 0; MX.ev.push(['thaw']); }
     if (MX.carrier >= 0 && MX.carrier !== k) release(cars, ball, false, true);
     if (c.fx === PW.gelee && c.fxt > 0 && force > 3) ball.v.addScaledVector(_ma.copy(ball.p).sub(c.p).normalize(), Math.min(force, 80) * 0.55);
     if (c.fx === PW.miel && c.fxt > 0 && MX.carrier < 0) stick(cars, k, ball);
-  } else if (AR.mode === 'aiguillon') {
+  }
+  if (AR.mode === 'aiguillon') {
     MX.touched = true;
     if (MX.arm <= 0 && MX.carrier < 0 && !(c.stk > 0)) stick(cars, k, ball, STING_HOLD);
   } else if (AR.mode === 'chercheur') {
@@ -292,23 +298,22 @@ function modeTouch(cars, c, ball, force) {
 // prévision de trajectoire : sol percé, gel et ballon chercheur
 HOOKS.open = (x, z) => AR.tiles && TILES.openAt(x, z);
 HOOKS.ballForce = (b, dt, t) => {
-  if (AR.mode === 'chercheur') return seek(b, dt);
-  if (AR.mode === 'aiguillon') { if (MX.carrier >= 0) b.v.set(0, 0, 0); return; }
-  if (AR.mode !== 'pouvoirs') return;
-  if (MX.carrier >= 0) b.v.set(0, 0, 0); // porté : il ne tombera pas tout seul
-  else if (MX.freeze > 0) { if (t < MX.freeze) b.v.set(0, 0, 0); else if (t - dt < MX.freeze) b.v.copy(MX.fv).multiplyScalar(0.5); }
+  if (AR.mode === 'aiguillon' || powered() && MX.carrier >= 0) { if (MX.carrier >= 0) b.v.set(0, 0, 0); return; } // porté : il ne tombera pas tout seul
+  if (powered() && MX.freeze > 0) { if (t < MX.freeze) return void b.v.set(0, 0, 0); if (t - dt < MX.freeze) b.v.copy(MX.fv).multiplyScalar(0.5); }
+  if (AR.mode === 'chercheur') seek(b, dt);
 };
 
 // ---------- photos réseau ----------
-const modeBytes = n => AR.pit ? ejectBytes(n) : AR.mode === 'pouvoirs' ? n * 8 + 27 : AR.mode === 'aiguillon' ? 12 : AR.tiles ? Math.ceil(TILES.n / 4) + 3 : AR.mode === 'chercheur' ? 4 : 0;
+const modeBytes = n => AR.pit ? ejectBytes(n) : AR.mode === 'aiguillon' ? 12 : (powered() ? n * 8 + 27 : 0) + (AR.tiles ? Math.ceil(TILES.n / 4) + 3 : AR.mode === 'chercheur' ? 4 : 0);
 function modeWrite(d, o, cars) {
   if (AR.pit) return ejectWrite(d, o, cars);
   const u8 = v => { d.setUint8(o, v); o += 1; }, i16 = v => { d.setInt16(o, clamp(Math.round(v) || 0, -32767, 32767)); o += 2; }, f32 = v => { d.setFloat32(o, v); o += 4; };
-  if (AR.mode === 'pouvoirs') {
+  if (powered()) {
     for (const c of cars) { u8(c.pw); u8(c.fx); i16(c.pwt * 100); i16(c.fxt * 1000); i16(c.swarm * 1000); }
     i16(MX.freeze * 1000); f32(MX.fv.x); f32(MX.fv.y); f32(MX.fv.z); u8(MX.carrier < 0 ? 255 : MX.carrier); i16(MX.carry * 1000);
     i16(MX.rel.x * 500); i16(MX.rel.y * 500); i16(MX.rel.z * 500); i16(MX.walls[0] * 1000); i16(MX.walls[1] * 1000);
-  } else if (AR.mode === 'aiguillon') { u8(MX.carrier < 0 ? 255 : MX.carrier); i16(MX.carry * 1000); i16(MX.rel.x * 500); i16(MX.rel.y * 500); i16(MX.rel.z * 500); i16(MX.arm * 1000); u8(MX.touched ? 1 : 0); }
+  }
+  if (AR.mode === 'aiguillon') { u8(MX.carrier < 0 ? 255 : MX.carrier); i16(MX.carry * 1000); i16(MX.rel.x * 500); i16(MX.rel.y * 500); i16(MX.rel.z * 500); i16(MX.arm * 1000); u8(MX.touched ? 1 : 0); }
   else if (AR.tiles) {
     for (let k = 0; k < TILES.n; k += 4) { let v = 0; for (let j = 0; j < 4 && k + j < TILES.n; j++) v |= TILES.state[k + j] << j * 2; u8(v); }
     i16(MX.charge * 10); u8(MX.side + 1);
@@ -318,11 +323,12 @@ function modeWrite(d, o, cars) {
 function modeRead(d, o, cars) {
   if (AR.pit) return ejectRead(d, o, cars);
   const u8 = () => d.getUint8(o++), i16 = () => { const v = d.getInt16(o); o += 2; return v; }, f32 = () => { const v = d.getFloat32(o); o += 4; return v; };
-  if (AR.mode === 'pouvoirs') {
+  if (powered()) {
     for (const c of cars) { c.pw = Math.min(u8(), POWERS.length - 1); c.fx = Math.min(u8(), POWERS.length - 1); c.pwt = i16() / 100; c.fxt = i16() / 1000; c.swarm = i16() / 1000; }
     MX.freeze = i16() / 1000; MX.fv.set(f32(), f32(), f32()); const k = u8(); MX.carrier = k < cars.length ? k : -1; MX.carry = i16() / 1000;
     MX.rel.set(i16() / 500, i16() / 500, i16() / 500); MX.walls[0] = i16() / 1000; MX.walls[1] = i16() / 1000;
-  } else if (AR.mode === 'aiguillon') { const k = u8(); MX.carrier = k < cars.length ? k : -1; MX.carry = i16() / 1000; MX.rel.set(i16() / 500, i16() / 500, i16() / 500); MX.arm = i16() / 1000; MX.touched = !!u8(); }
+  }
+  if (AR.mode === 'aiguillon') { const k = u8(); MX.carrier = k < cars.length ? k : -1; MX.carry = i16() / 1000; MX.rel.set(i16() / 500, i16() / 500, i16() / 500); MX.arm = i16() / 1000; MX.touched = !!u8(); }
   else if (AR.tiles) {
     let changed = false;
     for (let k = 0; k < TILES.n; k += 4) { const v = u8(); for (let j = 0; j < 4 && k + j < TILES.n; j++) { const s = v >> j * 2 & 3; if (TILES.state[k + j] !== s) { TILES.state[k + j] = s; changed = true; } } }
