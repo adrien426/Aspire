@@ -153,7 +153,7 @@ function viewCamera(dt) {
     want.set(c.p.x + Math.sin(VIEW.back) * 12.5, c.p.y + 3.8, c.p.z + Math.cos(VIEW.back) * 12.5); aim.lerp(c.p, 0.25); fov = tall ? 86 : 62;
   } else if (VIEW.cam === 'orbite') { const d = VIEW_ZOOM[VIEW.zoom], h = Math.cos(VIEW.pitch) * d; want.set(b.x + Math.sin(VIEW.yaw) * h, b.y + Math.sin(VIEW.pitch) * d, b.z + Math.cos(VIEW.yaw) * h); }
   else { want.set(b.x, AR.H - 5, b.z); aim.set(b.x, 0, b.z); cam.up.set(tall ? 0 : 1, 0, tall ? 1 : 0); fov = tall ? 84 : 66; } // juste sous la verrière
-  if (AR.pit === false) want.y = Math.max(0.8, want.y);
+  want.y = Math.max(0.8, want.y); // jamais sous la pelouse
   // seule la vue télé traîne ; les autres collent à leur sujet, sinon un ballon rapide sort de l'image
   if (VIEW.cam === 'tele') cam.position.lerp(want, k); else cam.position.set(want.x, camSnap || VIEW.cam === 'orbite' ? want.y : lerp(cam.position.y, want.y, k), want.z);
   VIEW.aim.lerp(aim, camSnap ? 1 : 1 - Math.exp(-9 * dt)); cam.lookAt(VIEW.aim);
