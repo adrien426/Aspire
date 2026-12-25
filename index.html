@@ -40,7 +40,7 @@
     <div id="arrow" hidden></div>
     <div id="power" hidden><i></i><b></b></div>
     <div id="gauge"><b id="gv">33</b><span>boost</span></div>
-    <div id="tools"><button id="bReset" hidden>Ballon</button><button id="bPause" aria-label="Pause"><i></i><i></i></button></div>
+    <div id="tools"><button id="bKeep" hidden>Garder<br>ce tir</button><button id="bReset" hidden>Ballon</button><button id="bPause" aria-label="Pause"><i></i><i></i></button></div>
   </div>
 </main>
 
@@ -98,7 +98,9 @@
 
 <section class="screen" id="search" hidden><div class="panel"><h2 id="searchT">Classé</h2><p id="searchP" aria-live="polite"></p><button data-back id="searchStop">Annuler</button></div></section>
 
-<section class="screen" id="train" hidden><div class="panel md"><h2>Entraînement</h2><div id="drills"></div><button data-back data-to="home">Retour</button></div></section>
+<section class="screen" id="train" hidden><div class="panel md"><h2>Entraînement</h2><button class="wide" data-to="atelier">Atelier<small>crée tes exercices et partage-les</small></button><div id="drills"></div><button data-back data-to="home">Retour</button></div></section>
+
+<section class="screen" id="atelier" hidden><div class="panel md"><h2>Atelier</h2><div id="atelierBody"></div><button data-back data-to="train">Retour</button></div></section>
 
 <section class="screen" id="cup" hidden><div class="panel wide"><h2>Coupe de la Ruche</h2><div id="cupBody"></div><div class="foot"><button class="go" id="cupGo" data-cup="start"></button><button id="cupQuit" data-cup="quit" hidden>Abandonner</button><button data-back data-to="home">Retour</button></div></div></section>
 
@@ -114,7 +116,16 @@
 
 <section class="screen" id="pause" hidden><div class="panel"><h2 id="pauseT">Pause</h2><div id="pauseBody"></div><div class="foot"><button class="go" data-back id="resume">Reprendre</button><div class="row"><button id="restart">Recommencer</button><button id="pSettings">Réglages</button><button id="quit">Quitter</button></div></div></div></section>
 
-<section class="screen" id="end" hidden><div class="panel md"><h2 id="endT"></h2><p id="endP"></p><div id="endBody"></div><div class="foot"><button class="go" id="again">Rejouer</button><button id="toRoom" hidden>Salon</button><button data-back id="endQuit">Menu</button></div></div></section>
+<section class="screen" id="end" hidden><div class="panel md"><h2 id="endT"></h2><p id="endP"></p><div id="endBody"></div><div class="foot"><button class="go" id="again">Rejouer</button><button id="watch" hidden>Revoir le match</button><button id="toRoom" hidden>Salon</button><button data-back id="endQuit">Menu</button></div></div></section>
+
+<div id="viewer" hidden>
+  <p id="vHead"><b class="ta" id="vA">0</b><span id="vClock">0:00</span><b class="tb" id="vB">0</b></p>
+  <p id="vCap" aria-live="polite"></p>
+  <div id="vBar">
+    <div id="vLine"><input type="range" id="vSeek" min="0" max="1000" aria-label="Moment du match"><div id="vMarks"></div></div>
+    <div class="vbtns"><button data-v="prev" id="vPrev">‹ But</button><button data-v="back">−5 s</button><button data-v="play" id="vPlay">Pause</button><button data-v="fwd">+5 s</button><button data-v="next" id="vNext">But ›</button><button data-v="speed" id="vSpeed">×1</button><button data-v="cam" id="vCam">Vue : Télé</button><button data-v="opt" id="vOpt" hidden></button><button data-v="quit">Fermer</button></div>
+  </div>
+</div>
 
 <p id="notice" role="status" hidden></p>
 <output id="fpsv" hidden></output>
@@ -141,6 +152,8 @@
 <script src="net.js"></script>
 <script src="ranked.js"></script>
 <script src="cup.js"></script>
+<script src="replay.js"></script>
+<script src="atelier.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

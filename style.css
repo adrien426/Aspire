@@ -303,3 +303,18 @@ body.ffa #feed{top:calc(var(--st) + 36px + 76px * var(--hud,1))}
   body.ffa #info{top:calc(var(--st) + 8px + 100px * var(--hud,1))}
   body.ffa #feed{top:calc(var(--st) + 36px + 100px * var(--hud,1))}
 }
+
+/* le match revu */
+#viewer{position:fixed;inset:0;z-index:6;pointer-events:none}
+#vHead{position:absolute;top:calc(10px + var(--st));left:50%;transform:translateX(-50%);display:flex;margin:0;font:800 22px/34px "Barlow Condensed",sans-serif;text-align:center}
+#vHead b{min-width:44px}#vHead .ta{background:var(--a)}#vHead .tb{background:var(--b);color:var(--dk)}#vClock{min-width:72px;background:var(--bg);font-variant-numeric:tabular-nums}
+#vCap{position:absolute;top:calc(52px + var(--st));left:0;right:0;margin:0;text-align:center;font-weight:700;text-shadow:0 1px 5px #000}
+#vBar{position:absolute;left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));bottom:calc(8px + var(--sb));margin:0 auto;max-width:760px;padding:8px 10px;border-radius:6px;background:rgb(12 19 29/.86);pointer-events:auto}
+#vLine{position:relative;height:28px;margin-bottom:6px}#vSeek{width:100%;height:28px;margin:0;accent-color:var(--b)}
+#vMarks{position:absolute;inset:0 9px;pointer-events:none}#vMarks i{position:absolute;top:0;width:4px;height:11px;margin-left:-2px;border-radius:1px}
+.vbtns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.vbtns button{min-height:40px;min-width:52px;padding:6px 11px}.vbtns button:disabled{opacity:.4}#vPlay{min-width:86px;background:var(--ink);color:var(--bg)}
+
+/* l'atelier */
+.atrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}.atrow>span{flex:1 0 100%;min-width:0;line-height:1.2}.atrow>span b,.atrow>span small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.atrow>span small{color:var(--mut)}
+.atrow input{flex:1;min-width:0;min-height:44px}#train button.wide{display:block;width:100%;margin:0 0 8px}#train button.wide small{display:block;font-weight:500;color:var(--mut)}
+#tools #bKeep{font-size:13px;line-height:1.15;padding:0 7px}

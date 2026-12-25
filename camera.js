@@ -58,6 +58,7 @@ function chase(dt, c, focus) {
 }
 
 function camera(dt) {
+  if (G.viewing) return viewCamera(dt);
   const tall = cam.aspect < 1;
   cam.up.set(0, 1, 0);
   if (G.phase === 'menu' || G.phase === 'end') {

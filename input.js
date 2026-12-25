@@ -87,8 +87,8 @@ document.body.dataset.device = device;
 // souris : glisser sur l'image pour regarder autour, ou tourner la voiture dans les menus
 {
   const c = document.getElementById('view'); let m = null;
-  c.addEventListener('pointerdown', e => { if (e.target.id === 'c') m = { x: e.clientX, y: e.clientY, px: e.clientX }; });
-  addEventListener('pointermove', e => { if (!m) return; window.onDrag?.(e.clientX - m.px); m.px = e.clientX; if (e.pointerType === 'mouse') { PADSRC.keys.lx = clamp((e.clientX - m.x) / 200, -1, 1); PADSRC.keys.ly = clamp((m.y - e.clientY) / 200, -1, 1); } });
+  c.addEventListener('pointerdown', e => { if (e.target.id === 'c') m = { x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY }; });
+  addEventListener('pointermove', e => { if (!m) return; window.onDrag?.(e.clientX - m.px, e.clientY - m.py); m.px = e.clientX; m.py = e.clientY; if (e.pointerType === 'mouse') { PADSRC.keys.lx = clamp((e.clientX - m.x) / 200, -1, 1); PADSRC.keys.ly = clamp((m.y - e.clientY) / 200, -1, 1); } });
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { m = null; PADSRC.keys.lx = PADSRC.keys.ly = 0; });
 }
 
