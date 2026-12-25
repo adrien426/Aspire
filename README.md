@@ -61,6 +61,15 @@ La carrosserie, la livrée, les couleurs, les jantes et la finition sont libres 
 
 **Défis du jour** (dans **Profil**) : trois objectifs tirés chaque jour, comme marquer trois buts ou réussir un but aérien. Chacun rapporte 150 points d'expérience la première fois. Ils avancent avec les matchs qui comptent au palmarès.
 
+## À deux sur le même écran
+
+Dans **Régler le match**, la ligne **Écran partagé** propose **2, même équipe** ou **2, face à face** (des bots complètent les équipes ; à l'Éjection, chacun joue pour soi). L'écran est coupé en deux, en haut et en bas ou côte à côte (**Découpage** ; en « Auto », côte à côte seulement sur un écran très large), et chacun a sa caméra, sa jauge de boost, sa flèche vers le ballon, ses pouvoirs et ses messages.
+
+- Le joueur 1 joue à la manette ou au clavier ; le joueur 2 à la manette, qu'il rejoint en appuyant sur un de ses boutons. Sur téléphone ou tablette, il faut deux manettes : les boutons tactiles sont retirés.
+- Une manette débranchée met la partie en attente jusqu'à son retour. **OPTIONS** des deux manettes ouvre la pause.
+- Au ralenti, les deux joueurs appuient sur ✕ pour passer.
+- Ces parties ne comptent pas au palmarès, et la Coupe, le Classé et le jeu en ligne restent à un joueur par appareil.
+
 ## En ligne
 
 Depuis l'accueil, **En ligne** : choisir un pseudo, **Créer un salon**, puis **Inviter avec un lien** (le lien porte le code du salon, `?salon=CODE`). Les amis ouvrent le lien, choisissent un pseudo et rejoignent.
@@ -105,6 +114,13 @@ Neuf étapes guidées, une commande à la fois, avec le bouton à presser qui cl
 - **Libre**, **Tirs au sol**, **Aériens**, **Arrêts**, **Voltige** (anneaux) et **Conduite** (portes).
 - **Cibles** : dix ballons à placer dans l'anneau qui flotte devant le but.
 - **Atelier** : en entraînement libre, « Garder ce tir » (**L3** / **F**) retient le ballon en mouvement et la place de la voiture. Jusqu'à dix tirs font un exercice, qu'un code ou un lien (`?exercice=CODE`) permet de donner à un ami. Un tir qui partait vers ton but devient un arrêt à faire.
+- **Packs** : **Attaquant**, **Gardien** et **Aérien**, chacun en Facile, Normal et Expert, avec six tirs toujours identiques.
+
+Dans les packs et les exercices de l'atelier, le ballon attend que tu démarres (gaz, nitro ou saut), et **SHARE** (« REFAIRE » au tactile) remet le tir en place. Le record compte les tirs réussis du premier coup.
+
+## Pendant un match
+
+Une présentation montre les deux équipes et leurs voitures pendant le survol du stade (✕ pour passer). Au but, une carte donne le buteur, la passe et la vitesse du tir.
 
 ## Revoir le match
 
@@ -177,11 +193,13 @@ Dans une application Blazor, copier `index.html`, `style.css` et les fichiers `.
 | `input.js` | Tactile, clavier, manette et sons |
 | `music.js` | La musique des menus : partition et synthèse |
 | `camera.js` | Caméra de jeu, de ralenti et de menu |
+| `duo.js` | Écran partagé : manettes des deux joueurs, deux images, affichage de chacun |
 | `net.js` | Jeu en ligne : salon, invitation, synchronisation. Augmenter `NET_V` quand les messages ou la physique changent |
 | `ranked.js` | Mode classé : rangs, niveau des bots, recherche d'adversaires |
 | `cup.js` | La Coupe de la Ruche : équipes, tableau, résultats |
 | `replay.js` | La bande du match et son lecteur |
 | `atelier.js` | Exercices personnalisés, codes de partage et exercice de cibles |
+| `packs.js` | Les packs d'entraînement : tirs, records et boutons |
 | `game.js` | Match, entraînements, ralentis, menus, boucle principale |
 | `tuto.js` | Le tutoriel « Apprendre à jouer » : ses étapes, ses consignes et leurs réussites |
 | `manifest.webmanifest`, `icon-*.png` | Installation sur l'écran d'accueil du téléphone, en plein écran |

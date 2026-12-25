@@ -111,38 +111,50 @@ addEventListener('keyup', e => { held.delete(e.code); keyState(); });
 addEventListener('blur', () => { held.clear(); keyState(); });
 
 const gpPrev = {};
+// l'état d'une vraie manette, écrit dans P (tout à zéro sans manette)
+const gpRead = (g, P) => {
+  for (const k in P) P[k] = 0; if (!g) return P;
+  const b = n => g.buttons[n]?.value || +(g.buttons[n]?.pressed || 0), dz = v => Math.abs(v) < 0.14 ? 0 : v;
+  P.x = dz(g.axes[0] || 0); P.y = -dz(g.axes[1] || 0);
+  P.lx = dz(g.axes[2] || 0); P.ly = -dz(g.axes[3] || 0);
+  ['cross', 'circle', 'square', 'tri', 'l1', 'r1', 'l2', 'r2', 'share', 'opt'].forEach((k, n) => P[k] = b(n)); P.r3 = b(11); P.l3 = b(10); ['up', 'down', 'left', 'right'].forEach((k, n) => P[k] = b(12 + n));
+  return P;
+};
+const gamepads = () => { try { return [...navigator.getGamepads()].filter(p => p && p.connected); } catch { return []; /* manette non autorisée ici */ } };
 function pollPads() {
-  const P = PADSRC.gp; let g = null;
-  try { g = [...navigator.getGamepads()].find(p => p && p.connected); } catch { /* manette non autorisée ici */ }
-  for (const k in P) P[k] = 0;
-  if (g) {
-    const b = n => g.buttons[n]?.value || +(g.buttons[n]?.pressed || 0), dz = v => Math.abs(v) < 0.14 ? 0 : v;
-    P.x = dz(g.axes[0] || 0); P.y = -dz(g.axes[1] || 0);
-    P.lx = dz(g.axes[2] || 0); P.ly = -dz(g.axes[3] || 0);
-    ['cross', 'circle', 'square', 'tri', 'l1', 'r1', 'l2', 'r2', 'share', 'opt'].forEach((k, n) => P[k] = b(n)); P.r3 = b(11); P.l3 = b(10); ['up', 'down', 'left', 'right'].forEach((k, n) => P[k] = b(12 + n));
-    if (Object.values(P).some(v => Math.abs(v) > 0.3)) setDevice('gp');
-    const hit = k => P[k] > 0.5 && !(gpPrev[k] > 0.5);
-    if (hit('opt')) window.onOptions?.();
-    if (document.body.dataset.ui) {
-      // navigation des menus à la manette
-      const dir = P.y > 0.5 || P.x < -0.5 || P.up || P.left ? -1 : P.y < -0.5 || P.x > 0.5 || P.down || P.right ? 1 : 0;
-      if (dir && !gpPrev.dir) { const L = [...document.querySelectorAll('.screen:not([hidden]) :is(button,input,select,summary)')].filter(e => e.offsetParent), i = L.indexOf(document.activeElement); L[(i + dir + L.length) % L.length]?.focus(); }
-      gpPrev.dir = dir;
-      if (hit('cross')) document.activeElement?.click?.();
-      if (hit('circle')) document.querySelector('.screen:not([hidden]) [data-back]')?.click();
-    }
-    Object.assign(gpPrev, P);
+  const all = gamepads(), M = { ...PAD }, ui = !!document.body.dataset.ui;
+  // les menus et Options obéissent à toutes les manettes ; la voiture, à celle de son joueur
+  for (const k in M) M[k] = 0;
+  for (const g of all) {
+    const one = gpRead(g, { ...PAD }); for (const k in M) if (Math.abs(one[k]) > Math.abs(M[k])) M[k] = one[k];
+    if (ui && (one.cross || one.circle || one.opt)) DUO.menuPad = g.index; // celle qui lance le match sera au joueur 1
   }
-  const lock = document.body.dataset.ui, S = [remap(PADSRC.touch), PADSRC.keys, remap(PADSRC.gp)];
-  for (const k in PAD) { let v = 0; for (const s of S) if (Math.abs(s[k]) > Math.abs(v)) v = s[k]; PAD[k] = lock ? 0 : v; }
+  const hit = k => M[k] > 0.5 && !(gpPrev[k] > 0.5);
+  if (hit('opt')) window.onOptions?.();
+  const P = gpRead(duoPad1(all), PADSRC.gp);
+  if (Object.values(ui ? M : P).some(v => Math.abs(v) > 0.3)) setDevice('gp');
+  if (ui && gpPrev.ui) {
+    // navigation des menus à la manette
+    const dir = M.y > 0.5 || M.x < -0.5 || M.up || M.left ? -1 : M.y < -0.5 || M.x > 0.5 || M.down || M.right ? 1 : 0;
+    if (dir && !gpPrev.dir) { const L = [...document.querySelectorAll('.screen:not([hidden]) :is(button,input,select,summary)')].filter(e => e.offsetParent), i = L.indexOf(document.activeElement); L[(i + dir + L.length) % L.length]?.focus(); }
+    gpPrev.dir = dir;
+    if (hit('cross')) document.activeElement?.click?.();
+    if (hit('circle')) document.querySelector('.screen:not([hidden]) [data-back]')?.click();
+  }
+  gpPrev.ui = ui; Object.assign(gpPrev, M);
+  duoPoll(all);
+  const S = [remap(PADSRC.touch), PADSRC.keys, remap(PADSRC.gp)];
+  for (const k in PAD) { let v = 0; for (const s of S) if (Math.abs(s[k]) > Math.abs(v)) v = s[k]; PAD[k] = ui ? 0 : v; }
 }
 
-// vibrations : le moteur du téléphone au tactile, ceux de la manette branchée sinon
-function rumble(ms, strong = 0.6) {
+// vibrations : le moteur du téléphone au tactile, ceux de la manette branchée sinon ; à deux, la manette du joueur concerné
+function rumble(ms, strong = 0.6, car) {
   if (!window.SET?.vib) return;
   try {
-    if (device === 'touch') navigator.vibrate?.(ms);
-    else if (device === 'gp') [...navigator.getGamepads()].find(p => p && p.connected)?.vibrationActuator?.playEffect('dual-rumble', { duration: Math.max(90, ms), strongMagnitude: strong, weakMagnitude: strong * 0.7 })?.catch(() => {});
+    const buzz = g => g?.vibrationActuator?.playEffect('dual-rumble', { duration: Math.max(90, ms), strongMagnitude: strong, weakMagnitude: strong * 0.7 })?.catch(() => {});
+    if (DUO.on) { for (const k of [0, 1]) if (car?.duoK == null || car.duoK === k) buzz(gamepads().find(g => g.index === DUO.pads[k])); }
+    else if (device === 'touch') navigator.vibrate?.(ms);
+    else if (device === 'gp') buzz(gamepads()[0]);
   } catch { /* vibrations refusées ici */ }
 }
 

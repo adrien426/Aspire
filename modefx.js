@@ -23,7 +23,7 @@ function buildModeView(root, mode) {
   if (mode === 'aiguillon') return stingView(root);
   // les effets des pouvoirs restent invisibles tant qu'aucun n'est lancé : ils accompagnent tous les autres jeux à ballon
   const own = mode === 'alveoles' ? tileView(root) : mode === 'chercheur' ? seekView(root) : null, power = powerView(root);
-  return own ? { update(...args) { own.update(...args); power.update(...args); } } : power;
+  return own ? { update(...args) { own.update(...args); power.update(...args); }, face(c) { own.face?.(c); } } : power;
 }
 const hexRing = (a, b) => new THREE.RingGeometry(a, b, 6);
 const glowMat = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
@@ -129,6 +129,7 @@ function tileView(root) {
     for (const m of [tiles, cracks, shafts, rims]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   };
   return {
+    face(c) { charge.quaternion.copy(c.quaternion); charge.rotation.z += charge.userData.spin || 0; },
     update(dt, t, cars, ball, ballM, fx, cam) {
       if (seen !== TILES.version) {
         // des éclats de cire là où une alvéole vient de céder
@@ -137,7 +138,7 @@ function tileView(root) {
       }
       const ring = chargeRing(), on = MX.side >= 0 && ballM.visible;
       charge.visible = on;
-      if (on) { charge.position.copy(ballM.position); charge.quaternion.copy(cam.quaternion); charge.scale.setScalar(ball.r * (1 + Math.sin(t * (6 + ring * 4)) * 0.04)); charge.material.color.set(ring === 2 ? 0xff2a2a : ring === 1 ? 0xffa31a : 0xffffff).multiplyScalar(0.35 + ring * 0.3); charge.rotation.z += t * (1 + ring); }
+      if (on) { charge.position.copy(ballM.position); charge.quaternion.copy(cam.quaternion); charge.userData.spin = t * (1 + ring); charge.scale.setScalar(ball.r * (1 + Math.sin(t * (6 + ring * 4)) * 0.04)); charge.material.color.set(ring === 2 ? 0xff2a2a : ring === 1 ? 0xffa31a : 0xffffff).multiplyScalar(0.35 + ring * 0.3); charge.rotation.z += charge.userData.spin; }
       pitT.offset.y = t * 0.004;
     }
   };
@@ -150,6 +151,7 @@ function seekView(root) {
   g.add(a, b); root.add(g, head);
   const c = new THREE.Color(), to = new V3(), up = new V3(0, 1, 0);
   return {
+    face(c) { g.quaternion.copy(c.quaternion); },
     update(dt, t, cars, ball, ballM, fx, cam, live) {
       const on = live && !!MX.seek && !MX.off && ballM.visible; g.visible = head.visible = on; if (!on) return;
       // la couleur est celle de l'équipe qui attaque ; la pointe montre le but visé
@@ -243,10 +245,11 @@ function stingView(root) {
   root.add(halo, ring);
   const up = new V3(), flat = new Q4().setFromAxisAngle(new V3(1, 0, 0), -Math.PI / 2);
   return {
+    face(c) { ring.quaternion.copy(c.quaternion); if (MX.carrier < 0) ring.rotateZ(ring.userData.spin || 0); },
     update(dt, t, cars, ball, ballM, fx, cam, live) {
       const c = cars[MX.carrier], on = live && !!c && ballM.visible, ready = live && !c && MX.arm <= 0 && ballM.visible; halo.visible = on; ring.visible = on || ready;
       if (ready) { // ballon libre et aiguillons sortis : un hexagone tourne autour de lui
-        m.color.copy(gold); m.opacity = 0.55; ring.position.copy(ballM.position); ring.quaternion.copy(cam.quaternion); ring.rotateZ(t * 1.6); ring.scale.setScalar(ball.r * 1.22);
+        m.color.copy(gold); m.opacity = 0.55; ring.position.copy(ballM.position); ring.quaternion.copy(cam.quaternion); ring.userData.spin = t * 1.6; ring.rotateZ(t * 1.6); ring.scale.setScalar(ball.r * 1.22);
       }
       if (!on) return;
       m.color.copy(colors[c.team]);

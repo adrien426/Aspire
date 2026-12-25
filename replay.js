@@ -24,7 +24,7 @@ function tapeRecord(s) {
   TAPE.n++;
 }
 function tapeGoal(team, sc, kmh) {
-  if (TAPE.n && !G.drill) TAPE.marks.push({ i: TAPE.n - 1, team, who: sc ? sc.human ? 'Toi' : sc.name : null, kmh, boom: sc?.look?.boom, p: ball.p.toArray() });
+  if (TAPE.n && !G.drill) TAPE.marks.push({ i: TAPE.n - 1, team, who: sc ? isYou(sc) ? 'Toi' : sc.name : null, kmh, boom: sc?.look?.boom, p: ball.p.toArray() });
 }
 const tapeReady = () => !AR.pit && TAPE.n > 90;
 
@@ -82,7 +82,7 @@ function viewAct(a) {
 }
 function viewButtonsText() {
   $('vPlay').textContent = VIEW.play && VIEW.t < TAPE.n - 1 ? 'Pause' : 'Lecture'; $('vSpeed').textContent = '×' + String(VIEW.speed).replace('.', ','); $('vCam').textContent = 'Vue : ' + VIEW_CAMS[VIEW.cam];
-  const o = VIEW.cam === 'voiture' ? 'Pilote : ' + (G.cars[VIEW.who] === me ? 'toi' : G.cars[VIEW.who]?.name) : VIEW.cam === 'orbite' ? 'Zoom' : ''; $('vOpt').hidden = !o; $('vOpt').textContent = o;
+  const o = VIEW.cam === 'voiture' ? 'Pilote : ' + (G.cars[VIEW.who] && isYou(G.cars[VIEW.who]) ? 'toi' : G.cars[VIEW.who]?.name) : VIEW.cam === 'orbite' ? 'Zoom' : ''; $('vOpt').hidden = !o; $('vOpt').textContent = o;
 }
 function viewButtons(dt) {
   const hit = k => PAD[k] > 0.5 && !(VIEW.prev[k] > 0.5);

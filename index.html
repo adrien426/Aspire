@@ -29,6 +29,10 @@
 <main id="view">
   <canvas id="c" aria-label="Terrain de jeu en 3D"></canvas>
   <div id="hud" hidden>
+    <div id="duo" hidden>
+      <div class="duov" id="duo0"><p class="dname"></p><p class="dinfo"></p><div class="dfeed" id="duoFeed0" aria-live="polite"></div><div class="dquick" id="duoQuick0" hidden></div><div class="darrow" hidden></div><div class="dpower" hidden><i></i><b></b></div><div class="dgauge"><b></b></div><p class="dwait" hidden><b>Joueur 1</b>Appuie sur un bouton de ta manette</p></div>
+      <div class="duov" id="duo1"><p class="dname"></p><p class="dinfo"></p><div class="dfeed" id="duoFeed1" aria-live="polite"></div><div class="dquick" id="duoQuick1" hidden></div><div class="darrow" hidden></div><div class="dpower" hidden><i></i><b></b></div><div class="dgauge"><b></b></div><p class="dwait" hidden><b>Joueur 2</b>Appuie sur un bouton de ta manette</p></div>
+    </div>
     <div id="score"><span class="tn ta">Grenat</span><b id="sA" class="ta">0</b><span id="clock">5:00</span><b id="sB" class="tb">0</b><span class="tn tb">Citrine</span></div>
     <div id="ffa" hidden></div>
     <p id="info"></p>
@@ -98,7 +102,7 @@
 
 <section class="screen" id="search" hidden><div class="panel"><h2 id="searchT">Classé</h2><p id="searchP" aria-live="polite"></p><button data-back id="searchStop">Annuler</button></div></section>
 
-<section class="screen" id="train" hidden><div class="panel md"><h2>Entraînement</h2><button class="wide" data-to="atelier">Atelier<small>crée tes exercices et partage-les</small></button><div id="drills"></div><button data-back data-to="home">Retour</button></div></section>
+<section class="screen" id="train" hidden><div class="panel md"><h2>Entraînement</h2><button class="wide" data-to="atelier">Atelier<small>crée tes exercices et partage-les</small></button><h3>Packs</h3><div id="packs"></div><h3>Exercices</h3><div id="drills"></div><button data-back data-to="home">Retour</button></div></section>
 
 <section class="screen" id="atelier" hidden><div class="panel md"><h2>Atelier</h2><div id="atelierBody"></div><button data-back data-to="train">Retour</button></div></section>
 
@@ -149,11 +153,13 @@
 <script src="music.js"></script>
 <script src="tuto.js"></script>
 <script src="camera.js"></script>
+<script src="duo.js"></script>
 <script src="net.js"></script>
 <script src="ranked.js"></script>
 <script src="cup.js"></script>
 <script src="replay.js"></script>
 <script src="atelier.js"></script>
+<script src="packs.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

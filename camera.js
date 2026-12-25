@@ -4,7 +4,7 @@
 //  - caméra voiture : au sol elle suit le nez et bascule avec les parois ; en l'air elle suit la trajectoire, jamais les tonneaux ni les flips ;
 //  - la voiture reste toujours au-dessus de la jauge de boost.
 
-const UP = new V3(0, 1, 0);
+const UP = new V3(0, 1, 0), INTRO = 3.5; // durée de la présentation d'avant-match, pendant le survol du stade
 // cap et inclinaison sont tenus à part : le cap (`flat`) reste dans le plan de la « verticale » de la caméra (`up`)
 const CAM = { up: new V3(0, 1, 0), flat: new V3(0, 0, 1), pitch: 0, mix: 1, lug: 0, swing: { x: 0, y: 0 } };
 const look = new V3(), cp = new V3(), cf = new V3(), cbf = new V3(), cdir = new V3();
@@ -123,7 +123,7 @@ function camera(dt) {
   want2 = clamp(want2, -1.45, 1.45);
   look.copy(cf).multiplyScalar(Math.cos(want2)).addScaledVector(up, Math.sin(want2)).multiplyScalar(10).add(cam.position);
   // survol d'ouverture, depuis le côté de ton équipe
-  if (G.phase === 'count' && G.intro > 0 && !calm) { const s = 1 - G.intro / 2.8, e = s * s * (3 - 2 * s), m = c.team ? -1 : 1; cp.copy(cam.position); cam.position.lerpVectors(_a.set(AR.W * 0.82 * m, 46, 34 * m), cp, e); look.lerp(AR.pit ? _a.set(0, 0, 0) : _a.set(-20 * m, 10, -95 * m), 1 - Math.min(1, e * 1.25)); }
+  if (G.phase === 'count' && G.intro > 0 && !calm) { const s = 1 - G.intro / INTRO, e = s * s * (3 - 2 * s), m = c.team ? -1 : 1; cp.copy(cam.position); cam.position.lerpVectors(_a.set(AR.W * 0.82 * m, 46, 34 * m), cp, e); look.lerp(AR.pit ? _a.set(0, 0, 0) : _a.set(-20 * m, 10, -95 * m), 1 - Math.min(1, e * 1.25)); }
   cam.up.copy(up); cam.lookAt(look);
   const v = clamp((c.v.length() - 45) / 25, 0, 1); setFov(lerp(cam.fov, f + (calm ? 0 : v * 2 + (c.boosting ? 2 : 0)), camSnap ? 1 : 1 - Math.exp(-6 * dt))); shake(dt); camSnap = false;
 }
