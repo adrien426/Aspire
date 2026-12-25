@@ -402,6 +402,16 @@ const TONES = { tailglass: [lin(0x0b0c10), 0.3, 0.08], dark: [lin(0x17181b), 0.1
 const LAMPS = { led: [new THREE.Color(5, 5.2, 5.6), 0, 1], tail: [new THREE.Color(2.6, 0.015, 0.02), 0, 1] };
 const caliperGeo = r => { const s = new THREE.Shape(); s.absarc(0, 0, r * 0.54, -0.42, 0.42, false); s.absarc(0, 0, r * 0.36, 0.42, -0.42, true); const g = new THREE.ExtrudeGeometry(s, { depth: 0.09, bevelEnabled: false, curveSegments: 6 }); g.translate(0, 0, -0.03); g.rotateY(Math.PI / 2); return g; };
 const BODY_CACHE = {}, WHEEL_CACHE = {}, HULLS = {};
+// Les coques (une par carrosserie, jante et couleur) sont gardées en nombre limité : au-delà, les moins récemment
+// utilisées libèrent leur mémoire graphique. Elles se reconstruisent si on les redemande.
+let hullTick = 0;
+function trimHulls(keep = 14) {
+  const keys = Object.keys(HULLS); if (keys.length <= keep) return;
+  for (const k of keys.sort((a, b) => HULLS[a].used - HULLS[b].used).slice(0, keys.length - keep)) {
+    for (const o of [HULLS[k].hull, HULLS[k].wheel, HULLS[k].cal]) o.traverse(m => m.geometry?.dispose());
+    delete HULLS[k];
+  }
+}
 function carMesh(type, team, look = {}) {
   const { livery = 'uni', accent = 'ivoire', rim = 'cinq', finish = 'vernis', big = false, trail = 'flamme', topper = 'aucun' } = look;
   const M = { ...sharedMats() }, B = BODY_CACHE[type] || (BODY_CACHE[type] = buildBody(type)), c = B.shape, G = new THREE.Group(), body = new THREE.Group(), acc = lin(ACCENTS[accent].c);
@@ -417,10 +427,13 @@ function carMesh(type, team, look = {}) {
     if (c.spare) { const e = new THREE.Euler(0, 0, Math.PI / 2); for (const k in W.bag) { const b = W.bag[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setIndex(b.i); g.scale(0.94, 0.94, 0.94); K.geo(k, g, ...c.spare, e.x, e.y, e.z); } }
     P = HULLS[key] = { hull: K.fuse('trim', T).fuse('lights', LAMPS).build(M), wheel: W.fuse('trim', T).build(M).children[0], cal: (() => { const k = new Kit(); k.geo('accent', cal); return k.fuse('trim', T).build(M, false).children[0]; })() };
   }
-  const hull = P.hull.clone(); hull.children.forEach(m => { m.material = M[m.name]; }); body.add(hull);
+  P.used = ++hullTick; trimHulls();
+  // en match, seules la peinture et les pièces de la coque portent une ombre (les roues et les vitres comptent sur l'ombre
+  // douce sous la voiture) : cinq dessins de moins par voiture. La voiture du menu, vue de près, garde tout.
+  const hull = P.hull.clone(); hull.children.forEach(m => { m.material = M[m.name]; if (!big && m.name === 'glass') m.castShadow = false; }); body.add(hull);
   const wheels = [];
   for (const [z, front] of [[c.zf, true], [c.zr, false]]) for (const s of [1, -1]) {
-    const p = new THREE.Group(), flip = new THREE.Group(), r = P.wheel.clone(), x = c.body(z, 1, true).hw - 0.165; p.position.set(s * x, c.wr, z); if (s < 0) flip.rotation.y = Math.PI;
+    const p = new THREE.Group(), flip = new THREE.Group(), r = P.wheel.clone(), x = c.body(z, 1, true).hw - 0.165; if (!big) r.castShadow = false; p.position.set(s * x, c.wr, z); if (s < 0) flip.rotation.y = Math.PI;
     flip.add(r); p.add(flip); if (front) { const k = P.cal.clone(); k.rotation.x = Math.PI; p.add(k); } G.add(p); wheels.push({ p, r, s, front, y: c.wr });
   }
   // volets actifs : deux panneaux qui s'ouvrent comme des élytres quand la voiture vole
