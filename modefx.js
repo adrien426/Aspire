@@ -12,6 +12,7 @@ const ICONS = {
   criquet: '<path d="M3 20 9 9l5 4 7-9"/><path d="M15 4h6v6"/><path d="M9 9 6 21"/>',
   rempart: '<path d="M7 3 11 5.500v5L7 13l-4-2.500v-5ZM17 3l4 2.500v5L17 13l-4-2.500v-5ZM12 11.500l4 2.500v5L12 21.500 8 19v-5Z"/>',
   charge: '<path d="M3 17l6-5-6-5M10 17l6-5-6-5M20 5v14"/>',
+  dard: '<path d="M4 20 18 6M20 4l-8 1 7 7ZM6 13l-3 7 7-3"/>',
   rafale: '<path d="M2 8h11a3 3 0 1 0-3-3M2 12h16a3 3 0 1 1-3 3M2 16h9a2.500 2.500 0 1 1-2.500 2.500"/>'
 };
 const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id] || ''}</svg>`;
@@ -22,6 +23,7 @@ function buildModeView(root, mode) {
   if (mode === 'alveoles') return tileView(root);
   if (mode === 'chercheur') return seekView(root);
   if (mode === 'ejection') return plateView(root);
+  if (mode === 'aiguillon') return stingView(root);
   return null;
 }
 const hexRing = (a, b) => new THREE.RingGeometry(a, b, 6);
@@ -232,6 +234,28 @@ function plateView(root) {
         for (let k = 0; k < 3; k++) fx.emit(p.x - car.f.x * 2 + rnd(2), p.y + 0.4 + rnd(1), p.z - car.f.z * 2 + rnd(2), -car.v.x * 0.15, rnd(2), -car.v.z * 0.15, car.hue, 0.3, 1.5, 0.1, 0.85);
       }
       honeyT.offset.set(Math.sin(t * 0.05) * 0.2, t * 0.012);
+    }
+  };
+}
+
+// ---------- aiguillon : qui porte le ballon, et le temps qu'il lui reste ----------
+function stingView(root) {
+  const colors = [lin(TEAMS[0].glow, 1.5), lin(TEAMS[1].glow, 1.5)], gold = lin('#ffc53d', 1.3), m = glowMat(new THREE.Color()), halo = new THREE.Mesh(hexRing(2.7, 3.05), m), ring = new THREE.Mesh(hexRing(1.2, 1.26), m);
+  root.add(halo, ring);
+  const up = new V3(), flat = new Q4().setFromAxisAngle(new V3(1, 0, 0), -Math.PI / 2);
+  return {
+    update(dt, t, cars, ball, ballM, fx, cam, live) {
+      const c = cars[MX.carrier], on = live && !!c && ballM.visible, ready = live && !c && MX.arm <= 0 && ballM.visible; halo.visible = on; ring.visible = on || ready;
+      if (ready) { // ballon libre et aiguillons sortis : un hexagone tourne autour de lui
+        m.color.copy(gold); m.opacity = 0.55; ring.position.copy(ballM.position); ring.quaternion.copy(cam.quaternion); ring.rotateZ(t * 1.6); ring.scale.setScalar(ball.r * 1.22);
+      }
+      if (!on) return;
+      m.color.copy(colors[c.team]);
+      // un hexagone de lumière sous la voiture qui porte, un autre autour du ballon qui se resserre avec le temps
+      up.set(0, 1, 0).applyQuaternion(c.mesh.quaternion); halo.position.copy(c.mesh.position).addScaledVector(up, -0.4); halo.quaternion.copy(c.mesh.quaternion).multiply(flat);
+      ring.position.copy(ballM.position); ring.quaternion.copy(cam.quaternion); ring.scale.setScalar(ball.r * (1 + 0.45 * clamp(MX.carry / STING_HOLD, 0, 1)));
+      m.opacity = MX.carry < 2.5 && Math.sin(t * 18) < 0 ? 0.2 : 0.7;
+      if (Math.random() < dt * 34) fx.emit(ballM.position.x + rnd(2), ballM.position.y + rnd(2), ballM.position.z + rnd(2), 0, rnd(2), 0, m.color, 0.35, 0.9, 0.1, 0.8);
     }
   };
 }

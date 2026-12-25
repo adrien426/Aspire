@@ -1,5 +1,5 @@
 'use strict';
-// Modes spéciaux de Scarabolide : Pouvoirs, Alvéoles et Ballon chercheur (l'Éjection est dans eject.js).
+// Modes spéciaux de Scarabolide : Pouvoirs, Alvéoles, Ballon chercheur et Aiguillon (l'Éjection est dans eject.js).
 // Toute la logique qui touche à la physique est ici. Elle tourne à l'identique chez l'hôte et chez les invités, qui la
 // rejouent pour prédire ; seul le hasard (quel pouvoir tombe) est décidé par l'hôte et voyage dans les photos.
 
@@ -20,7 +20,7 @@ const POWER_TIME = { aimant: 4, miel: 8, gelee: 6 }; // effets qui durent sur la
 const WALL_IN = 9; // le rempart se dresse à cette distance devant la ligne de but
 
 // état partagé du mode en cours, remis à zéro à chaque engagement
-const MX = { freeze: 0, fv: new V3(), carrier: -1, carry: 0, rel: new V3(), walls: [0, 0], seek: 0, speed: 0, bump: 0, off: false, charge: 0, side: -1, ev: [] };
+const MX = { freeze: 0, fv: new V3(), carrier: -1, carry: 0, rel: new V3(), walls: [0, 0], seek: 0, speed: 0, bump: 0, off: false, charge: 0, side: -1, arm: 0, touched: false, ev: [] };
 const _mball = new Ball(), _ma = new V3(), _mb = new V3(), _mc = new V3(), _md = new V3(), _mq = new Q4(), _mm = new THREE.Matrix4();
 
 // ---------- le sol d'alvéoles ----------
@@ -68,8 +68,8 @@ const TILES = (() => {
 
 // ---------- cycle d'un engagement ----------
 function modeReset(cars) {
-  MX.freeze = MX.carry = MX.speed = MX.charge = MX.bump = MX.seek = 0; MX.off = false; MX.carrier = MX.side = -1; MX.walls[0] = MX.walls[1] = 0;
-  for (const c of cars) { c.pw = 0; c.pwt = POWER_FIRST; c.fx = c.fxt = c.swarm = 0; c.prevUse = false; }
+  MX.freeze = MX.carry = MX.speed = MX.charge = MX.bump = MX.seek = 0; MX.off = false; MX.carrier = MX.side = -1; MX.walls[0] = MX.walls[1] = 0; MX.arm = STING_ARM; MX.touched = false;
+  for (const c of cars) { c.pw = 0; c.pwt = POWER_FIRST; c.fx = c.fxt = c.swarm = c.stk = 0; c.prevUse = false; }
   TILES.reset();
   if (AR.pit) ejectReset(cars);
 }
@@ -105,9 +105,9 @@ function release(cars, ball, fling, keep) {
   c.fx = c.fxt = 0; MX.ev.push(['release', k]);
 }
 // le ballon collé garde sa place sur la voiture, remonté sur le dessus
-function stick(cars, k, ball) {
+function stick(cars, k, ball, hold = 5) {
   const c = cars[k], { w, h, l, ox, oy } = c.box;
-  MX.carrier = k; MX.carry = 5;
+  MX.carrier = k; MX.carry = hold;
   MX.rel.copy(ball.p).sub(c.p).applyQuaternion(_mq.copy(c.q).invert());
   MX.rel.x = clamp(MX.rel.x, -w / 2, w / 2); MX.rel.z = clamp(MX.rel.z, ox - l / 2, ox + l / 2); MX.rel.y = Math.max(MX.rel.y, oy + h / 2 + ball.r - 0.3);
   MX.ev.push(['stick', k]);
@@ -152,6 +152,7 @@ function usePower(cars, k, ball) {
 // à chaque pas, avant que les voitures bougent : usage des pouvoirs et effets qui pèsent sur elles
 function modePre(cars, ball, dt) {
   if (AR.pit) return ejectPre(cars, dt);
+  if (AR.mode === 'aiguillon') return stingPre(cars, ball, dt);
   if (AR.mode !== 'pouvoirs') return;
   cars.forEach((c, k) => {
     const press = c.in.use && !c.prevUse; c.prevUse = !!c.in.use;
@@ -212,10 +213,45 @@ function tileImpact(ball) {
   if (TILES.damage(ball.p.x, ball.p.z, ring)) { MX.ev.push(['break', ring]); MX.side = -1; MX.charge = 0; }
 }
 
+// ---------- l'aiguillon ----------
+// Les aiguillons sortent un instant après la première touche : le ballon se plante alors sur la première voiture qui le
+// touche. Le porteur file au but avec lui ou le lance (L3 / F), un peu moins vite que les autres ; un choc adverse le lui
+// arrache, et au bout de sept secondes il s'échappe tout seul.
+const STING_HOLD = 7, STING_WAIT = 0.9, STING_GRIP = 0.5, STING_ARM = 1.6, STING_SPEED = 58; // secondes, et vitesse du porteur
+function stingPre(cars, ball, dt) {
+  if (MX.touched && MX.arm > 0 && (MX.arm -= dt) <= 0) MX.ev.push(['arm']);
+  cars.forEach((c, k) => {
+    const press = c.in.use && !c.prevUse; c.prevUse = !!c.in.use; c.stk = Math.max(0, c.stk - dt);
+    if (MX.carrier !== k) return;
+    const sp = c.v.length(); if (sp > STING_SPEED) c.v.multiplyScalar(Math.max(STING_SPEED / sp, 1 - dt * 4));
+    if (!(press || c.dead > 0)) return;
+    release(cars, ball); c.stk = STING_WAIT;
+    if (c.dead <= 0) { ball.v.addScaledVector(c.f, 18); ball.v.y += 9; MX.ev.push(['shot', k]); }
+  });
+}
+function stingBall(cars, ball, dt) {
+  const k = MX.carrier, c = cars[k];
+  if (c) {
+    MX.carry -= dt;
+    // un adversaire touche la voiture ou le ballon : il s'arrache (sauf dans l'instant qui suit la prise)
+    const at = c.center(_ma), thief = MX.carry < STING_HOLD - STING_GRIP && cars.find(o => o.team !== c.team && o.dead <= 0 && (o.center(_mb).distanceToSquared(at) < 15 || _mb.distanceToSquared(ball.p) < (ball.r + 1.6) ** 2));
+    if (!thief && MX.carry > 0 && c.dead <= 0) {
+      ball.p.copy(MX.rel).applyQuaternion(c.q).add(c.p); ball.v.copy(c.v); ball.w.set(0, 0, 0); ball.floor = false; ball.impact = 0;
+      const d = arenaDist(ball.p.x, ball.p.y, ball.p.z); if (d < ball.r) ball.p.addScaledVector(arenaNormal(ball.p, _n), ball.r - d);
+      return;
+    }
+    release(cars, ball); c.stk = STING_WAIT; ball.v.y += 14;
+    if (thief) ball.v.addScaledVector(_mc.copy(ball.p).sub(thief.p).setY(0).normalize(), 9);
+    MX.ev.push([thief ? 'steal' : 'slip', k]);
+  }
+  ball.step(dt);
+}
+
 // ---------- à chaque pas ----------
 // remplace ball.step : gel, ballon porté, aimant, course du ballon chercheur, rempart, sol qui casse
 function modeBall(cars, ball, dt) {
   const mode = AR.mode;
+  if (mode === 'aiguillon') return stingBall(cars, ball, dt);
   if (mode === 'pouvoirs') {
     if (MX.freeze > 0) {
       MX.freeze -= dt; ball.v.set(0, 0, 0); ball.impact = 0; ball.floor = false;
@@ -235,7 +271,7 @@ function modeBall(cars, ball, dt) {
   if (mode === 'pouvoirs') walls(ball); else if (mode === 'chercheur') seekBounce(ball); else if (AR.tiles) tileImpact(ball);
 }
 // la voiture qui porte le ballon ne le heurte pas
-const modeHits = k => MX.carrier !== k;
+const modeHits = k => AR.mode === 'aiguillon' ? MX.carrier < 0 : MX.carrier !== k; // porté par l'aiguillon, personne ne le frappe
 // après une touche (hitBall a rendu une force)
 function modeTouch(cars, c, ball, force) {
   const k = cars.indexOf(c);
@@ -244,6 +280,9 @@ function modeTouch(cars, c, ball, force) {
     if (MX.carrier >= 0 && MX.carrier !== k) release(cars, ball, false, true);
     if (c.fx === PW.gelee && c.fxt > 0 && force > 3) ball.v.addScaledVector(_ma.copy(ball.p).sub(c.p).normalize(), Math.min(force, 80) * 0.55);
     if (c.fx === PW.miel && c.fxt > 0 && MX.carrier < 0) stick(cars, k, ball);
+  } else if (AR.mode === 'aiguillon') {
+    MX.touched = true;
+    if (MX.arm <= 0 && MX.carrier < 0 && !(c.stk > 0)) stick(cars, k, ball, STING_HOLD);
   } else if (AR.mode === 'chercheur') {
     MX.seek = c.team ? -1 : 1;
     // chaque nouvelle touche accélère ; une frappe forte donne déjà de l'élan
@@ -254,13 +293,14 @@ function modeTouch(cars, c, ball, force) {
 HOOKS.open = (x, z) => AR.tiles && TILES.openAt(x, z);
 HOOKS.ballForce = (b, dt, t) => {
   if (AR.mode === 'chercheur') return seek(b, dt);
+  if (AR.mode === 'aiguillon') { if (MX.carrier >= 0) b.v.set(0, 0, 0); return; }
   if (AR.mode !== 'pouvoirs') return;
   if (MX.carrier >= 0) b.v.set(0, 0, 0); // porté : il ne tombera pas tout seul
   else if (MX.freeze > 0) { if (t < MX.freeze) b.v.set(0, 0, 0); else if (t - dt < MX.freeze) b.v.copy(MX.fv).multiplyScalar(0.5); }
 };
 
 // ---------- photos réseau ----------
-const modeBytes = n => AR.pit ? ejectBytes(n) : AR.mode === 'pouvoirs' ? n * 8 + 27 : AR.tiles ? Math.ceil(TILES.n / 4) + 3 : AR.mode === 'chercheur' ? 4 : 0;
+const modeBytes = n => AR.pit ? ejectBytes(n) : AR.mode === 'pouvoirs' ? n * 8 + 27 : AR.mode === 'aiguillon' ? 12 : AR.tiles ? Math.ceil(TILES.n / 4) + 3 : AR.mode === 'chercheur' ? 4 : 0;
 function modeWrite(d, o, cars) {
   if (AR.pit) return ejectWrite(d, o, cars);
   const u8 = v => { d.setUint8(o, v); o += 1; }, i16 = v => { d.setInt16(o, clamp(Math.round(v) || 0, -32767, 32767)); o += 2; }, f32 = v => { d.setFloat32(o, v); o += 4; };
@@ -268,7 +308,8 @@ function modeWrite(d, o, cars) {
     for (const c of cars) { u8(c.pw); u8(c.fx); i16(c.pwt * 100); i16(c.fxt * 1000); i16(c.swarm * 1000); }
     i16(MX.freeze * 1000); f32(MX.fv.x); f32(MX.fv.y); f32(MX.fv.z); u8(MX.carrier < 0 ? 255 : MX.carrier); i16(MX.carry * 1000);
     i16(MX.rel.x * 500); i16(MX.rel.y * 500); i16(MX.rel.z * 500); i16(MX.walls[0] * 1000); i16(MX.walls[1] * 1000);
-  } else if (AR.tiles) {
+  } else if (AR.mode === 'aiguillon') { u8(MX.carrier < 0 ? 255 : MX.carrier); i16(MX.carry * 1000); i16(MX.rel.x * 500); i16(MX.rel.y * 500); i16(MX.rel.z * 500); i16(MX.arm * 1000); u8(MX.touched ? 1 : 0); }
+  else if (AR.tiles) {
     for (let k = 0; k < TILES.n; k += 4) { let v = 0; for (let j = 0; j < 4 && k + j < TILES.n; j++) v |= TILES.state[k + j] << j * 2; u8(v); }
     i16(MX.charge * 10); u8(MX.side + 1);
   } else if (AR.mode === 'chercheur') { u8(MX.seek + 1); i16(MX.speed * 100); u8(MX.off ? 1 : 0); }
@@ -281,7 +322,8 @@ function modeRead(d, o, cars) {
     for (const c of cars) { c.pw = Math.min(u8(), POWERS.length - 1); c.fx = Math.min(u8(), POWERS.length - 1); c.pwt = i16() / 100; c.fxt = i16() / 1000; c.swarm = i16() / 1000; }
     MX.freeze = i16() / 1000; MX.fv.set(f32(), f32(), f32()); const k = u8(); MX.carrier = k < cars.length ? k : -1; MX.carry = i16() / 1000;
     MX.rel.set(i16() / 500, i16() / 500, i16() / 500); MX.walls[0] = i16() / 1000; MX.walls[1] = i16() / 1000;
-  } else if (AR.tiles) {
+  } else if (AR.mode === 'aiguillon') { const k = u8(); MX.carrier = k < cars.length ? k : -1; MX.carry = i16() / 1000; MX.rel.set(i16() / 500, i16() / 500, i16() / 500); MX.arm = i16() / 1000; MX.touched = !!u8(); }
+  else if (AR.tiles) {
     let changed = false;
     for (let k = 0; k < TILES.n; k += 4) { const v = u8(); for (let j = 0; j < 4 && k + j < TILES.n; j++) { const s = v >> j * 2 & 3; if (TILES.state[k + j] !== s) { TILES.state[k + j] = s; changed = true; } } }
     if (changed) TILES.version++;

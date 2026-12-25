@@ -16,12 +16,13 @@ const MUT = {
   mSpeed: ['Vitesse du jeu', [['0.6', 'Ralentie'], ['1', 'Normale'], ['1.25', 'Rapide']]]
 };
 const SKIES = { auto: 'Varié', couchant: 'Couchant', jour: 'Jour', nuit: 'Nuit' };
-const MODES = { foot: 'Football', pouvoirs: 'Pouvoirs', alveoles: 'Alvéoles', chercheur: 'Chercheur', basket: 'Basket', hockey: 'Hockey', ejection: 'Éjection' };
+const MODES = { foot: 'Football', pouvoirs: 'Pouvoirs', alveoles: 'Alvéoles', chercheur: 'Chercheur', aiguillon: 'Aiguillon', basket: 'Basket', hockey: 'Hockey', ejection: 'Éjection' };
 const MODE_NOTES = {
   foot: 'Le jeu de base : des voitures, un ballon, deux cages.',
   pouvoirs: 'Un pouvoir tombe toutes les dix secondes : aimant, givre, miel, rafale… L3 (ou F) pour le lancer.',
   alveoles: 'Pas de cages : frappe le ballon au sol chez l’adversaire pour briser ses alvéoles, puis fais-le tomber dans le trou.',
   chercheur: 'Après la première touche, le ballon fonce tout seul vers le but adverse, de plus en plus vite. Renvoie-le !',
+  aiguillon: 'Le ballon se plante sur la voiture qui le touche : file au but avec lui, ou lance-le (L3 ou F). Un choc adverse te l’arrache, et au bout de sept secondes il s’échappe.',
   basket: 'Deux paniers, un terrain en bois : saute pour marquer.',
   hockey: 'Un palet qui glisse sur la glace.',
   ejection: 'Chacun pour soi, sans ballon : les alvéoles cèdent sous les roues et on se pousse dans le miel. Le dernier en jeu gagne la manche. L3 (ou F) pour charger.'
@@ -201,7 +202,7 @@ function setup(o) {
   const net = o.net, file = o.ranked && PLAYLISTS[o.ranked.pl], cup = o.cup ? cupLoad() : null, opt = net ? net.cfg : file ? { ...RULES, mode: file.mode, size: String(file.size), time: '5' } : cup ? { ...RULES, mode: cup.mode, size: String(cup.size), time: '3' } : SET;
   G.cup = cup ? { opp: cupOpponent(cup), round: cup.round } : null;
   const mode = o.drill ? 'foot' : opt.mode || 'foot'; // les exercices se font au football
-  useArena(mode); padLabels(o.drill === 'tuto' ? DEFBIND : SET.bind); modeReset([]); MX.ev.length = 0; document.body.classList.toggle('pouvoirs', mode === 'pouvoirs' && !o.demo); document.body.classList.toggle('ffa', AR.pit && !o.demo); $('ffa').hidden = !AR.pit || !!o.demo;
+  useArena(mode); padLabels(o.drill === 'tuto' ? DEFBIND : SET.bind); modeReset([]); MX.ev.length = 0; document.body.classList.toggle('pouvoirs', (mode === 'pouvoirs' || mode === 'aiguillon') && !o.demo); document.body.classList.toggle('ffa', AR.pit && !o.demo); $('ffa').hidden = !AR.pit || !!o.demo;
   rules(o.drill || o.demo, opt);
   if (AR.pit) { TUNE.boost = 'recharge'; TUNE.demo = 'non'; EJ.target = +(opt.rounds || SET.rounds) || 3; }
   if (mode === 'alveoles' && TUNE.boost === 'normal') TUNE.boost = 'infini'; // pas de fleurs sur le sol d'alvéoles
@@ -225,6 +226,7 @@ function setup(o) {
   }
   if (device === 'touch' && !o.drill && !store.get('hint', {}).pad) { store.set('hint', { ...store.get('hint', {}), pad: 1 }); setTimeout(() => toast('L1 et R1 en haut : tonneaux. La croix : messages', 4500), 1500); }
   if (AR.pit) setTimeout(() => toast(device === 'touch' ? 'Bouton Charge : fonce et projette les autres' : device === 'gp' ? 'L3 : charge pour projeter les autres' : 'F : charge pour projeter les autres', 4500), 1800);
+  if (mode === 'aiguillon' && !o.drill) setTimeout(() => toast('Après la première touche, le ballon se plante sur ta voiture', 3500), 1800);
   hud(true); renderer.compile(scene, cam);
 }
 // engagements : deux en diagonale, deux en retrait, un au fond (côté -z ; l'autre équipe en symétrie centrale)
@@ -394,6 +396,14 @@ function showRound(w) {
 }
 // classement : manches gagnées, puis éjections, puis points
 const standings = () => G.cars.map((c, k) => ({ c, k })).sort((a, b) => EJ.pts[b.k] - EJ.pts[a.k] || b.c.st.demo - a.c.st.demo || b.c.st.pts - a.c.st.pts).map(e => e.c);
+// aiguillon : le bouton lance le ballon qu'on porte, avec le temps qu'il reste avant qu'il ne s'échappe
+function stingHud() {
+  const on = !!me && !G.drill && G.phase !== 'end', mine = on && G.cars[MX.carrier] === me, left = mine ? Math.max(1, Math.ceil(MX.carry)) : 0, key = on ? 's' + left : 'off';
+  if (HC.pw === key) return; HC.pw = key;
+  const box = $('power'), btn = document.querySelector('#pad .pw'); box.hidden = !on; if (!on) return;
+  box.classList.toggle('ready', mine); box.style.setProperty('--c', '#ffc53d'); box.querySelector('i').innerHTML = mine ? left : icon('dard'); box.querySelector('b').textContent = mine ? 'Lancer le ballon' : 'Aiguillon';
+  if (btn.classList.contains('pwonly')) { btn.querySelector('svg').innerHTML = ICONS.dard; btn.querySelector('small').textContent = mine ? `lancer ${left}` : 'lancer'; btn.classList.toggle('wait', !mine); }
+}
 // le bouton du pouvoir devient la charge, avec son temps de recharge
 function chargeHud() {
   const on = !!me && !G.drill && G.phase !== 'end', left = on ? Math.ceil(me.chg || 0) : 0, key = on ? 'c' + left : 'off';
@@ -511,7 +521,11 @@ function modeFx(e) {
   else if (type === 'use') { if (!c) return; powerSound(POWERS[b].id, hear(c.p)); if (mine) rumble(60, 0.7); else toast(`${c.name} : ${POWERS[b].name}`, 1400); }
   else if (type === 'nope') { if (mine) { SND.tone(220, 0.12, 'square', 0.12, 170); toast('Hors de portée pour le moment', 1100); } }
   else if (type === 'swarm') { if (c) SND.tone(180, 0.6, 'sawtooth', 0.1 * hear(c.p), 150); if (mine) { toast('Les abeilles sont sur toi !', 1600); G.shake = 0.3; } }
-  else if (type === 'stick') SND.tone(140, 0.2, 'sine', 0.3 * near, 90);
+  else if (type === 'stick') { SND.tone(140, 0.2, 'sine', 0.3 * near, 90); if (AR.mode === 'aiguillon' && c) toast(mine ? 'Tu portes le ballon !' : `${c.name} a le ballon`, 1100); }
+  else if (type === 'arm') { toast('Les aiguillons sortent !', 1100); SND.tone(520, 0.14, 'triangle', 0.16, 780); }
+  else if (type === 'shot') { SND.puff(0.3, 1800, 0.4 * near, 300); SND.tone(420, 0.2, 'sawtooth', 0.12 * near, 160); if (mine) rumble(60, 0.6); }
+  else if (type === 'steal') { SND.crunch(near); fx.burst(ball.p, 24, 12, AMBER, 0.5, 0.4, 0.07, 10); if (mine) { toast('Ballon arraché !', 1100); rumble(90, 0.9); } }
+  else if (type === 'slip') { if (mine) toast('Le ballon t’échappe', 1100); }
   else if (type === 'release') SND.tone(260, 0.16, 'triangle', 0.25 * near, 520);
   else if (type === 'thaw') { SND.puff(0.35, 5200, 0.35 * near, 900); SND.tone(1800, 0.12, 'triangle', 0.14 * near, 600); }
   else if (type === 'wall') SND.bounce(30, false, near);
@@ -704,6 +718,7 @@ function hud(force) {
 }
 function powerHud() {
   if (AR.pit) return chargeHud();
+  if (AR.mode === 'aiguillon') return stingHud();
   const on = AR.mode === 'pouvoirs' && !!me && !G.drill && G.phase !== 'end';
   const held_ = on && POWERS[me.pw], run = on && me.fxt > 0 ? POWERS[me.fx] : null, left = on ? Math.max(0, Math.ceil(held_ ? 0 : run ? me.fxt : me.pwt)) : 0;
   const key = on ? `${me.pw}.${me.fx}.${!!run}.${left}` : 'off';

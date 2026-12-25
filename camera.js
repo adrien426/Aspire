@@ -6,7 +6,7 @@
 
 const UP = new V3(0, 1, 0);
 // cap et inclinaison sont tenus à part : le cap (`flat`) reste dans le plan de la « verticale » de la caméra (`up`)
-const CAM = { up: new V3(0, 1, 0), flat: new V3(0, 0, 1), pitch: 0, mix: 1, swing: { x: 0, y: 0 } };
+const CAM = { up: new V3(0, 1, 0), flat: new V3(0, 0, 1), pitch: 0, mix: 1, lug: 0, swing: { x: 0, y: 0 } };
 const look = new V3(), cp = new V3(), cf = new V3(), cbf = new V3(), cdir = new V3();
 const setFov = f => { if (Math.abs(cam.fov - f) > 0.02) { cam.fov = f; cam.updateProjectionMatrix(); } };
 
@@ -16,6 +16,7 @@ function headOf(d, up, keep, out) {
   if (h > 0.02) out.divideScalar(h); else out.copy(keep);
   return [Math.atan2(v, h), h / (Math.hypot(h, v) || 1)];
 }
+const goalAim = new V3();
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)); // toujours par le plus court
 // angle signé de a vers b autour de up
 const turnTo = (a, b, up) => Math.atan2(_g.crossVectors(a, b).dot(up), a.dot(b));
@@ -76,7 +77,10 @@ function camera(dt) {
   }
 
   // éjection : la « caméra ballon » vise le rival le plus proche, et l'on suit un autre joueur après sa chute
-  const c = watched(), P = c.mesh.position, focus = AR.pit ? G.rivalCam ? rivalPos(c) : null : ballM.visible ? ballM.position : G.drill === 'voltige' ? gates[G.n]?.position : null;
+  // aiguillon : porteur, on regarde la cage à atteindre plutôt que le ballon posé sur soi
+  const c = watched(), P = c.mesh.position, lug = AR.mode === 'aiguillon' && G.cars[MX.carrier] === c, aim = lug ? goalAim.set(0, 8, c.team ? -AR.L : AR.L) : ballM.position;
+  CAM.lug = camSnap ? +lug : CAM.lug + (lug - CAM.lug) * (1 - Math.exp(-4 * dt)); // le ballon sur le toit : la caméra prend de la hauteur pour voir par-dessus
+  const focus = AR.pit ? G.rivalCam ? rivalPos(c) : null : ballM.visible ? aim : G.drill === 'voltige' ? gates[G.n]?.position : null;
   const rise = chase(dt, c, focus), up = CAM.up;
 
   // stick droit : tourne autour de la voiture ; R3 : regarde derrière
@@ -87,7 +91,7 @@ function camera(dt) {
   const dir = cdir.copy(cf).multiplyScalar(Math.cos(pitch)).addScaledVector(up, Math.sin(pitch));
 
   // place voulue : derrière un pivot au-dessus de la voiture ; la vitesse l'éloigne un peu (selon la raideur), un ballon haut aussi
-  const H = SET.height / 32 * (tall ? 1.15 : 1), D = SET.dist / 32 * (tall ? 1.15 : 1) * (1 + (1 - SET.stiff) * 0.22 * clamp(c.v.length() / 72, 0, 1) + 0.3 * rise);
+  const H = SET.height / 32 * (tall ? 1.15 : 1) + 5 * CAM.lug, D = SET.dist / 32 * (tall ? 1.15 : 1) * (1 + (1 - SET.stiff) * 0.22 * clamp(c.v.length() / 72, 0, 1) + 0.3 * rise + 0.6 * CAM.lug);
   const want = cp.copy(P).addScaledVector(up, H).addScaledVector(dir, -D);
   if (up.y > 0.99 && want.y < 0.55) { // le sol arrête la plongée : on garde le recul à l'horizontale
     const drop = P.y + H - 0.55, flat = Math.sqrt(Math.max(D * D - drop * drop, D * D * 0.45)); want.set(P.x - cf.x * flat, 0.55, P.z - cf.z * flat);

@@ -62,6 +62,7 @@ function botThink(car, cars, ball, level, dt, kickoff) {
 function botPower(car, cars, ball, L, dt) {
   const i = car.in, b = car.ai; i.use = false;
   if (!b) return;
+  if (AR.mode === 'aiguillon') { i.use = !!b.shoot && !car.prevUse; b.shoot = false; return; }
   if (!car.pw || car.dead > 0) { b.pwd = 0.4 + Math.random() * 1.4 + L.lag * 4; b.held = 0; return; }
   b.held = (b.held || 0) + dt;
   if ((b.pwd -= dt) > 0 || car.prevUse) return; // prevUse : relâcher avant de rappuyer
@@ -95,6 +96,7 @@ function botDrive(car, cars, ball, L, dt, kickoff) {
   if (b.nap > 0 && !kickoff) { b.nap -= step; i.thr = car.v.length() < 15 ? 0.6 : 0; return; }
 
   if (AR.mode === 'chercheur' && seekDrive(car, cars, ball, L, b)) return;
+  if (AR.mode === 'aiguillon' && stingDrive(car, cars, ball, L, b)) return;
   const hz = homeZ(car), side = Math.sign(hz), near = PRED.pts[8], danger = PRED.goal === side;
   // rôle : le premier à pouvoir jouer le ballon attaque, le suivant soutient, le dernier couvre
   const time = c => eta(c, near, ball, 1, c.boost > 15) + ((c.p.z - near.z) * side < 0 ? 0.7 : 0) + (c.dead > 0 ? 9 : 0);
@@ -257,6 +259,33 @@ function dashFlip(car, b, dt) {
   const i = car.in, t = b.dash += dt; i.thr = 1; i.sx = i.roll = 0; i.boost = i.slide = false;
   i.jump = t < 0.05 || t > 0.1 && t < 0.17; i.sy = t > 0.08 && t < 0.2 ? 1 : 0;
   if (t > 0.4 && car.grounded || t > 2.2) b.dash = 0;
+}
+
+// ---------- aiguillon : porter au but, escorter le porteur, ou le lui arracher ----------
+function stingDrive(car, cars, ball, L, b) {
+  const c = cars[MX.carrier]; if (!c) return false;
+  const side = Math.sign(homeZ(car)); // +1 ou -1 : le côté de ma cage
+  if (c === car) {
+    go(car, _bg.set(clamp(car.p.x * 0.35, -AR.GW * 0.5, AR.GW * 0.5), 0, -side * (AR.L + 6)), L, b, true);
+    // la cage à portée et dans l'axe : on lance ; plutôt que de le voir s'échapper, on le lance aussi
+    const dz = -side * AR.L - car.p.z, t = dz / (car.f.z || 1e-3);
+    if (car.f.z * -side > 0.8 && Math.abs(dz) < 24 + 24 * L.plan && Math.abs(car.p.x + car.f.x * t) < AR.GW * 0.85 && Math.random() < 0.08 + L.plan * 0.3) b.shoot = true;
+    if (MX.carry < 0.7 && car.f.z * -side > 0.2 && L.skill > 0.3) b.shoot = true;
+    return true;
+  }
+  if (c.team === car.team) {
+    // en escorte : un peu devant, sur le côté, entre le porteur et la cage visée
+    go(car, _bg.set(clamp(c.p.x + (car.p.x < c.p.x ? -16 : 16), -AR.W + 12, AR.W - 12), 0, clamp(c.p.z - side * 32, -AR.L + 15, AR.L - 15)), L, b, b.go);
+    return true;
+  }
+  // à plusieurs, le dernier reste entre le porteur et la cage, tant que celui-ci n'est pas trop près
+  const own = side * AR.L, mates = cars.filter(o => o.team === car.team && o.dead <= 0), last = mates.reduce((a, o) => Math.abs(own - o.p.z) < Math.abs(own - a.p.z) ? o : a, car);
+  if (mates.length > 1 && last === car && L.plan && Math.abs(own - c.p.z) > 60) { go(car, _bg.set(clamp(c.p.x * 0.4, -AR.GW, AR.GW), 0, lerp(c.p.z, own, 0.65)), L, b, false); if (car.p.distanceTo(_bg) < 14) car.in.thr = 0; return true; }
+  // dépassé : lui courir après ne sert à rien, on revient se placer entre lui et la cage
+  if (L.plan && Math.abs(own - car.p.z) > Math.abs(own - c.p.z) + 8 && car.p.distanceTo(c.p) > 16) { go(car, _bg.set(clamp(c.p.x * 0.5, -AR.GW, AR.GW), 0, lerp(c.p.z, own, 0.6)), L, b, true); return true; }
+  const t = Math.min(1.2, car.p.distanceTo(c.p) / 60) * L.plan;
+  go(car, _bg.set(clamp(c.p.x + c.v.x * t, -AR.W + 6, AR.W - 6), 0, clamp(c.p.z + c.v.z * t, -AR.L + 4, AR.L - 4)), L, b, true);
+  return true;
 }
 
 // ---------- éjection : rester sur la plateforme d'abord, pousser ensuite ----------

@@ -19,6 +19,7 @@ const ARENAS = {
   hockey: STADE,
   pouvoirs: STADE,
   chercheur: STADE,
+  aiguillon: STADE,
   alveoles: { ...STADE, GW: 0, GH: 0, GD: 0, tiles: true }, // pas de cage : le but est dans le sol
   // l'éjection : ni parois ni buts, le sol n'existe que là où la plateforme tient encore (pit)
   ejection: { W: 80, L: 80, H: 48, K: 130, R: 8, RT: 8, GW: 0, GH: 0, GD: 0, hoop: null, tiles: false, pit: true },
