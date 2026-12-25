@@ -82,7 +82,7 @@ body:not([data-device=touch]) #pad{display:none}
 .dp.on{box-shadow:none;transform:translateY(1px)}.knob.on{color:var(--bg)}
 /* bouton du pouvoir : en bas à gauche du losange, visible seulement quand le mode en donne (ou s'il porte une autre action) */
 .face.pw{width:calc(var(--f)*.86);height:calc(var(--f)*.86);left:0;bottom:0;--k:#ffc53d;--c:#ffc53d}.face.pw svg{width:calc(var(--f)*.4);stroke-width:2.2}
-.face.pwonly{display:none}body.pouvoirs .face.pwonly{display:grid}.face.pw.wait{opacity:.5}
+.face.pwonly{display:none}body.pouvoirs .face.pwonly,body.ffa .face.pwonly{display:grid}.face.pw.wait{opacity:.5}
 .face.on{background:var(--c)!important;box-shadow:0 1px 0 rgb(4 6 10/.6),0 0 22px 3px var(--c)}.face.on svg{stroke:var(--bg)}
 .tri{--c:#4fe0b5}.cr{--c:#8db4ff}.sq{--c:#ff9bd2}.ci{--c:#ff6b75}.roll{--c:#ffd35a}
 #pad>*,.face,#gauge{transition:opacity .25s}
@@ -283,3 +283,21 @@ body.paused #big,body.paused #feed,body.paused #chat{display:none}
   .bare .gorow .rk,.bare .gorow .alt{font-size:22px;padding:6px 14px}
 }
 @media(orientation:portrait) and (max-width:700px){#ranked .panel{max-height:88%}#ranked .panel>[data-back]{position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 7px rgb(12 19 29/.95)}}
+/* éjection : chacun pour soi, un bandeau des joueurs à la place du tableau de score */
+#ffa{position:absolute;top:calc(8px + var(--st));left:50%;transform:translateX(-50%) scale(var(--hud,1));transform-origin:top center;display:flex;flex-wrap:wrap;justify-content:center;gap:3px;width:max-content;max-width:min(600px,calc(100vw - 150px));font-weight:700}
+#ffa .round{width:100%;text-align:center;font-size:18px;line-height:22px;text-shadow:0 1px 5px #000;font-variant-numeric:tabular-nums}
+#ffa span{display:flex;align-items:center;gap:6px;padding:1px 8px;background:rgb(12 19 29/.82);border-bottom:3px solid var(--c);font-size:14px;line-height:19px}
+#ffa em{font-style:normal;max-width:9ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ffa span b{color:var(--c);letter-spacing:1px}#ffa span.me{background:rgb(46 60 84/.95)}
+#ffa span.out{opacity:.4}#ffa span.out em{text-decoration:line-through}
+body.ffa #score,body.paused #ffa{display:none}
+body.ffa #info{top:calc(var(--st) + 8px + 76px * var(--hud,1))}
+body.ffa #feed{top:calc(var(--st) + 36px + 76px * var(--hud,1))}
+.team.solo{grid-column:1/-1;border-color:var(--b);columns:2}.team.solo h3{column-span:all}
+@media (orientation:landscape){[data-device=touch] #ffa{max-width:max(220px,calc(100vw - 340px))}body.ffa[data-device=touch] #info{top:calc(var(--st) + 8px + 88px * var(--hud,1))}body.ffa[data-device=touch] #feed{top:calc(var(--st) + 36px + 88px * var(--hud,1))}}
+@media (orientation:portrait) and (max-width:700px){
+  #ffa{left:calc(8px + var(--sl,0px));transform:scale(var(--hud,1));transform-origin:top left;justify-content:flex-start;max-width:calc(100vw - 76px)}
+  #ffa .round{text-align:left}
+  body.ffa #info{top:calc(var(--st) + 8px + 100px * var(--hud,1))}
+  body.ffa #feed{top:calc(var(--st) + 36px + 100px * var(--hud,1))}
+}

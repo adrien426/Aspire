@@ -30,6 +30,7 @@
   <canvas id="c" aria-label="Terrain de jeu en 3D"></canvas>
   <div id="hud" hidden>
     <div id="score"><span class="tn ta">Grenat</span><b id="sA" class="ta">0</b><span id="clock">5:00</span><b id="sB" class="tb">0</b><span class="tn tb">Citrine</span></div>
+    <div id="ffa" hidden></div>
     <p id="info"></p>
     <div id="feed" aria-live="polite"></div>
     <div id="quick" hidden></div>
@@ -124,6 +125,7 @@
 <script>if (!window.THREE) document.getElementById('fail').hidden = false;</script>
 <script src="physics.js"></script>
 <script src="modes.js"></script>
+<script src="eject.js"></script>
 <script src="bots.js"></script>
 <script src="cars.js"></script>
 <script src="assets.js"></script>

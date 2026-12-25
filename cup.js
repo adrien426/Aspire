@@ -26,7 +26,7 @@ function cupNew(mode, size, level) {
   const mix = L => { for (let k = L.length - 1; k > 0; k--) { const j = Math.random() * (k + 1) | 0; [L[k], L[j]] = [L[j], L[k]]; } return L; };
   const [small, other] = mix(['bourdons', 'cigales']), [a, b, x, y] = mix([other, 'coccinelles', 'lucioles', 'mantes']), [s1, s2] = mix(['frelons', 'scarabees']);
   const ids = ['moi', small, a, b, s1, x, s2, y];
-  const c = { mode: mode in MODES ? mode : 'foot', size: clamp(size | 0, 1, 3), level: level in CUP_LEVELS ? level : 'normal', seed: ids, res: [], round: 0 };
+  const c = { mode: mode in MODES && mode !== 'ejection' ? mode : 'foot', size: clamp(size | 0, 1, 3), level: level in CUP_LEVELS ? level : 'normal', seed: ids, res: [], round: 0 };
   store.set('coupe', c); return c;
 }
 // les affiches de chaque tour connu : [équipe, équipe] ; une place reste vide tant que le match d'avant n'est pas joué
@@ -77,7 +77,7 @@ function drawCup() {
   const won = cups ? `<p class="note">Coupes remportées : ${cups}.</p>` : '';
   if (!c) {
     body.innerHTML = '<p class="note">Huit équipes, trois matchs de trois minutes à gagner. Les adversaires sont de plus en plus forts.</p>'
-      + seg('cupMode', 'Jeu', MODES, false, 'foot', 'grid') + seg('cupSize', 'Format', { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3' }, false, '2')
+      + seg('cupMode', 'Jeu', Object.fromEntries(Object.entries(MODES).filter(([k]) => k !== 'ejection')), false, 'foot', 'grid') + seg('cupSize', 'Format', { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3' }, false, '2')
       + seg('cupLevel', 'Niveau', Object.fromEntries(Object.entries(CUP_LEVELS).map(([k, v]) => [k, v.name])), false, 'normal') + won;
   } else {
     const champ = cupChampion(c), next = done ? (champ === 'moi' ? ' Tu as gagné la coupe !' : ` Vainqueur : ${cupName(champ)}.`) : ` Prochain adversaire : les ${cupName(cupOpponent(c))}.`;

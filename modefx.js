@@ -11,6 +11,7 @@ const ICONS = {
   essaim: '<circle cx="8" cy="9" r="2.6"/><circle cx="16.5" cy="7" r="2.2"/><circle cx="13" cy="16" r="3"/><path d="M5 5.500 7 7M11 5.500 9 7M14.500 3.500 16 5M19.500 3.500 17.500 5M9.500 12.500 11.500 14M17 12.500 14.500 14"/>',
   criquet: '<path d="M3 20 9 9l5 4 7-9"/><path d="M15 4h6v6"/><path d="M9 9 6 21"/>',
   rempart: '<path d="M7 3 11 5.500v5L7 13l-4-2.500v-5ZM17 3l4 2.500v5L17 13l-4-2.500v-5ZM12 11.500l4 2.500v5L12 21.500 8 19v-5Z"/>',
+  charge: '<path d="M3 17l6-5-6-5M10 17l6-5-6-5M20 5v14"/>',
   rafale: '<path d="M2 8h11a3 3 0 1 0-3-3M2 12h16a3 3 0 1 1-3 3M2 16h9a2.500 2.500 0 1 1-2.500 2.500"/>'
 };
 const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id] || ''}</svg>`;
@@ -20,6 +21,7 @@ function buildModeView(root, mode) {
   if (mode === 'pouvoirs') return powerView(root);
   if (mode === 'alveoles') return tileView(root);
   if (mode === 'chercheur') return seekView(root);
+  if (mode === 'ejection') return plateView(root);
   return null;
 }
 const hexRing = (a, b) => new THREE.RingGeometry(a, b, 6);
@@ -156,6 +158,80 @@ function seekView(root) {
       to.set(0, 4, MX.seek * STADE.L).sub(ballM.position).normalize();
       head.position.copy(ballM.position).addScaledVector(to, ball.r * 2.6); head.quaternion.setFromUnitVectors(up, to); head.scale.setScalar(ball.r / 2.9);
       if (Math.random() < dt * (30 + fast * 80)) fx.emit(ballM.position.x + rnd(1.4), ballM.position.y + rnd(1.4), ballM.position.z + rnd(1.4), -ball.v.x * 0.12, -ball.v.y * 0.12, -ball.v.z * 0.12, c, 0.35 + fast * 0.25, 1.1 + fast, 0.1, 0.9);
+    }
+  };
+}
+
+// ---------- éjection : le rayon de cire et le lac de miel ----------
+function plateView(root) {
+  const { R, n, list } = PLATE, o = new THREE.Object3D(), col = new THREE.Color();
+  const hexPts = (g, r) => { g.beginPath(); for (let k = 0; k < 6; k++) g[k ? 'lineTo' : 'moveTo'](128 + Math.cos(k * Math.PI / 3) * r, 128 + Math.sin(k * Math.PI / 3) * r); g.closePath(); };
+  const waxT = canvasTex(256, 256, g => {
+    const r = g.createRadialGradient(128, 128, 8, 128, 128, 128); r.addColorStop(0, '#ffffff'); r.addColorStop(1, '#b7a585');
+    g.fillStyle = r; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = 'rgba(255,250,232,.95)'; g.lineWidth = 10; hexPts(g, 120); g.stroke();
+    g.strokeStyle = 'rgba(92,58,12,.32)'; g.lineWidth = 4; hexPts(g, 102); g.stroke(); hexPts(g, 52); g.stroke();
+  }, false);
+  // prismes à pointe vers ±z, comme la grille de la plateforme
+  const prism = new THREE.CylinderGeometry(R * 0.975, R * 0.86, 3.4, 6); prism.translate(0, -1.7, 0);
+  const side = new THREE.MeshStandardMaterial({ color: lin(0xa06a1c), roughness: 0.45, metalness: 0.25, emissive: lin(0x8a4a05, 0.22) }), top = new THREE.MeshStandardMaterial({ map: waxT, roughness: 0.6, metalness: 0.05, envMapIntensity: 0.4 });
+  const tiles = new THREE.InstancedMesh(prism, [side, top, side], n); tiles.receiveShadow = true; tiles.frustumCulled = false; root.add(tiles);
+  const crackT = canvasTex(256, 256, g => {
+    let s = 57; const rn = () => (s = s * 16807 % 2147483647) / 2147483647;
+    g.lineCap = 'round';
+    for (let k = 0; k < 6; k++) {
+      let x = 128, y = 128, a = k / 6 * 6.283 + rn() * 0.6; const path = [[x, y]];
+      for (let i = 0; i < 5; i++) { a += (rn() - 0.5) * 1.1; x += Math.cos(a) * 20; y += Math.sin(a) * 20; path.push([x, y]); }
+      for (const [wd, c] of [[10, 'rgba(38,16,0,.9)'], [3, 'rgba(255,224,140,.95)']]) { g.strokeStyle = c; g.lineWidth = wd; g.beginPath(); path.forEach(p => g.lineTo(p[0], p[1])); g.stroke(); }
+    }
+  }, false);
+  const crackG = new THREE.PlaneGeometry(R * 1.65, R * 1.65); crackG.rotateX(-Math.PI / 2);
+  const cracks = new THREE.InstancedMesh(crackG, new THREE.MeshBasicMaterial({ map: crackT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), n); cracks.frustumCulled = false; root.add(cracks);
+  // le lac de miel, au fond du stade
+  const honeyT = canvasTex(512, 512, g => {
+    g.fillStyle = '#c67a06'; g.fillRect(0, 0, 512, 512);
+    let s = 9; const rn = () => (s = s * 16807 % 2147483647) / 2147483647;
+    for (let k = 0; k < 260; k++) {
+      const x = rn() * 512, y = rn() * 512, r = 10 + rn() * 46, light = rn() < 0.55;
+      for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) { const q = g.createRadialGradient(x + dx, y + dy, 1, x + dx, y + dy, r); q.addColorStop(0, light ? 'rgba(255,200,70,.5)' : 'rgba(120,60,0,.45)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x + dx - r, y + dy - r, 2 * r, 2 * r); }
+    }
+  }, true);
+  honeyT.repeat.set(1 / 90, 1 / 90);
+  const { W, L, K } = AR, e = 5, c = K - L + e, d = K - W + e;
+  const pool = new THREE.ShapeGeometry(new THREE.Shape([[W + e, d], [c, L + e], [-c, L + e], [-W - e, d], [-W - e, -d], [-c, -L - e], [c, -L - e], [W + e, -d]].map(p => new THREE.Vector2(...p))));
+  pool.rotateX(-Math.PI / 2);
+  const honey = new THREE.Mesh(pool, new THREE.MeshStandardMaterial({ map: honeyT, roughness: 0.14, metalness: 0.35, emissive: lin(0x7a3d00, 0.4) })); honey.position.y = -30.2; root.add(honey);
+  // couleurs : cire neuve (trois nuances), cire usée, cire qui va céder
+  const FRESH = [lin(0xf2b634), lin(0xe6a526), lin(0xfbc64c)], WORN = lin(0xd0561c), BROKEN = lin(0xb7222c), FLASH = lin(0xfff1c8);
+  const prev = new Int8Array(n).fill(-1), fall = new Float32Array(n), rise = new Float32Array(n);
+  const tilt = list.map((_, k) => new V3(Math.sin(k * 7.3), 0, Math.cos(k * 4.1)).normalize()), tmp = new V3();
+  return {
+    update(dt, t, cars, ball, ballM, fx) {
+      list.forEach((tile, k) => {
+        const st = PLATE.state[k], wear = PLATE.wear[k];
+        if (st === 2 && prev[k] >= 0 && prev[k] < 2) { fall[k] = 1e-4; fx.burst(tmp.set(tile.x, 0.4, tile.z), 26, 12, AMBER, 0.7, 0.6, 0.08, 24); }
+        if (st < 2 && prev[k] === 2) { rise[k] = 1; fall[k] = 0; }
+        prev[k] = st;
+        let y = 0, spin = 0, show = st < 2;
+        if (st === 2 && fall[k] > 0) {
+          fall[k] += dt; y = -22 * fall[k] * fall[k]; spin = fall[k] * 1.6; show = y > -30;
+          if (!show) { fall[k] = 0; fx.burst(tmp.set(tile.x, -29, tile.z), 16, 14, AMBER, 0.8, 0.8, 0.1, 26); }
+        }
+        if (rise[k] > 0) { rise[k] = Math.max(0, rise[k] - dt * (1.6 + (k % 7) * 0.12)); y = -14 * rise[k] * rise[k]; }
+        const shake = st === 1 ? Math.sin(t * 47 + k) * 0.12 : 0;
+        o.position.set(tile.x + shake, y, tile.z); o.quaternion.setFromAxisAngle(tilt[k], spin); o.scale.setScalar(show ? 1 : 0.0001); o.updateMatrix(); tiles.setMatrixAt(k, o.matrix);
+        if (st === 1) col.copy(BROKEN).lerp(FLASH, Math.max(0, Math.sin(t * 11 + k)) * 0.45); else col.copy(FRESH[(k * 7) % 3]).lerp(WORN, Math.min(1, wear * 1.15));
+        tiles.setColorAt(k, col);
+        const cracked = show && st < 2 && (st === 1 || wear > 0.45);
+        o.position.y = y + 0.04; o.quaternion.identity(); o.rotation.y = k * 1.7; o.scale.setScalar(cracked ? st === 1 ? 1 : 0.6 : 0.0001); o.updateMatrix(); cracks.setMatrixAt(k, o.matrix);
+      });
+      tiles.instanceMatrix.needsUpdate = cracks.instanceMatrix.needsUpdate = true; if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
+      // traînée de charge
+      for (const car of cars) if (car.chgT > 0 && car.mesh?.visible) {
+        const p = car.mesh.position;
+        for (let k = 0; k < 3; k++) fx.emit(p.x - car.f.x * 2 + rnd(2), p.y + 0.4 + rnd(1), p.z - car.f.z * 2 + rnd(2), -car.v.x * 0.15, rnd(2), -car.v.z * 0.15, car.hue, 0.3, 1.5, 0.1, 0.85);
+      }
+      honeyT.offset.set(Math.sin(t * 0.05) * 0.2, t * 0.012);
     }
   };
 }

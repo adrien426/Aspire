@@ -22,7 +22,7 @@ const turnTo = (a, b, up) => Math.atan2(_g.crossVectors(a, b).dot(up), a.dot(b))
 
 // direction voulue : on fond la caméra voiture dans la caméra ballon selon CAM.mix
 function chase(dt, c, focus) {
-  const bc = SET.ballcam && !!focus, snap = camSnap, P = c.mesh.position; // la voiture telle qu'on la voit
+  const bc = (AR.pit || SET.ballcam) && !!focus, snap = camSnap, P = c.mesh.position; // la voiture telle qu'on la voit
   CAM.mix = snap ? +bc : clamp(CAM.mix + (bc ? 1 : -1) * dt * 3.5 * SET.trans, 0, 1);
 
   // verticale : la normale de la paroi en caméra voiture, sinon la verticale du stade
@@ -75,7 +75,8 @@ function camera(dt) {
     look.lerp(b, camSnap ? 1 : 1 - Math.exp(-8 * dt)); cam.lookAt(look); shake(dt); camSnap = false; return;
   }
 
-  const c = me, P = c.mesh.position, focus = ballM.visible ? ballM.position : G.drill === 'voltige' ? gates[G.n]?.position : null;
+  // éjection : la « caméra ballon » vise le rival le plus proche, et l'on suit un autre joueur après sa chute
+  const c = watched(), P = c.mesh.position, focus = AR.pit ? G.rivalCam ? rivalPos(c) : null : ballM.visible ? ballM.position : G.drill === 'voltige' ? gates[G.n]?.position : null;
   const rise = chase(dt, c, focus), up = CAM.up;
 
   // stick droit : tourne autour de la voiture ; R3 : regarde derrière
@@ -93,12 +94,12 @@ function camera(dt) {
   }
   // les parois vitrées se laissent traverser, comme dans le genre ; seuls le sol et le toit arrêtent la caméra
   const edge = Math.min(AR.W - Math.abs(want.x), AR.L - Math.abs(want.z), (AR.K - Math.abs(want.x) - Math.abs(want.z)) * Math.SQRT1_2);
-  want.y = clamp(want.y, edge < AR.R + 0.5 ? 1.1 : 0.55, AR.H - 0.6);
+  want.y = clamp(want.y, AR.pit ? P.y < -0.5 ? 6 : 0.55 : edge < AR.R + 0.5 ? 1.1 : 0.55, AR.H - 0.6); // voiture qui tombe : on la regarde d'en haut
   cam.position.copy(want);
 
   // champ vertical : celui du réglage, exprimé comme dans le genre (horizontal sur un écran 16:9), un peu resserré sur un téléphone très large
   const fv = 2 * Math.atan(Math.tan(SET.fov * Math.PI / 360) / Math.max(16 / 9, cam.aspect * 0.9)) * 180 / Math.PI, base = tall ? Math.min(92, fv * 1.12) : fv;
-  const bc = SET.ballcam && !!focus, A = SET.angle * Math.PI / 180, th = f => Math.tan(f * Math.PI / 360);
+  const bc = (AR.pit || SET.ballcam) && !!focus, A = SET.angle * Math.PI / 180, th = f => Math.tan(f * Math.PI / 360);
   // cadrage : hauteurs de la voiture et du ballon vues depuis la caméra, puis inclinaison du regard
   const elev = P => { const v = _a.copy(P).sub(cam.position), y = v.dot(up), x = v.dot(cf); return Math.atan2(y, Math.max(x, 0.35 * Math.sqrt(Math.max(0, v.lengthSq() - y * y)) + 0.1)); };
   const car = elev(_b.copy(P).addScaledVector(up, 0.25)), ballE = focus ? elev(focus) : 0;
@@ -117,7 +118,7 @@ function camera(dt) {
   want2 = clamp(want2, -1.45, 1.45);
   look.copy(cf).multiplyScalar(Math.cos(want2)).addScaledVector(up, Math.sin(want2)).multiplyScalar(10).add(cam.position);
   // survol d'ouverture, depuis le côté de ton équipe
-  if (G.phase === 'count' && G.intro > 0 && !calm) { const s = 1 - G.intro / 2.8, e = s * s * (3 - 2 * s), m = c.team ? -1 : 1; cp.copy(cam.position); cam.position.lerpVectors(_a.set(AR.W * 0.82 * m, 46, 34 * m), cp, e); look.lerp(_a.set(-20 * m, 10, -95 * m), 1 - Math.min(1, e * 1.25)); }
+  if (G.phase === 'count' && G.intro > 0 && !calm) { const s = 1 - G.intro / 2.8, e = s * s * (3 - 2 * s), m = c.team ? -1 : 1; cp.copy(cam.position); cam.position.lerpVectors(_a.set(AR.W * 0.82 * m, 46, 34 * m), cp, e); look.lerp(AR.pit ? _a.set(0, 0, 0) : _a.set(-20 * m, 10, -95 * m), 1 - Math.min(1, e * 1.25)); }
   cam.up.copy(up); cam.lookAt(look);
   const v = clamp((c.v.length() - 45) / 25, 0, 1); setFov(lerp(cam.fov, f + (calm ? 0 : v * 2 + (c.boosting ? 2 : 0)), camSnap ? 1 : 1 - Math.exp(-6 * dt))); shake(dt); camSnap = false;
 }

@@ -54,6 +54,7 @@ function strike(k, x, z, out) {
 
 function botThink(car, cars, ball, level, dt, kickoff) {
   const L = typeof level === 'string' ? LEVELS[level] : level;
+  if (AR.pit) return ejectBot(car, cars, L, dt);
   botDrive(car, cars, ball, L, dt, kickoff);
   botPower(car, cars, ball, L, dt);
 }
@@ -256,4 +257,77 @@ function dashFlip(car, b, dt) {
   const i = car.in, t = b.dash += dt; i.thr = 1; i.sx = i.roll = 0; i.boost = i.slide = false;
   i.jump = t < 0.05 || t > 0.1 && t < 0.17; i.sy = t > 0.08 && t < 0.2 ? 1 : 0;
   if (t > 0.4 && car.grounded || t > 2.2) b.dash = 0;
+}
+
+// ---------- éjection : rester sur la plateforme d'abord, pousser ensuite ----------
+// temps (s) avant de rouler dans un trou en virant vers le cap `yaw` à la vitesse v ; 9 si la route tient
+function holeAhead(car, from, yaw, v) {
+  let x = car.p.x, z = car.p.z, h = from; const rate = v * lut(TURN, v * 32) * 32;
+  for (let n = 1; n <= 12; n++) {
+    h += clamp(wrap(yaw - h), -rate * 0.1, rate * 0.1); x += Math.sin(h) * v * 0.1; z += Math.cos(h) * v * 0.1;
+    const i = PLATE.at(x, z); if (i < 0 || PLATE.state[i] === 2 || PLATE.state[i] === 1 && PLATE.timer[i] < n * 0.1 + 0.1) return n * 0.1;
+  }
+  return 9;
+}
+// part du vide tout autour d'un point : 0 au milieu, 1 au bord
+const edgy = p => { let n = 0; for (let k = 0; k < 8; k++) if (!PLATE.solidAt(p.x + Math.sin(k * 0.785) * 13, p.z + Math.cos(k * 0.785) * 13)) n++; return Math.min(1, n / 4); };
+function ejectBot(car, cars, L, dt) {
+  const i = car.in, b = car.ai || (car.ai = { wait: 0, sx: 0, thr: 1, slide: false, stall: 0, rev: 0, hop: 0 });
+  i.jump = i.boost = i.slide = i.use = false; i.roll = i.sy = i.sx = 0; i.thr = 1;
+  if (car.dead > 0) return;
+  if (!car.grounded) return ejectRecover(car, b, L, dt);
+  b.hop = 0;
+  if ((b.wait -= dt) > 0) { i.sx = b.sx; i.thr = b.thr; i.slide = b.slide; return; }
+  const step = b.wait = 0.03 + L.lag * 0.7;
+  const v = Math.hypot(car.v.x, car.v.z), yaw = Math.atan2(car.f.x, car.f.z);
+  // lancé vers le vide (un choc, un dérapage) : d'abord s'arrêter, nez contre l'élan
+  if (v > 5 && [0.2, 0.45, 0.7].some((t, k) => (k === 0 || L.skill > 0.3) && !PLATE.solidAt(car.p.x + car.v.x * t, car.p.z + car.v.z * t))) {
+    const along = (car.f.x * car.v.x + car.f.z * car.v.z) / v, back = wrap(Math.atan2(-car.v.x, -car.v.z) - yaw);
+    b.thr = along > 0.6 ? -1 : 1; b.sx = along > 0.6 ? 0 : clamp(-back * 3, -1, 1); b.slide = false;
+    if (along < 0 && Math.abs(back) < 0.6 && !(car.chg > 0) && Math.random() < L.plan) i.use = true; // la charge sert aussi à se rattraper
+    i.sx = b.sx; i.thr = b.thr; return;
+  }
+  // le rival le plus facile à atteindre, de préférence près du vide
+  let t = null, best = 1e9;
+  for (const o of cars) { if (o === car || o.dead > 0 || o.p.y < -1) continue; const s = Math.hypot(o.p.x - car.p.x, o.p.z - car.p.z) - edgy(o.p) * 22 * L.plan; if (s < best) { best = s; t = o; } }
+  const tx = t ? t.p.x + t.v.x * 0.35 : 0, tz = t ? t.p.z + t.v.z * 0.35 : 0;
+  // trop près du bord soi-même : revenir d'abord vers le milieu
+  const want = edgy(car.p) > 0.45 && L.plan ? Math.atan2(-car.p.x, -car.p.z) : Math.atan2(tx - car.p.x, tz - car.p.z);
+  const speed = clamp(v, 14, 34); let head = want, safe = -1;
+  for (const off of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9, 2.6, -2.6, Math.PI]) {
+    const s = holeAhead(car, yaw, want + off, speed); if (s > safe) { safe = s; head = want + off; if (s >= 9) break; }
+  }
+  const turn = wrap(head - yaw);
+  b.sx = clamp(-turn * 3, -1, 1);
+  b.thr = safe < 0.5 && v > 9 ? -1 : safe < 9 && v > 17 || v > 32 * L.speed ? 0 : 1;
+  b.slide = Math.abs(turn) > 1.7 && v > 14;
+  // contre une autre voiture, immobile : reculer un instant
+  b.stall = v < 3 ? b.stall + step : 0; if (b.stall > 0.6) { b.rev = 0.6; b.stall = 0; }
+  if (b.rev > 0) { b.rev -= step; b.thr = -1; b.sx = -b.sx; }
+  // un petit trou avec du solide derrière : sauter par-dessus
+  if (safe < 0.4 && v > 18 && !PLATE.solidAt(car.p.x + car.f.x * 7, car.p.z + car.f.z * 7) && PLATE.solidAt(car.p.x + car.f.x * v * 0.75, car.p.z + car.f.z * v * 0.75) && Math.random() < L.jump) i.jump = true;
+  // charger : un rival droit devant, et de quoi s'arrêter après
+  if (t && !(car.chg > 0)) {
+    const d = Math.hypot(t.p.x - car.p.x, t.p.z - car.p.z), a = Math.abs(wrap(Math.atan2(t.p.x - car.p.x, t.p.z - car.p.z) - yaw));
+    if (d > 3 && d < 17 && a < 0.35 && holeAhead(car, yaw, yaw, v + CHARGE_KICK) > 0.9 && Math.random() < 0.12 + L.plan * 0.6) i.use = true;
+  }
+  i.sx = b.sx; i.thr = b.thr; i.slide = b.slide;
+}
+// en l'air : si le plateau est dessous, se remettre à plat ; sinon viser l'alvéole la plus proche, saut et nitro
+function ejectRecover(car, b, L, dt) {
+  const i = car.in;
+  if (car.p.y > -0.5 && PLATE.solidAt(car.p.x + car.v.x * 0.35, car.p.z + car.v.z * 0.35)) return level_(car);
+  if (L.jump < 0.1) return; // les bots faciles ne savent pas revenir
+  let best = -1, bd = 1e9;
+  for (let k = 0; k < PLATE.n; k++) {
+    if (PLATE.state[k] > 1) continue;
+    const e = PLATE.list[k], d = (e.x - car.p.x - car.v.x * 0.4) ** 2 + (e.z - car.p.z - car.v.z * 0.4) ** 2 + PLATE.state[k] * 400;
+    if (d < bd) { bd = d; best = k; }
+  }
+  if (best < 0) return;
+  const e = PLATE.list[best], to = _bh.set(e.x - car.p.x, Math.max(3, 6 - car.p.y), e.z - car.p.z).normalize();
+  steerAir(car, to, null);
+  i.boost = car.boost > 0 && car.f.dot(to) > 0.6;
+  b.hop += dt;
+  if (car.canDodge && car.v.y < -3 && b.hop > 0.08 + L.lag) { i.sx = i.sy = i.roll = 0; i.jump = true; }
 }

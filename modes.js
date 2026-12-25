@@ -1,5 +1,5 @@
 'use strict';
-// Modes spéciaux de Scarabolide : Pouvoirs, Alvéoles et Ballon chercheur.
+// Modes spéciaux de Scarabolide : Pouvoirs, Alvéoles et Ballon chercheur (l'Éjection est dans eject.js).
 // Toute la logique qui touche à la physique est ici. Elle tourne à l'identique chez l'hôte et chez les invités, qui la
 // rejouent pour prédire ; seul le hasard (quel pouvoir tombe) est décidé par l'hôte et voyage dans les photos.
 
@@ -71,6 +71,7 @@ function modeReset(cars) {
   MX.freeze = MX.carry = MX.speed = MX.charge = MX.bump = MX.seek = 0; MX.off = false; MX.carrier = MX.side = -1; MX.walls[0] = MX.walls[1] = 0;
   for (const c of cars) { c.pw = 0; c.pwt = POWER_FIRST; c.fx = c.fxt = c.swarm = 0; c.prevUse = false; }
   TILES.reset();
+  if (AR.pit) ejectReset(cars);
 }
 // hôte et jeu en solo seulement : le hasard ne doit tomber qu'une fois
 function modeGrant(cars, dt) {
@@ -150,6 +151,7 @@ function usePower(cars, k, ball) {
 }
 // à chaque pas, avant que les voitures bougent : usage des pouvoirs et effets qui pèsent sur elles
 function modePre(cars, ball, dt) {
+  if (AR.pit) return ejectPre(cars, dt);
   if (AR.mode !== 'pouvoirs') return;
   cars.forEach((c, k) => {
     const press = c.in.use && !c.prevUse; c.prevUse = !!c.in.use;
@@ -258,8 +260,9 @@ HOOKS.ballForce = (b, dt, t) => {
 };
 
 // ---------- photos réseau ----------
-const modeBytes = n => AR.mode === 'pouvoirs' ? n * 8 + 27 : AR.tiles ? Math.ceil(TILES.n / 4) + 3 : AR.mode === 'chercheur' ? 4 : 0;
+const modeBytes = n => AR.pit ? ejectBytes(n) : AR.mode === 'pouvoirs' ? n * 8 + 27 : AR.tiles ? Math.ceil(TILES.n / 4) + 3 : AR.mode === 'chercheur' ? 4 : 0;
 function modeWrite(d, o, cars) {
+  if (AR.pit) return ejectWrite(d, o, cars);
   const u8 = v => { d.setUint8(o, v); o += 1; }, i16 = v => { d.setInt16(o, clamp(Math.round(v) || 0, -32767, 32767)); o += 2; }, f32 = v => { d.setFloat32(o, v); o += 4; };
   if (AR.mode === 'pouvoirs') {
     for (const c of cars) { u8(c.pw); u8(c.fx); i16(c.pwt * 100); i16(c.fxt * 1000); i16(c.swarm * 1000); }
@@ -272,6 +275,7 @@ function modeWrite(d, o, cars) {
   return o;
 }
 function modeRead(d, o, cars) {
+  if (AR.pit) return ejectRead(d, o, cars);
   const u8 = () => d.getUint8(o++), i16 = () => { const v = d.getInt16(o); o += 2; return v; }, f32 = () => { const v = d.getFloat32(o); o += 4; return v; };
   if (AR.mode === 'pouvoirs') {
     for (const c of cars) { c.pw = Math.min(u8(), POWERS.length - 1); c.fx = Math.min(u8(), POWERS.length - 1); c.pwt = i16() / 100; c.fxt = i16() / 1000; c.swarm = i16() / 1000; }

@@ -44,7 +44,7 @@ function topMats() {
   return TOP_CACHE.mats = {
     dark: S({ color: lin(0x17181b), roughness: 0.45, metalness: 0.5 }), gold: S({ color: lin(0xf6c24a), roughness: 0.22, metalness: 0.95, side: THREE.DoubleSide }),
     white: S({ color: lin(0xf2f1ec), roughness: 0.6 }), heart: S({ color: lin(0xf2b705), roughness: 0.5 }), amber: glow(2.2, 1.25, 0.2), halo: glow(3, 2.1, 0.5),
-    team: TEAMS.map(t => S({ color: lin(t.c), roughness: 0.4, metalness: 0.35, side: THREE.DoubleSide }))
+    team: TEAMS.map(t => S({ color: lin(t.c), roughness: 0.4, metalness: 0.35, side: THREE.DoubleSide })), solo: {}
   };
 }
 // le point le plus haut du toit de chaque voiture, et l'arrière de son habitacle, lus sur la carrosserie elle-même
@@ -64,10 +64,12 @@ function roofOf(type, shape, hull) {
   });
   return ROOFS[type] = { top, back };
 }
-function buildTopper(kind, team, type, shape, hull) {
+function buildTopper(kind, team, type, shape, hull, paint = null) {
   if (!kind || kind === 'aucun' || !(kind in TOPPERS)) return null;
   const M = topMats(), g = new THREE.Group(), u = g.userData = { kind, a: team * 2 }, roof = roofOf(type, shape, hull);
   const add = (geo, mat, x = 0, y = 0, z = 0, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+  // fanion et hélice prennent la couleur de la voiture
+  const own = paint == null ? M.team[team] : M.solo[paint] || (M.solo[paint] = new THREE.MeshStandardMaterial({ color: lin(paint), roughness: 0.4, metalness: 0.35, side: THREE.DoubleSide }));
   const stem = h => topGeo('stem' + h, () => new THREE.CylinderGeometry(0.022, 0.022, h, 6).translate(0, h / 2, 0));
   g.position.set(...(kind === 'fanion' ? roof.back : roof.top));
   if (kind === 'antennes') {
@@ -79,7 +81,7 @@ function buildTopper(kind, team, type, shape, hull) {
   } else if (kind === 'fanion') {
     add(stem(0.72), M.dark);
     const flag = u.flag = new THREE.Group(); flag.position.y = 0.58; g.add(flag);
-    add(topGeo('flag', () => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.14, 0, 0, -0.12, 0, 0, 0.01, -0.52], 3)); q.computeVertexNormals(); return q; }), M.team[team], 0, 0, 0, flag);
+    add(topGeo('flag', () => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.14, 0, 0, -0.12, 0, 0, 0.01, -0.52], 3)); q.computeVertexNormals(); return q; }), own, 0, 0, 0, flag);
     add(topGeo('knob', () => new THREE.SphereGeometry(0.075, 12, 8)), M.gold, 0, 0.73, 0).scale.setScalar(0.6);
   } else if (kind === 'marguerite') {
     add(stem(0.2), M.dark);
@@ -91,7 +93,7 @@ function buildTopper(kind, team, type, shape, hull) {
     add(stem(0.26), M.dark);
     const spin = u.spin = new THREE.Group(); spin.position.y = 0.28; g.add(spin);
     const blade = topGeo('blade', () => new THREE.BoxGeometry(0.76, 0.018, 0.11));
-    add(blade, M.team[team], 0, 0, 0, spin); add(blade, M.white, 0, 0.012, 0, spin).rotation.y = Math.PI / 2;
+    add(blade, own, 0, 0, 0, spin); add(blade, M.white, 0, 0.012, 0, spin).rotation.y = Math.PI / 2;
     add(topGeo('hub', () => new THREE.SphereGeometry(0.06, 10, 8)), M.gold, 0, 0.03, 0, spin);
   } else if (kind === 'aureole') {
     const ring = u.ring = add(topGeo('halo', () => new THREE.TorusGeometry(0.37, 0.05, 8, 6).rotateX(Math.PI / 2)), M.halo, 0, 0.4, 0);

@@ -4,6 +4,11 @@
 const lin = (hex, k = 1) => new THREE.Color(hex).convertSRGBToLinear().multiplyScalar(k);
 const smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const TEAMS = [{ name: 'Grenat', c: 0xae0618, glow: 0xff2347, css: '#e0193f' }, { name: 'Citrine', c: 0xf2b705, glow: 0xffc21a, css: '#ffc21a' }];
+// chacun pour soi (éjection) : une couleur par voiture, dans l'ordre des places
+const SOLO = [
+  { c: 0xae0618, glow: 0xff2347, css: '#ff3a5c' }, { c: 0xf2b705, glow: 0xffc21a, css: '#ffc21a' }, { c: 0x1763c9, glow: 0x3aa0ff, css: '#4ea2ff' }, { c: 0x12935f, glow: 0x2fe6a4, css: '#2fdc9c' },
+  { c: 0x6a2ec0, glow: 0xa66bff, css: '#a97bff' }, { c: 0xd9570c, glow: 0xff7a1e, css: '#ff8a3c' }, { c: 0xc21e6b, glow: 0xff4fa3, css: '#ff62ac' }, { c: 0xd8d2c0, glow: 0xfff3d6, css: '#f1ead6' }
+];
 
 // Interpolation cubique monotone d'une liste [[x, y], …]
 function curve(k) {
@@ -361,8 +366,8 @@ function canvasTex(w, h, draw, repeat, linear) {
   return t;
 }
 const hexPath = (g, x, y, r, rot = 0) => { g.beginPath(); for (let k = 0; k < 6; k++) { const a = rot + k * Math.PI / 3; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); };
-function paintTex(c, team, livery, accent, big) {
-  const W = big ? 2048 : 1024, Hh = W / 2, acc = ACCENTS[accent].c, base = '#' + new THREE.Color(TEAMS[team].c).getHexString();
+function paintTex(c, color, livery, accent, big) {
+  const W = big ? 2048 : 1024, Hh = W / 2, acc = ACCENTS[accent].c, base = '#' + new THREE.Color(color).getHexString();
   return canvasTex(W, Hh, g => {
     g.scale(W / 1024, W / 1024); g.fillStyle = base; g.fillRect(0, 0, 1024, 512);
     // u : arrière → avant ; v : bas gauche → axe → bas droit. Les deux flancs sont dessinés en miroir.
@@ -413,10 +418,10 @@ function trimHulls(keep = 14) {
   }
 }
 function carMesh(type, team, look = {}) {
-  const { livery = 'uni', accent = 'ivoire', rim = 'cinq', finish = 'vernis', big = false, trail = 'flamme', topper = 'aucun' } = look;
+  const { livery = 'uni', accent = 'ivoire', rim = 'cinq', finish = 'vernis', big = false, trail = 'flamme', topper = 'aucun', paint = null } = look;
   const M = { ...sharedMats() }, B = BODY_CACHE[type] || (BODY_CACHE[type] = buildBody(type)), c = B.shape, G = new THREE.Group(), body = new THREE.Group(), acc = lin(ACCENTS[accent].c);
   const f = { vernis: [0.0, 0.42, 1, 0.04], metal: [0.72, 0.36, 1, 0.05], mat: [0.25, 0.55, 0.12, 0.5] }[finish];
-  M.paint = new THREE.MeshPhysicalMaterial({ map: paintTex(c, team, livery, accent, big), metalness: f[0], roughness: f[1], clearcoat: f[2], clearcoatRoughness: f[3], envMapIntensity: 1.15 });
+  M.paint = new THREE.MeshPhysicalMaterial({ map: paintTex(c, paint ?? TEAMS[team].c, livery, accent, big), metalness: f[0], roughness: f[1], clearcoat: f[2], clearcoatRoughness: f[3], envMapIntensity: 1.15 });
   M.glow = SHARED.glow.clone();
   const T = { ...TONES, accent: [acc, 0.3, 0.35], rim: [lin(accent === 'noir' ? 0x2a2b30 : 0xc9ccd2), 0.95, 0.26] }, key = [type, rim, accent].join();
   // coque et roue : géométrie partagée entre les voitures identiques
@@ -449,7 +454,7 @@ function carMesh(type, team, look = {}) {
     for (const [m, w] of [[j.o, 1.25], [j.c, 0.62]]) { m.position.set(x, y, -c.H - 0.12); m.scale.set(r * w, r * w, r * 12); }
     j.h.position.set(x, y, -c.H - 0.2); body.add(j.o, j.c, j.h); j.o.visible = j.c.visible = j.h.visible = false; jets.push(j);
   }
-  const top = buildTopper(topper, team, type, c, hull); if (top) body.add(top);
+  const top = buildTopper(topper, team, type, c, hull, paint); if (top) body.add(top);
   root.userData = { wheels, flaps, jets, body, top, trail, glow: M.glow, open: 0, roll: 0, pitch: 0, lean: 0, vf: 0, lift: 0, sy: 0, sv: 0, vn: 0, air: false, own: [M.paint, M.glow], tex: M.paint.map };
   return root;
 }

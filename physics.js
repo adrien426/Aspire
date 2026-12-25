@@ -20,9 +20,11 @@ const ARENAS = {
   pouvoirs: STADE,
   chercheur: STADE,
   alveoles: { ...STADE, GW: 0, GH: 0, GD: 0, tiles: true }, // pas de cage : le but est dans le sol
+  // l'éjection : ni parois ni buts, le sol n'existe que là où la plateforme tient encore (pit)
+  ejection: { W: 80, L: 80, H: 48, K: 130, R: 8, RT: 8, GW: 0, GH: 0, GD: 0, hoop: null, tiles: false, pit: true },
   basket: { W: 96, L: 124, H: 64, K: 190, R: 8, RT: 8, GW: 0, GH: 0, GD: 0, hoop: { r: 21, y: 12, z: 104.9, tube: 0.9 }, tiles: false }
 };
-const AR = { mode: 'foot', ...STADE };
+const AR = { mode: 'foot', pit: false, ...STADE };
 const HEX = [0, 1, 2, 3, 4, 5].map(k => [Math.cos(k * Math.PI / 3), Math.sin(k * Math.PI / 3)]);
 const TUNE = {
   g: U(650), max: U(2300), sonic: U(2200), keep: U(2100), brake: U(3500), coast: U(525),
@@ -48,6 +50,8 @@ const HOOKS = { open: null, ballForce: null };
 
 // Distance signée à la paroi la plus proche (positive à l'intérieur).
 function arenaDist(x, y, z) {
+  // sur la plateforme : un sol plat là où il reste une alvéole (et pas sous elle), un plafond, rien d'autre
+  if (AR.pit) return y > -1.5 && PLATE.solidAt(x, z) ? Math.min(y, AR.H - y) : Math.min(50, AR.H - y);
   const ax = Math.abs(x), az = Math.abs(z);
   const dw = smin(Math.min(AR.W - ax, AR.L - az), (AR.K - ax - az) * Math.SQRT1_2, 4);
   let wall = dw;
@@ -60,6 +64,7 @@ function arenaDist(x, y, z) {
   return y > AR.H / 2 ? Math.min(low, corner(wall, AR.H - y, AR.RT)) : low;
 }
 function arenaNormal(p, out) {
+  if (AR.pit) return out.set(0, p.y > AR.H / 2 ? -1 : 1, 0); // les bords d'un trou ne poussent pas de côté
   const e = 0.02;
   return out.set(
     arenaDist(p.x + e, p.y, p.z) - arenaDist(p.x - e, p.y, p.z),
@@ -182,7 +187,7 @@ class Car {
     this.q.setFromAxisAngle(_a.set(0, 1, 0), yaw); this.n.set(0, 1, 0);
     this.grounded = true; this.canDodge = this.jumped = this.holding = this.touching = false;
     this.air = 0; this.rate = 1; this.jt = this.dt = this.spun = 9; this.jend = this.ps = this.bt = this.bumpT = this.fastT = this.push = this.ry = this.rz = 0; this.freed = false;
-    this.prevJump = this.prevBoost = false; this.stuck = this.low = 0; this.dead = 0; this.lastHit = 9; this.boosting = this.fast = false; this.steer = this.dx = this.dy = 0; this.ev = [];
+    this.prevJump = this.prevBoost = false; this.stuck = this.low = 0; this.dead = this.skid = this.chg = this.chgT = 0; this.lastHit = 9; this.boosting = this.fast = false; this.steer = this.dx = this.dy = 0; this.ev = [];
     this.axes(); this.pp.copy(this.p); this.pq.copy(this.q);
   }
   // copie d'un état, pour essayer un geste sans toucher au match
@@ -242,7 +247,8 @@ class Car {
     this.axes();
     const ft2 = _e.copy(this.f).addScaledVector(n, -this.f.dot(n)).normalize(), rt2 = _g.crossVectors(n, ft2);
     // adhérence : la vitesse suit la caisse ; en dérapage elle garde sa direction et ne se réaligne que lentement
-    const vg = _h.copy(ft2).multiplyScalar(vf).addScaledVector(rt2, vr * Math.exp(-14 * dt));
+    // (juste après un choc d'éjection, la voiture glisse de côté au lieu de s'accrocher)
+    const vg = _h.copy(ft2).multiplyScalar(vf).addScaledVector(rt2, vr * Math.exp(-(this.skid > 0 ? 2.5 : 14) * dt));
     if (this.ps > 0) {
       const vs = _i.copy(ft).multiplyScalar(vf).addScaledVector(rt, vr); vs.addScaledVector(rt2, -vs.dot(rt2) * (1 - Math.exp(-1.4 * dt)));
       vg.lerp(vs, this.ps);
@@ -409,6 +415,7 @@ function hitCars(a, b) {
     a.p.addScaledVector(d, (r - len) * 0.3); b.p.addScaledVector(d, (len - r) * 0.3);
     const va = -a.v.dot(d), vb = b.v.dot(d), vn = va + vb;
     if (vn <= 0) continue;
+    if (AR.pit) { ejectBump(a, b, d, va, vb, vn); continue; }
     const hitA = va >= vb && a.f.dot(d) < -0.6, hitB = vb > va && b.f.dot(d) > 0.6;
     const kills = c => TUNE.demo === 'contact' || TUNE.demo === 'normal' && c.sonic;
     if (a.team !== b.team) { if (hitA && kills(a)) return b; if (hitB && kills(b)) return a; }
@@ -439,7 +446,7 @@ const PADS = [];
 function layPads() {
   PADS.length = 0;
   const add = (x, z, big) => PADS.push({ x, z, big, t: 0 });
-  if (AR.tiles) return; // sur le sol d'alvéoles, pas de fleurs : le nitro est illimité
+  if (AR.tiles || AR.pit) return; // sur les alvéoles, pas de fleurs
   if (AR.mode === 'basket') {
     for (const s of [-1, 1]) { add(74, 80 * s, true); add(-74, 80 * s, true); add(80 * s, 0, true); }
     for (const s of [-1, 1]) { add(0, 30 * s); add(0, 66 * s); add(30 * s, 0); for (const t of [-1, 1]) { add(26 * s, 52 * t); add(54 * s, 34 * t); add(46 * s, 84 * t); } }
@@ -451,4 +458,4 @@ function layPads() {
 }
 layPads();
 // changer de terrain : les dimensions et les plots sont lus à chaque usage, le décor est reconstruit à part
-function setArena(mode) { const m = ARENAS[mode] ? mode : 'foot'; Object.assign(AR, ARENAS[m], { mode: m }); layPads(); }
+function setArena(mode) { const m = ARENAS[mode] ? mode : 'foot'; Object.assign(AR, { pit: false }, ARENAS[m], { mode: m }); layPads(); }
