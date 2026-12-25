@@ -23,8 +23,9 @@ const myLevel = () => levelOf(PROF.xp);
 function initXp() { if (!Number.isFinite(PROF.xp)) PROF.xp = Math.min(4000, (PROF.m | 0) * 150 + (PROF.w | 0) * 60); }
 const matchXp = (c, win) => Math.round(Math.min(600, 100 + (win ? 60 : 0) + c.st.but * 30 + c.st.passe * 20 + c.st.arret * 20 + c.st.tir * 8 + c.st.touche * 2 + (c.mvp ? 40 : 0)));
 // ajoute l'expérience d'un match et dit ce qu'elle débloque
-function gainXp(c, win) {
-  const before = myLevel(), n = matchXp(c, win); PROF.xp += n;
+const gainXp = (c, win, prize = 0) => addXp(matchXp(c, win) + prize);
+function addXp(n) {
+  const before = myLevel(); PROF.xp += n;
   const level = myLevel();
   const got = UNLOCKS.flatMap(([, kind, table]) => Object.values(table).filter(i => i.lv > before && i.lv <= level).map(i => `${kind} ${i.name}`));
   return `+${n} XP, niveau ${level}${got.length ? `. Débloqué : ${got.join(', ')}.` : level > before ? ' !' : '.'}`;

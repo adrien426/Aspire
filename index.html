@@ -67,7 +67,7 @@
   <div class="panel bare">
     <h1>Scarabolide</h1>
     <div class="gorow"><button class="go" id="play">Jouer<small id="playSub"></small></button><button class="go rk" data-to="ranked">Classé<small>monte de rang</small></button><button class="go alt" data-to="online">En ligne<small>avec tes amis</small></button></div>
-    <nav><button class="learn" id="learn" data-drill="tuto">Apprendre à jouer</button><button data-to="match">Régler le match</button><button data-to="train">Entraînement</button><button data-to="garage">Garage</button><button data-to="help">Commandes</button><button data-to="stats">Profil</button><button data-to="settings">Réglages</button></nav>
+    <nav><button class="learn" id="learn" data-drill="tuto">Apprendre à jouer</button><button data-to="match">Régler le match</button><button data-to="train">Entraînement</button><button data-to="cup">Coupe</button><button data-to="garage">Garage</button><button data-to="help">Commandes</button><button data-to="stats">Profil</button><button data-to="settings">Réglages</button></nav>
   </div>
 </section>
 
@@ -98,6 +98,8 @@
 <section class="screen" id="search" hidden><div class="panel"><h2 id="searchT">Classé</h2><p id="searchP" aria-live="polite"></p><button data-back id="searchStop">Annuler</button></div></section>
 
 <section class="screen" id="train" hidden><div class="panel md"><h2>Entraînement</h2><div id="drills"></div><button data-back data-to="home">Retour</button></div></section>
+
+<section class="screen" id="cup" hidden><div class="panel wide"><h2>Coupe de la Ruche</h2><div id="cupBody"></div><div class="foot"><button class="go" id="cupGo" data-cup="start"></button><button id="cupQuit" data-cup="quit" hidden>Abandonner</button><button data-back data-to="home">Retour</button></div></div></section>
 
 <section class="screen" id="garage" hidden><div class="panel"><h2>Garage</h2><div id="garageOpts"></div><button data-back data-to="home">Retour</button></div></section>
 
@@ -135,6 +137,7 @@
 <script src="camera.js"></script>
 <script src="net.js"></script>
 <script src="ranked.js"></script>
+<script src="cup.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
