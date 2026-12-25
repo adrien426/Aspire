@@ -1,6 +1,6 @@
 # Scarabolide
 
-Jeu 3D de football en voitures à boost, jouable au téléphone (manette tactile ✕ ○ □ △, L1 L2 R1 R2), au clavier ou à la manette. Univers, voitures, stade, musique et code originaux.
+Jeu 3D de football en voitures à boost, jouable au téléphone (manette tactile ✕ ○ □ △, L1 L2 R1 R2), au clavier ou à la manette. Univers, voitures, stades, musique et code originaux.
 
 ## Jouer en ligne
 
@@ -24,7 +24,7 @@ La façon de travailler :
 
 Réglage unique : *Settings → Pages → Build and deployment → Source : **Deploy from a branch** → Branch : **gh-pages** / **(root)** → Save*.
 
-## Six jeux
+## Huit jeux
 
 Dans **Régler le match** (ou dans le salon en ligne), la ligne **Jeu** choisit entre :
 
@@ -32,10 +32,18 @@ Dans **Régler le match** (ou dans le salon en ligne), la ligne **Jeu** choisit 
 - **Pouvoirs** : toutes les dix secondes, chaque voiture reçoit un pouvoir à lancer (**L3**, la touche **F** ou le bouton à l'écran) : aimant, givre, miel, gelée, essaim, rempart, rafale ou criquet.
 - **Alvéoles** : pas de cages. Le sol adverse est fait d'alvéoles de cire ; le ballon les fissure puis les brise, d'autant plus largement qu'il est chargé. Le point est marqué quand il tombe dans un trou.
 - **Chercheur** : après la première touche, le ballon fonce tout seul vers le but adverse, de plus en plus vite. Le toucher le renvoie de l'autre côté.
+- **Aiguillon** : après la première touche, le ballon se plante sur la voiture qui le touche. Le porteur file au but avec lui ou le lance (**L3** / **F**) ; un choc adverse le lui arrache, et au bout de sept secondes il s'échappe.
 - **Basket** : un parquet plus petit et deux paniers hexagonaux en alvéole. Coup d'envoi par un entre-deux (le ballon est lancé en l'air). **Tir en saut** : percuter le ballon pendant que la voiture monte le soulève franchement.
 - **Hockey** : une patinoire à la taille du football et un palet plat, lourd, qui glisse et rebondit sur les bandes.
+- **Éjection** : sans ballon, chacun pour soi, à 2, 4, 6 ou 8 sur une plateforme d'alvéoles au-dessus d'un lac de miel. Les alvéoles cèdent sous les roues et le bord s'effrite ; on charge (**L3** / **F**) pour pousser les autres dans le vide. Le dernier en jeu gagne la manche ; 1, 3 ou 5 manches pour gagner.
 
-Les formats vont du 1 contre 1 au 4 contre 4. Les terrains du basket, du hockey et des alvéoles, leurs marquages, leurs plots de boost, les paniers et le palet sont dessinés pour Scarabolide. Les exercices et le tutoriel se font au football.
+Les formats vont du 1 contre 1 au 4 contre 4. Les terrains du basket, du hockey, des alvéoles et de l'éjection, leurs marquages, leurs plots de boost, les paniers et le palet sont dessinés pour Scarabolide. Les exercices et le tutoriel se font au football.
+
+La ligne **Variante** change les règles des jeux à ballon : Ballon de plage, Boulets de canon, Clair de lune, Démons de vitesse, Balle folle, Ballon fantôme ou Avec pouvoirs.
+
+## Quatre stades
+
+La ligne **Stade** choisit le décor, ou « Au hasard » : **La Ruche** (montagnes, lac et chalets), **Pic Givré** (neige qui tombe, sapins blancs), **Marais aux lucioles** (la nuit et la brume) et **Les Dunes** (sable, cactus et vent). Les dimensions et la physique sont les mêmes partout. En ligne, l'hôte choisit pour tout le salon ; en classé, le stade est tiré au hasard.
 
 ## Coupe de la Ruche
 
@@ -73,6 +81,10 @@ Limites :
 
 Depuis l'accueil, **Classé** : sept files (Duel 1 contre 1, Double 2 contre 2, Trio 3 contre 3, Basket 2 contre 2, Hockey, Pouvoirs et Alvéoles 3 contre 3), chacune avec son propre rang, de Bronze à Légende de la Ruche.
 
+- Une **saison** dure un trimestre. À la suivante, les points reviennent doucement vers le départ et les placements sont à refaire.
+- **Récompenses** : dix victoires classées à un rang (ou plus haut) débloquent sa lueur sous la voiture et son titre, rang après rang. Elles se choisissent au Garage et restent acquises.
+- L’écran des statistiques montre les douze derniers matchs.
+
 - Les dix premiers matchs d'une file sont des placements : le rang y bouge vite. Ensuite, promotions et rétrogradations.
 - Matchs de 5 minutes aux règles standard, prolongation au but en or.
 - Le jeu cherche d'abord de vrais joueurs (case « Chercher de vrais joueurs »). Il n'y a pas de serveur : quelques files au nom connu sont ouvertes sur le service de PeerJS ; le premier arrivé attend, les suivants le rejoignent, les équipes sont équilibrées et les places libres tenues par des bots. Si personne ne vient au bout de 25 secondes, le match se joue contre des bots du niveau du joueur (ils s'arrêtent au niveau expert).
@@ -85,6 +97,16 @@ Limites : le rang est gardé sur chaque appareil, il n'y a pas de classement mon
 ## Apprendre à jouer
 
 Neuf étapes guidées, une commande à la fois, avec le bouton à presser qui clignote (environ 2 minutes, chaque étape peut être passée). Pour un nouveau joueur, le bouton est sur l'accueil ; il reste ensuite en tête de la liste Entraînement.
+
+## Entraînement
+
+- **Libre**, **Tirs au sol**, **Aériens**, **Arrêts**, **Voltige** (anneaux) et **Conduite** (portes).
+- **Cibles** : dix ballons à placer dans l'anneau qui flotte devant le but.
+- **Atelier** : en entraînement libre, « Garder ce tir » (**L3** / **F**) retient le ballon en mouvement et la place de la voiture. Jusqu'à dix tirs font un exercice, qu'un code ou un lien (`?exercice=CODE`) permet de donner à un ami. Un tir qui partait vers ton but devient un arrêt à faire.
+
+## Revoir le match
+
+À la fin d'un match, **Revoir le match** rejoue la partie entière (les vingt dernières minutes au plus) : pause, avance et recul de 5 secondes, vitesses de ×0,25 à ×4, saut d'un but à l'autre et cinq vues (Télé, Suivi, Voiture de n'importe quel joueur, Orbite, Dessus). À la manette : ✕ pause, ○ fermer, △ vue, □ pilote ou zoom, L1 et R1 les buts, ◀ ▶ le temps, ▲ ▼ la vitesse. L'Éjection n'a pas de relecture.
 
 ## Dimensions et physique
 
@@ -141,12 +163,13 @@ Dans une application Blazor, copier `index.html`, `style.css` et les fichiers `.
 | Fichier | Rôle |
 | --- | --- |
 | `physics.js` | Arène, ballon, voitures, collisions, prédiction de trajectoire (pas fixe de 120 Hz, sans dépendance au rendu) |
-| `modes.js` | Règles des modes Pouvoirs, Alvéoles et Chercheur, sans dépendance au rendu |
+| `modes.js` | Règles des modes Pouvoirs, Alvéoles, Chercheur et Aiguillon, sans dépendance au rendu |
+| `eject.js` | Règles du mode Éjection : plateforme, charge, manches |
 | `bots.js` | Adversaires et coéquipiers ; la table `LEVELS` règle la difficulté |
 | `cars.js` | Les six voitures : carrosserie, peinture, jantes, animation |
-| `world.js` | Stade, ciel, montagnes, public, pelouse, éclairage |
+| `world.js` | Les quatre stades : ciel, météo, montagnes, public, pelouse, éclairage |
 | `fx.js` | Particules, traînées, explosions, post-traitement |
-| `modefx.js` | Décors et effets des modes Pouvoirs, Alvéoles et Chercheur |
+| `modefx.js` | Décors et effets des modes spéciaux |
 | `garage.js` | Traînées, accessoires, explosions de but, niveaux et déblocages |
 | `input.js` | Tactile, clavier, manette et sons |
 | `music.js` | La musique des menus : partition et synthèse |
@@ -154,6 +177,8 @@ Dans une application Blazor, copier `index.html`, `style.css` et les fichiers `.
 | `net.js` | Jeu en ligne : salon, invitation, synchronisation. Augmenter `NET_V` quand les messages ou la physique changent |
 | `ranked.js` | Mode classé : rangs, niveau des bots, recherche d'adversaires |
 | `cup.js` | La Coupe de la Ruche : équipes, tableau, résultats |
+| `replay.js` | La bande du match et son lecteur |
+| `atelier.js` | Exercices personnalisés, codes de partage et exercice de cibles |
 | `game.js` | Match, entraînements, ralentis, menus, boucle principale |
 | `tuto.js` | Le tutoriel « Apprendre à jouer » : ses étapes, ses consignes et leurs réussites |
 | `manifest.webmanifest`, `icon-*.png` | Installation sur l'écran d'accueil du téléphone, en plein écran |
