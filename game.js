@@ -50,7 +50,7 @@ const PROF = store.get('prof', { elo: 300, m: 0, w: 0, but: 0, tir: 0, passe: 0,
 const RANKS = ['Bronze', 'Argent', 'Or', 'Platine', 'Diamant', 'Maître', 'Grand maître', 'Légende de la Ruche'];
 const DRILLS = {
   tuto: { name: 'Apprendre à jouer', note: 'Les commandes une à une, environ 2 minutes' },
-  libre: { name: 'Entraînement libre', note: 'Boost infini, terrain pour toi seul' },
+  libre: { name: 'Entraînement libre', note: 'Boost infini, la croix te renvoie le ballon' },
   tirs: { name: 'Tirs au sol', note: '10 ballons à cadrer, 9 secondes chacun' },
   aeriens: { name: 'Aériens', note: '10 ballons en l’air à reprendre de volée' },
   arrets: { name: 'Arrêts', note: '10 tirs à repousser devant ton but' },
@@ -133,7 +133,7 @@ $('c').addEventListener('webglcontextrestored', () => setTimeout(() => { skyNow 
 
 // ---------- partie ----------
 const ball = new Ball();
-const G = { phase: 'menu', cars: [], score: [0, 0], clock: 180, t: 0, wait: 0, intro: 0, over: false, demo: true, drill: null, touches: [], hype: 0, shake: 0, rec: [], recT: 0, predT: 0, save: null, paused: false, win: [] };
+const G = { phase: 'menu', cars: [], score: [0, 0], clock: 180, t: 0, wait: 0, intro: 0, over: false, demo: true, drill: null, touches: [], hype: 0, shake: 0, rec: [], recN: 0, predT: 0, save: null, paused: false, win: [] };
 let me = null, camSnap = true;
 const GLOW = TEAMS.map(t => new THREE.Color(t.glow)), GLOWL = TEAMS.map(t => lin(t.glow)), AMBER = new THREE.Color(1, 0.4, 0.07), SMOKE = new THREE.Color(0.52, 0.52, 0.56), DUST = new THREE.Color(0.2, 0.25, 0.1), WHITE = new THREE.Color(1, 0.97, 0.9), SPARK = new THREE.Color(1, 0.72, 0.3);
 function line(box, parts, ms) { if (G.demo || (box === 'chat' && !SET.chatOn)) return; const d = document.createElement('div'), F = $(box); for (const [bold, s] of parts) { const e = document.createElement(bold ? 'b' : 'span'); e.textContent = s; d.append(e); } F.append(d); while (F.children.length > 3) F.firstChild.remove(); setTimeout(() => d.remove(), ms); }
@@ -257,6 +257,20 @@ function gateStep(dt) {
   }
   if (G.n >= L.length || G.t0 > 90) finish();
 }
+// entraînement libre : la croix renvoie le ballon. ▲ le lance, ◀ ▶ fait une passe, ▼ le pose sur le toit
+function feedBall(dir) {
+  if (G.phase !== 'play' || !me) return;
+  const f = _a.set(0, 0, 1).applyQuaternion(me.q).setY(0).normalize(), side = _b.set(-f.z, 0, f.x).multiplyScalar(dir === 'left' ? -1 : 1);
+  if (dir === 'down') { ball.p.copy(me.p); ball.p.y += ball.hh + 1.1; ball.v.copy(me.v); }
+  else if (dir === 'up') { ball.p.copy(me.p).addScaledVector(f, 9); ball.p.y = ball.hh + 0.3; ball.v.set(me.v.x * 0.7, 34, me.v.z * 0.7).addScaledVector(f, 5); }
+  else {
+    ball.p.copy(me.p).addScaledVector(f, 22).addScaledVector(side, 34); ball.p.y = ball.hh + 0.1;
+    ball.v.copy(side).multiplyScalar(-32).add(_d.set(me.v.x, 0, me.v.z).multiplyScalar(0.8)); ball.v.y = 7;
+  }
+  // le ballon reste dans le stade
+  const d = arenaDist(ball.p.x, ball.p.y, ball.p.z); if (d < ball.r + 0.2) ball.p.addScaledVector(arenaNormal(ball.p, _n), ball.r + 0.2 - d);
+  ball.w.set(0, 0, 0); ball.pp.copy(ball.p); ballM.visible = true; predict(ball); SND.tone(620, 0.08, 'sine', 0.2, 880);
+}
 function drillNext() {
   const c = me, r = (a, b) => a + Math.random() * (b - a), d = G.drill;
   if (d === 'tuto') return G.n < TUTO.length ? tutoBegin() : finish();
@@ -265,7 +279,7 @@ function drillNext() {
   }
   if (d !== 'libre' && G.n >= 10) return finish();
   G.n++; G.phase = 'play'; G.wait = 0; G.t0 = 0; G.kick = false; G.rec.length = 0; ballM.visible = true; ball.w.set(0, 0, 0); c.mesh.visible = true; W.drawAds(); HC.scr = '';
-  if (d === 'libre') { c.reset(0, -50, 0); ball.p.set(0, ball.r, 0); ball.v.set(0, 0, 0); }
+  if (d === 'libre') { c.reset(0, -50, 0); ball.p.set(0, ball.r, 0); ball.v.set(0, 0, 0); if (G.n === 1) toast('Croix : ▲ lance le ballon · ◀ ▶ passe · ▼ sur le toit', 4500); }
   if (d === 'tirs') { const x = r(-45, 45), z = r(55, 85); ball.p.set(x, ball.r, z); ball.v.set(r(-9, 9), 0, r(-7, 5)); const cx = r(-36, 36); c.reset(cx, 5, Math.atan2(x - cx, z - 5)); }
   if (d === 'aeriens') { const x = r(-25, 25); ball.p.set(x, 5, r(80, 100)); ball.v.set(-x * 0.2, r(26, 32), r(-6, 3)); c.reset(r(-20, 20), 15, 0); }
   if (d === 'arrets') { ball.p.set(r(-60, 60), ball.r, r(-25, 10)); const T = r(1.6, 2.2), tx = r(-20, 20), ty = r(3.5, 15), k = 1 / (1 - TUNE.drag * T / 2); ball.v.set((tx - ball.p.x) / T * k, (ty - ball.p.y) / T * k + TUNE.g * T / 2, (-AR.L - ball.p.z) / T * k); c.reset(r(-12, 12), -AR.L + 15, 0); }
@@ -380,7 +394,7 @@ function takePads(c, show) {
 }
 function bounceFx() { SND.bounce(ball.impact, ball.floor, hear(ball.p)); if (!ball.floor && arenaDist(ball.p.x, ball.p.y, ball.p.z) < ball.r + 0.5) { const n = arenaNormal(ball.p, _n); W.glassU.hit.value.set(ball.p.x - n.x * ball.r, ball.p.y - n.y * ball.r, ball.p.z - n.z * ball.r, 0); } }
 function tick(dt) {
-  G.t += dt;
+  keep(); G.t += dt;
   const live = G.phase === 'play';
   G.predT -= dt; if (G.predT <= 0) { if (live) predict(ball); G.predT = 0.08; afterTouch(); }
   for (const c of G.cars) {
@@ -594,7 +608,7 @@ const drawSetup = () => {
 drawSetup();
 $('garageOpts').innerHTML = seg('car', 'Voiture', names(CHASSIS)) + '<p class="note" id="carNote"></p>' + seg('livery', 'Livrée', LIVERY) + seg('accent', 'Couleur secondaire', names(ACCENTS), ACCENTS) + seg('rim', 'Jantes', RIMS) + seg('finish', 'Peinture', FINISH);
 $('drills').innerHTML = Object.entries(DRILLS).map(([k, d]) => `<button data-drill="${k}">${d.name}<small>${d.note}</small></button>`).join('');
-$('helpKeys').innerHTML = '<p class="note">Disposition d’origine : les boutons se réassignent dans Réglages.</p>' + keys([['✕ Croix', 'Saut, deux fois pour un double saut ou une pirouette', 'Espace'], ['○ Rond', 'Boost, consomme la jauge', 'Maj'], ['□ Carré', 'Glisse au sol, tonneau en l’air avec le stick', 'Ctrl'], ['△ Triangle', 'Caméra ballon ou voiture', 'C'], ['R2 et L2', 'Accélérer, freiner et reculer', 'Z et S'], ['L1 et R1', 'Tonneau à gauche, à droite', 'A et E'], ['Stick gauche', 'Diriger ; en l’air, incliner le nez. Au doigt, pose le pouce n’importe où à gauche', 'ZQSD ou flèches'], ['Stick droit et R3', 'Regarder autour ; R3 regarde derrière (au doigt : tiens le stick sans le bouger)', 'souris, et V'], ['Croix directionnelle', 'Messages rapides : une direction pour le thème, une autre pour la phrase', '1 à 4'], ['Share', 'Maintenu : tableau des scores. En entraînement libre : nouveau ballon', 'Tab'], ['Options', 'Pause', 'Échap']]);
+$('helpKeys').innerHTML = '<p class="note">Disposition d’origine : les boutons se réassignent dans Réglages.</p>' + keys([['✕ Croix', 'Saut, deux fois pour un double saut ou une pirouette', 'Espace'], ['○ Rond', 'Boost, consomme la jauge', 'Maj'], ['□ Carré', 'Glisse au sol, tonneau en l’air avec le stick', 'Ctrl'], ['△ Triangle', 'Caméra ballon ou voiture', 'C'], ['R2 et L2', 'Accélérer, freiner et reculer', 'Z et S'], ['L1 et R1', 'Tonneau à gauche, à droite', 'A et E'], ['Stick gauche', 'Diriger ; en l’air, incliner le nez. Au doigt, pose le pouce n’importe où à gauche', 'ZQSD ou flèches'], ['Stick droit et R3', 'Regarder autour ; R3 regarde derrière (au doigt : tiens le stick sans le bouger)', 'souris, et V'], ['Croix directionnelle', 'Messages rapides : une direction pour le thème, une autre pour la phrase. En entraînement libre : ▲ lance le ballon, ◀ ▶ te fait une passe, ▼ le pose sur ton toit', '1 à 4'], ['Share', 'Maintenu : tableau des scores. En entraînement libre : nouveau ballon', 'Tab'], ['Options', 'Pause', 'Échap']]);
 $('helpTech').innerHTML = keys([['Tonneau', 'En l’air, maintiens L1 ou R1, ou □ avec le stick. Avec ○ en même temps pour voler en vrille.'], ['Pirouette', '✕, puis une direction et ✕. Gagne de la vitesse et frappe plus fort.'], ['Aérien', '✕ en tirant le stick vers le bas, puis ○ pour voler vers le ballon.'], ['Aérien rapide', '✕ maintenu, ○, puis ✕ sans direction pour monter plus vite.'], ['Dribble', 'Laisse le ballon se poser sur ton toit et garde la même vitesse que lui.'], ['Flick', 'En dribble, ballon plutôt vers l’avant du toit : ✕, puis aussitôt une direction et ✕.'], ['Demi-tour salto', 'Stick bas, ✕ ✕, puis stick haut aussitôt et □ avec une direction pour te redresser.'], ['Atterrissage lancé', 'Petit saut, incline-toi, puis pirouette juste avant de toucher le sol.'], ['Pirouette rechargée', 'En l’air, touche le ballon avec les quatre roues.'], ['Double touche', 'Vise la vitre au-dessus du but, puis reprends le rebond.'], ['Pulvérisation', 'Percute un adversaire de face à pleine vitesse. Il revient 3 secondes plus tard.']]);
 const fmt = v => String(v).replace('.', ',').replace('-', '−');
 const range = (k, label, min, max, step) => `<label class="rg" for="${k}">${label} <output id="o-${k}">${fmt(SET[k])}</output></label><input type="range" id="${k}" min="${min}" max="${max}" step="${step}" value="${SET[k]}">`;
@@ -653,10 +667,18 @@ addEventListener('keydown', e => { if (e.code === 'KeyR' && G.drill === 'libre' 
 
 // ---------- boucle ----------
 const STEP = 1 / 120; let acc = 0, prev = performance.now(), clockT = 0, triPrev = 0, netDt = 0;
+// la physique avance par pas fixes, l'écran à son propre rythme : on dessine entre l'avant-dernier pas et le dernier,
+// sinon le mouvement saccade sur les écrans à 90 ou 120 images par seconde
+function keep() { for (const c of G.cars) { c.pp.copy(c.p); c.pq.copy(c.q); } ball.pp.copy(ball.p); ball.pq.copy(ball.q); }
+// un grand saut (engagement, retour en jeu) ne s'étale pas : on l'affiche d'un coup
+function between(m, o, a) { if (o.pp.distanceToSquared(o.p) > 6) { m.position.copy(o.p); m.quaternion.copy(o.q); } else { m.position.lerpVectors(o.pp, o.p, a); m.quaternion.copy(o.pq).slerp(o.q, a); } }
+// une image de ralenti tous les quatre pas : 30 par seconde, régulières
+function recStep() { if (G.phase === 'play' && (G.recN = (G.recN | 0) + 1) % 4 === 0) record(); }
 function sync(dt) {
-  ballM.position.copy(ball.p); ballM.quaternion.copy(ball.q);
+  const a = G.phase === 'count' ? 1 : clamp(acc / STEP, 0, 1);
+  between(ballM, ball, a);
   if (G.net) netSmoothBall(dt);
-  G.cars.forEach((c, k) => { c.mesh.position.copy(c.p); c.mesh.quaternion.copy(c.q); if (G.net) netSmooth(c, dt); c.slip = Math.abs(c.v.dot(c.x)); const s = { vf: c.v.dot(c.f), vn: c.v.dot(c.u), steer: c.steer, boost: c.boosting && c.dead <= 0, air: !c.grounded, sonic: c.sonic }; animCar(c.mesh, s, dt, clockT); if (dt > 0) carFx(c, k, s, dt); });
+  G.cars.forEach((c, k) => { between(c.mesh, c, a); if (G.net) netSmooth(c, dt); c.slip = Math.abs(c.v.dot(c.x)); const s = { vf: c.v.dot(c.f), vn: c.v.dot(c.u), steer: c.steer, boost: c.boosting && c.dead <= 0, air: !c.grounded, sonic: c.sonic }; animCar(c.mesh, s, dt, clockT); if (dt > 0) carFx(c, k, s, dt); });
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -672,11 +694,10 @@ function play(dt) {
     else { const a = Math.ceil(G.wait); G.wait -= dt; const b = Math.ceil(G.wait); if (b !== a) { if (b > 0) { big(b); SND.tone(440, 0.12, 'square', 0.12); } else { big('Partez !'); SND.tone(880, 0.3, 'square', 0.12); G.phase = 'play'; setTimeout(() => { if (G.phase === 'play') big(); }, 600); } } }
   } else if (G.phase === 'end') {
     for (const c of G.win) { c.in = noInput(); if (c.jt > 1.2 && Math.random() < dt * 0.9) c.hop = 0.03; if (c.hop > 0) { c.hop -= dt; c.in.jump = true; } }
-    acc += dt; while (acc >= STEP) { acc -= STEP; for (const c of G.win) { c.step(STEP, true); c.ev.length = 0; } }
+    acc += dt; while (acc >= STEP) { acc -= STEP; keep(); for (const c of G.win) { c.step(STEP, true); c.ev.length = 0; } }
     if (!calm && !G.drill && Math.random() < dt * 45) fx.emit(rnd(7), 8, rnd(5) - 1, rnd(1.5), -1, rnd(1.5), Math.random() < 0.3 ? WHITE : GLOW[G.win[0].team], 4, 0.16, 0.16, 1, 1, 2.2, 1.1);
   } else {
-    acc += dt * TUNE.speed; let n = 0; const ph = G.phase; while (acc >= STEP && n++ < 8) { acc -= STEP; tick(STEP); if (G.phase !== ph) break; } if (n >= 8) acc = 0;
-    if (G.phase === 'play') { G.recT += dt; if (G.recT > 1 / 30) { G.recT %= 1 / 30; record(); } }
+    acc += dt * TUNE.speed; let n = 0; const ph = G.phase; while (acc >= STEP && n++ < 8) { acc -= STEP; tick(STEP); recStep(); if (G.phase !== ph) break; } if (n >= 8) acc = 0;
     if (G.phase === 'goal' && ph === 'goal') { G.wait -= dt; if (G.wait <= 0) { if (G.drill) { big(); afterGoal(); } else startReplay(); } }
     if (G.phase === 'drill' && ph === 'drill') { G.wait -= dt; if (G.wait <= 0) { big(); drillNext(); } }
   }
@@ -689,7 +710,7 @@ function buttons() {
   const hit = k => PAD[k] > 0.5 && !(before[k] > 0.5), playing = !current && !G.demo && G.phase !== 'end';
   if (PADSRC.touch.opt && !before.tOpt) window.onOptions();
   before.tOpt = PADSRC.touch.opt;
-  if (playing) { const d = DIRS.find(hit); if (d) quick(d); if (hit('share') && G.drill === 'libre') drillNext(); if (hit('share') && device !== 'touch') tutoSkip(); }
+  if (playing) { const d = DIRS.find(hit); if (d) { if (G.drill === 'libre') feedBall(d); else quick(d); } if (hit('share') && G.drill === 'libre') drillNext(); if (hit('share') && device !== 'touch') tutoSkip(); }
   if (Q.cat && (current || performance.now() > Q.until)) closeQuick();
   const board = playing && !G.drill && PAD.share > 0.5;
   if (board === $('board').hidden) { if (board) $('board').innerHTML = table(); $('board').hidden = !board; }

@@ -65,7 +65,7 @@ function arenaNormal(p, out) {
 const _n = new V3(), _a = new V3(), _b = new V3(), _c = new V3(), _d = new V3(), _e = new V3(), _g = new V3(), _h = new V3(), _i = new V3(), _q = new Q4(), _q2 = new Q4();
 
 class Ball {
-  constructor() { this.p = new V3(0, TUNE.ballR, 0); this.v = new V3(); this.w = new V3(); this.q = new Q4(); this.r = this.hh = TUNE.ballR; this.disc = false; this.floor = false; this.impact = 0; }
+  constructor() { this.p = new V3(0, TUNE.ballR, 0); this.v = new V3(); this.w = new V3(); this.q = new Q4(); this.r = this.hh = TUNE.ballR; this.disc = false; this.floor = false; this.impact = 0; this.pp = new V3(); this.pq = new Q4(); /* état au pas précédent, pour l'affichage */ }
   copy(b) { this.p.copy(b.p); this.v.copy(b.v); this.w.copy(b.w); this.r = b.r; this.hh = b.hh; this.disc = b.disc; return this; }
   // ballon rond, ou palet de rayon r et de demi-hauteur hh
   shape(r, hh = r) { this.r = r; this.hh = hh; this.disc = hh !== r; }
@@ -164,6 +164,7 @@ class Car {
   constructor(team, type) {
     this.team = team; this.type = type; this.box = CHASSIS[type];
     this.p = new V3(); this.v = new V3(); this.w = new V3(); this.q = new Q4();
+    this.pp = new V3(); this.pq = new Q4();
     this.f = new V3(); this.u = new V3(); this.x = new V3(); this.n = new V3(0, 1, 0);
     this.in = noInput(); this.boost = 33; this.st = { but: 0, passe: 0, arret: 0, tir: 0, demo: 0, touche: 0, pts: 0 };
     this.reset(0, 0, 0);
@@ -172,12 +173,12 @@ class Car {
     this.p.set(x, REST, z); this.v.set(0, 0, 0); this.w.set(0, 0, 0);
     this.q.setFromAxisAngle(_a.set(0, 1, 0), yaw); this.n.set(0, 1, 0);
     this.grounded = true; this.canDodge = this.jumped = this.holding = this.touching = false;
-    this.air = 0; this.rate = 1; this.jt = this.dt = this.spun = 9; this.jend = this.ps = this.bt = this.bumpT = this.fastT = 0;
+    this.air = 0; this.rate = 1; this.jt = this.dt = this.spun = 9; this.jend = this.ps = this.bt = this.bumpT = this.fastT = this.push = this.ry = this.rz = 0; this.freed = false;
     this.prevJump = this.prevBoost = false; this.stuck = this.low = 0; this.dead = 0; this.lastHit = 9; this.boosting = this.fast = false; this.steer = this.dx = this.dy = 0; this.ev = [];
-    this.axes();
+    this.axes(); this.pp.copy(this.p); this.pq.copy(this.q);
   }
   // copie d'un état, pour essayer un geste sans toucher au match
-  copy(o) { const { p, v, w, q, f, u, x, n, in: i, ev, ...rest } = o; Object.assign(this, rest); this.p.copy(p); this.v.copy(v); this.w.copy(w); this.q.copy(q); this.f.copy(f); this.u.copy(u); this.x.copy(x); this.n.copy(n); this.in = { ...i }; this.ev = []; return this; }
+  copy(o) { const { p, v, w, q, f, u, x, n, pp, pq, in: i, ev, ...rest } = o; Object.assign(this, rest); this.p.copy(p); this.v.copy(v); this.w.copy(w); this.q.copy(q); this.f.copy(f); this.u.copy(u); this.x.copy(x); this.n.copy(n); this.in = { ...i }; this.ev = []; return this; }
   axes() { this.f.set(0, 0, 1).applyQuaternion(this.q); this.u.set(0, 1, 0).applyQuaternion(this.q); this.x.set(1, 0, 0).applyQuaternion(this.q); }
   spin(axis, ang) { this.q.premultiply(_q.setFromAxisAngle(axis, ang)).normalize(); }
   center(out) { return out.copy(this.p).addScaledVector(this.f, this.box.ox).addScaledVector(this.u, this.box.oy); }
@@ -186,7 +187,7 @@ class Car {
   step(dt, freeBoost) {
     if (this.dead > 0) return;
     const i = this.in, T = TUNE, v = this.v, p = this.p;
-    this.jt += dt; this.dt += dt; this.lastHit += dt; this.bumpT -= dt;
+    this.jt += dt; this.dt += dt; this.lastHit += dt; this.bumpT -= dt; this.push -= dt;
     this.axes();
     const press = i.jump && !this.prevJump; this.prevJump = i.jump;
     const d = arenaDist(p.x, p.y, p.z), n = arenaNormal(p, this.n), was = this.grounded;
@@ -254,7 +255,8 @@ class Car {
     const along = v.x * h.x + v.z * h.z, k = Math.min(1, Math.abs(along) / T.max), back = Math.abs(along) < U(100) ? fw < 0 : (fw >= 0) !== (along >= 0);
     v.addScaledVector(h, fw * T.dodge * (back ? (1 + 1.5 * k) * 16 / 15 : 1));
     v.x += -h.z * sd * T.dodge * (1 + 0.9 * k); v.z += h.x * sd * T.dodge * (1 + 0.9 * k);
-    this.dt = this.spun = 0; this.rate = 1; this.dx = sd; this.dy = fw; this.touching = false; this.ev.push('dodge'); // une pirouette qui part ballon collé frappe à nouveau : c'est le flick
+    this.dt = this.spun = 0; this.rate = 1; this.dx = sd; this.dy = fw; this.touching = false; this.ax = this.x.x; this.ay = this.x.y; this.az = this.x.z; this.freed = false; // axe du salto, dans le repère du stade
+    this.ev.push('dodge'); // une pirouette qui part ballon collé frappe à nouveau : c'est le flick
   }
   fly(dt, press, n, d) {
     const i = this.in, T = TUNE, v = this.v;
@@ -270,24 +272,38 @@ class Car {
     }
     // contrôle aérien : tangage, lacet et roulis ont chacun leur couple et leur amortissement
     const roll = i.roll || (i.slide ? i.sx : 0), yaw = i.slide ? 0 : i.sx, pitch = this.dt < 0.95 ? 0 : i.sy;
-    let wx = this.w.dot(this.x), wy = this.w.dot(this.u), wz = this.w.dot(this.f);
-    wx += (pitch * 12.46 - wx * 2.88 * (1 - Math.abs(pitch))) * dt;
-    wy += (-yaw * 9.11 - wy * 1.92 * (1 - Math.abs(yaw))) * dt;
-    wz += (roll * 38.34 - wz * 4.79) * dt;
+    // tirer le stick à l'opposé d'une pirouette avant ou arrière l'annule
+    const brake = this.spun < 2 * Math.PI ? clamp(-i.sy * Math.sign(this.dy) * 1.4, 0, 1) : 0;
+    let wx = this.w.dot(this.x), wy = this.w.dot(this.u), wz = this.w.dot(this.f), turn = 0;
+    // pendant une pirouette la caisse n'obéit plus au stick, sauf quand on l'annule : le tonneau répond alors tout de suite
+    if (this.dt >= T.flipT || brake > 0.05) {
+      wx += (pitch * 12.46 - wx * 2.88 * (1 - Math.abs(pitch))) * dt;
+      wy += (-yaw * 9.11 - wy * 1.92 * (1 - Math.abs(yaw))) * dt;
+      wz += (roll * 38.34 - wz * 4.79) * dt;
+    }
     if (this.spun < 2 * Math.PI) {
       this.spun += 5.5 * dt; const end = this.spun >= 2 * Math.PI;
-      // tirer le stick à l'opposé freine la rotation avant ou arrière : lancée, elle s'éteint sur un demi-tour environ (demi-tour salto)
-      const brake = clamp(-i.sy * Math.sign(this.dy) * 1.4, 0, 1);
-      this.rate = brake > 0.05 ? this.rate * Math.exp(-2.1 * brake * dt) : Math.min(1, this.rate + 8 * dt);
-      if (this.dy) wx = end ? 0 : this.dy * 5.5 * this.rate;
-      if (this.dx) wz = end ? 0 : this.dx * 5.5;
+      // annulée, la rotation s'éteint sur un demi-tour environ (demi-tour salto)
+      // relâcher le stick relance le salto, tant que dure l'élan de la pirouette.
+      // En diagonale (« speed flip »), l'annulation arrête net l'avant-arrière et le tonneau va au bout : la voiture reste à plat.
+      const diag = this.dy && Math.abs(this.dx) > 0.35;
+      this.rate = brake > 0.05 ? this.rate * Math.exp(-(diag ? 12 : 2.1) * brake * dt) : this.dt < T.flipT ? Math.min(1, this.rate + 8 * dt) : this.rate;
+      if (brake > 0.05) this.freed = true;
+      // une fois annulé, ce qui reste du salto garde son plan dans le stade et la caisse obéit de nouveau : le tonneau
+      // tourne autour du nez, sans dévier le demi-tour ; le salto passe avant lui dans la limite de rotation
+      if (this.dy && this.freed) {
+        wx = 0; turn = end ? 0 : this.dy * 5.5 * this.rate;
+        wy = this.ry + (-yaw * 9.11 - this.ry * 1.92 * (1 - Math.abs(yaw))) * dt; wz = this.rz + (roll * 38.34 - this.rz * 4.79) * dt;
+        const room = Math.sqrt(Math.max(0, 30.25 - turn * turn)), m = Math.hypot(wy, wz); if (m > room) { wy *= room / m; wz *= room / m; }
+      } else if (this.dy) wx = end ? 0 : this.dy * 5.5 * this.rate;
+      if (this.dx) wz = end ? 0 : diag && this.freed ? Math.sign(this.dx) * 5.5 : this.dx * 5.5;
       // pendant la pirouette la voiture reste à peu près à sa hauteur
       if (this.dt > 0.15 && this.dt < T.flipT && (v.y < 0 || this.dt < 0.21)) v.y *= Math.pow(0.65, dt * 120);
     }
-    // demi-tour salto : le tonneau attend la fin de la pirouette, sinon les deux rotations se mélangent
-    if (this.dy && !this.dx && this.rate < 1 && this.dt < T.flipT) wz = 0;
     this.w.set(0, 0, 0).addScaledVector(this.x, wx).addScaledVector(this.u, wy).addScaledVector(this.f, wz);
-    if (this.w.lengthSq() > 30.25) this.w.setLength(5.5);
+    if (turn) this.w.addScaledVector(_e.set(this.ax, this.ay, this.az), turn);
+    this.ry = wy; this.rz = wz;
+    if (this.w.lengthSq() > 30.25) { const k = 5.5 / this.w.length(); this.ry *= k; this.rz *= k; this.w.multiplyScalar(k); }
     v.addScaledVector(this.f, (i.thr * T.airThr + (this.boosting ? T.boostAir : 0)) * dt);
     const wl = this.w.length();
     if (wl > 1e-4) this.spin(_a.copy(this.w).multiplyScalar(1 / wl), wl * dt);
@@ -354,15 +370,17 @@ function hitBall(car, ball) {
     }
     force = -vn;
   }
-  // au premier instant du contact : poussée du centre de la voiture vers le ballon, aplatie et un peu rabattue vers l'avant
-  if (!car.touching) {
+  // poussée propre au genre, du centre de la voiture vers le ballon, aplatie et un peu rabattue vers l'avant :
+  // au premier instant du contact, puis tous les deux pas tant qu'il dure (c'est elle qui donne sa force au flick)
+  if (!car.touching || car.push <= 0 && speed > 3) {
+    car.push = 0.012;
     const k = _e.copy(ball.p).sub(car.p); k.y *= TUNE.lift; k.normalize(); k.addScaledVector(car.f, -0.35 * k.dot(car.f)).normalize();
     // au basket, une frappe en plein saut lève franchement le ballon : de quoi tenter le panier
-    const lift = !car.grounded && car.v.y > 2 ? TUNE.pop : 0;
+    const lift = !car.touching && !car.grounded && car.v.y > 2 ? TUNE.pop : 0;
     if (lift) { k.y += lift; k.normalize(); ball.v.y += TUNE.popV; }
     const s = Math.min(speed, U(4600));
     ball.v.addScaledVector(k, s * lut(HIT, s * 32) * Math.sqrt(30 / TUNE.mass));
-    force = Math.max(force, speed);
+    if (!car.touching) force = Math.max(force, speed);
   }
   car.touching = true;
   if (ball.disc) ball.w.x = ball.w.z = 0;

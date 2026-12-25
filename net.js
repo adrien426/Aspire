@@ -3,13 +3,13 @@
 // présenter les appareils), puis tout passe directement d'un appareil à l'autre (WebRTC).
 // L'hôte fait tourner le match. Chaque invité envoie ses commandes datées, prédit l'action et se recale sur les photos de l'hôte.
 
-const NET_V = 4; // à augmenter dès que les messages ou la physique changent
+const NET_V = 5; // à augmenter dès que les messages ou la physique changent
 const PEERJS = ['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js', 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu'];
 const ROOM = 'scarabolide-v1-', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PHASES = ['count', 'play', 'goal', 'replay', 'end'];
 // état d'une voiture qui voyage dans une photo, en plus de sa position et de sa vitesse
-const CAR_BITS = ['grounded', 'canDodge', 'jumped', 'holding', 'touching', 'boosting', 'fast', 'prevJump', 'prevBoost'];
-const CAR_TIMES = ['jt', 'dt', 'spun', 'jend', 'ps', 'bt', 'bumpT', 'fastT', 'air', 'rate', 'stuck', 'low', 'lastHit', 'steer', 'dx', 'dy', 'dead'];
+const CAR_BITS = ['grounded', 'canDodge', 'jumped', 'holding', 'touching', 'boosting', 'fast', 'prevJump', 'prevBoost', 'freed'];
+const CAR_TIMES = ['jt', 'dt', 'spun', 'jend', 'ps', 'bt', 'bumpT', 'fastT', 'air', 'rate', 'stuck', 'low', 'lastHit', 'steer', 'dx', 'dy', 'dead', 'push', 'ry', 'rz', 'ax', 'ay', 'az'];
 const STATS = ['but', 'passe', 'arret', 'tir', 'demo', 'touche', 'pts'];
 
 // commandes d'un pas sur 32 bits : gaz, volant, nez, puis saut, boost, glisse et tonneau
@@ -350,8 +350,8 @@ function netPlay(dt) {
   for (let n = 0; acc >= STEP; n++) {
     if (n >= 30) { acc = 0; break; } // après une longue absence, on ne rattrape pas tout
     acc -= STEP;
-    if (!host) netStep();
-    else { NET.tick++; if (G.phase === 'count') netCount(); if (G.phase === 'play' || G.phase === 'goal') tick(STEP); if (G.phase === 'end') return; }
+    if (!host) { netStep(); recStep(); }
+    else { NET.tick++; if (G.phase === 'count') netCount(); if (G.phase === 'play' || G.phase === 'goal') { tick(STEP); recStep(); } if (G.phase === 'end') return; }
   }
   if (host) {
     if (G.phase === 'goal' && was === 'goal') { G.wait -= dt; if (G.wait <= 0) startReplay(); }
@@ -359,7 +359,6 @@ function netPlay(dt) {
     if (NET.dirty) { NET.dirty = false; netAll(['stats', netStats()]); }
     if (NET.tick - NET.sent >= 4 && G.phase !== 'end') netSnap();
   } else netFollow(dt);
-  if (G.phase === 'play') { G.recT += dt; if (G.recT > 1 / 30) { G.recT %= 1 / 30; record(); } }
 }
 // compte à rebours réglé sur l'horloge commune
 function netCount() {
@@ -392,6 +391,7 @@ function netSend(t) {
 }
 // un pas prédit chez l'invité : la même physique que l'hôte, sans les décisions qui lui reviennent (buts, pulvérisations)
 function netWorld(t, live, fresh) {
+  keep();
   for (const c of G.cars) {
     if (c.dead > 0) { c.dead = Math.max(0.001, c.dead - STEP); continue; }
     unpackIn(c === me ? NET.histT[t & 511] === t ? NET.hist[t & 511] : NEUTRAL : c.netIn, c.in);
@@ -429,7 +429,7 @@ function netApply(buf) {
   const u8 = () => d.getUint8(o++), i16 = () => { const v = d.getInt16(o); o += 2; return v; }, u32 = () => { const v = d.getUint32(o); o += 4; return v; }, f32 = () => { const v = d.getFloat32(o); o += 4; return v; };
   if (u8() !== 2) return;
   const tick = u32(), margin = i16(), phase = PHASES[u8()], start = u32(), flags = u8(), sa = u8(), sb = u8(), clock = f32(), n = u8();
-  if (tick <= NET.lastSnap || n !== G.cars.length || !phase || buf.byteLength < o + n * 74 + 44 + PADS.length) return;
+  if (tick <= NET.lastSnap || n !== G.cars.length || !phase || buf.byteLength < o + n * (40 + 2 * CAR_TIMES.length) + 44 + PADS.length) return;
   NET.lastSnap = tick; netSync(margin, tick);
   for (const c of G.cars) { c.seen.copy(c.p).add(c.off); c.seenQ.copy(c.qoff).multiply(c.q); c.wasDead = c.dead > 0; }
   NET.bSeen.copy(ball.p).add(NET.bOff);

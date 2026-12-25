@@ -53,8 +53,9 @@ function strike(k, x, z, out) {
 }
 
 function botThink(car, cars, ball, level, dt, kickoff) {
-  const L = typeof level === 'string' ? LEVELS[level] : level, i = car.in, b = car.ai || (car.ai = { t: 0, seq: 0, ex: 0, wait: 0, nap: 0, late: 0, tgt: new V3(), kx: (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 1.8), kd: Math.random() * 0.16, lob: -1, look: 0 });
+  const L = typeof level === 'string' ? LEVELS[level] : level, i = car.in, b = car.ai || (car.ai = { t: 0, seq: 0, ex: 0, wait: 0, nap: 0, late: 0, tgt: new V3(), kx: (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 1.8), kd: Math.random() * 0.16, lob: -1, look: 0, dash: 0 });
   if (AR.hoop && tryLob(car, ball, L, b, dt)) return;
+  if (b.dash > 0) return dashFlip(car, b, dt);
   if (car.grounded && !(b.air > 0) && b.wait > 0) { b.wait -= dt; i.jump = false; return; } // temps de réaction : la dernière commande continue
   b.wait = L.lag;
   i.jump = i.boost = i.slide = false; i.roll = 0; i.sy = 0; i.sx = 0; i.thr = 1;
@@ -133,7 +134,7 @@ function botThink(car, cars, ball, level, dt, kickoff) {
   if (shoot && !danger && close2(car, ball, 30) && car.v.length() > 30) { i.thr = 0; i.boost = false; }
   // saut puis pirouette au bon moment
   const now = _bt.copy(ball.p).sub(car.p), close = now.length(), rel = _bm.copy(ball.v).sub(car.v), rate = Math.max(1, -rel.dot(now) / close), ttc = (close - ball.r - 2.4) / rate, miss = Math.abs(now.x * rel.z - now.z * rel.x) / (Math.hypot(rel.x, rel.z) || 1);
-  if (!shoot && b.hop && miss < 3.2 && ttc < b.tt && now.setY(0).normalize().dot(car.f) > 0.8 && (line > 0.6 || danger || kickoff) && car.v.length() > 17 && car.n.y > 0.9 && ball.p.y < 10) { b.seq = 0.001; i.jump = true; b.wait = 0; }
+  if (!shoot && (b.hop || kickoff && L.plan > 0) && miss < 3.2 && ttc < b.tt && now.setY(0).normalize().dot(car.f) > 0.8 && (line > 0.6 || danger || kickoff) && car.v.length() > 17 && car.n.y > 0.9 && ball.p.y < 10) { b.seq = 0.001; i.jump = true; b.wait = 0; }
 }
 const close2 = (car, ball, d) => (ball.p.x - car.p.x) ** 2 + (ball.p.z - car.p.z) ** 2 < d * d;
 function jumpSeq(car, b, ball, dt) {
@@ -194,4 +195,12 @@ function go(car, g, L, b, rush) {
   if (vf > top + 12) i.thr = -1; else if (vf > top + 2) i.thr = 0; else if (vf > top - 6) rush = false;
   if (Math.abs(a) > 2.3 && dist < 26) { i.thr = -1; i.sx = -Math.sign(a) * 0.8; }
   i.boost = rush && Math.abs(a) < 0.22 && dist > 18 && vf < U(2200) && car.boost > 0;
+  // loin, bien en face et sans nitro à dépenser : une pirouette avant relance la voiture
+  if (L.skill > 0.4 && car.grounded && car.n.y > 0.95 && Math.abs(a) < 0.1 && i.thr > 0 && !i.slide && vf > 28 && vf < 56 && dist > (vf + 16) * 1.35 && (!i.boost || car.boost < 20 || L.skill >= 1 && dist > 95) && Math.random() < b.step * L.skill * 2.5) b.dash = 0.001;
+}
+// saut bref, nouveau saut stick en avant, et on attend de se reposer sans toucher au stick (ce qui annulerait la pirouette)
+function dashFlip(car, b, dt) {
+  const i = car.in, t = b.dash += dt; i.thr = 1; i.sx = i.roll = 0; i.boost = i.slide = false;
+  i.jump = t < 0.05 || t > 0.1 && t < 0.17; i.sy = t > 0.08 && t < 0.2 ? 1 : 0;
+  if (t > 0.4 && car.grounded || t > 2.2) b.dash = 0;
 }

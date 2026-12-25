@@ -32,7 +32,7 @@ function chase(dt, c, focus) {
   const up = CAM.up;
 
   // caméra voiture : le nez au sol, la trajectoire en l'air
-  if (c.grounded) cdir.copy(c.f);
+  if (c.grounded) cdir.set(0, 0, 1).applyQuaternion(c.mesh.quaternion); // l'avant tel qu'on le voit
   else {
     const hs = Math.hypot(c.v.x, c.v.z), tilt = clamp(Math.atan2(c.v.y, Math.max(hs, 22)), -0.65, 0.9);
     if (hs > 6) cdir.set(c.v.x / hs, 0, c.v.z / hs); else { cdir.copy(CAM.flat); cdir.y = 0; cdir.normalize(); }

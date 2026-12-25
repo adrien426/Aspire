@@ -73,6 +73,8 @@ Neuf étapes guidées, une commande à la fois, avec le bouton à presser qui cl
 
 L'arène du football et du hockey, le ballon, les vitesses, les sauts, les pirouettes et le boost reprennent les valeurs mesurées et publiées par la communauté pour le jeu de référence du genre ([RocketSim](https://github.com/ZealanL/RocketSim), [wiki RLBot](https://github.com/RLBot/RLBot/wiki/Useful-Game-Values)), à raison de 32 unités d'origine par mètre : terrain de 256 × 320 m, buts de 56 × 20 m, vitesse maximale de 72 m/s. La disposition des plots de boost, les voitures, le stade et le code sont propres à Scarabolide.
 
+Les gestes du genre fonctionnent : demi-tour salto et « speed flip » (on annule la pirouette en poussant le stick à l’opposé), flick, wave dash, recharge de pirouette sur le ballon, aérien rapide. La physique avance à 120 Hz et l’image est calculée entre deux pas, sans saccade sur les écrans à 90 ou 120 images par seconde.
+
 ## Réglages
 
 Les valeurs par défaut sont celles, courantes, des joueurs confirmés du genre (champ de vision 110, distance 270, hauteur 110, angle −4, sans tremblement). Sur un écran plus large que 16:9, comme celui d'un téléphone en paysage, le champ est un peu resserré pour que buts et voitures restent bien visibles. Dans **Réglages** :
@@ -95,7 +97,7 @@ L'écran Match propose des options spéciales (boost, gravité, ballon, démolit
 
 Au doigt, les commandes sont placées comme sur une vraie manette : L2 et R2 aux coins avec L1 et R1 dessous, croix directionnelle et stick gauche à gauche, △ ○ ✕ □ et stick droit à droite, Share et Options de chaque côté du score (au centre du panneau quand le téléphone est tenu droit).
 
-- La croix envoie des messages rapides : une direction pour le thème, une autre pour la phrase.
+- La croix envoie des messages rapides : une direction pour le thème, une autre pour la phrase. En entraînement libre, elle renvoie le ballon : ▲ le lance en l’air, ◀ ▶ fait une passe, ▼ le pose sur le toit.
 - Share maintenu affiche le tableau des scores (nouveau ballon en entraînement libre).
 - Le stick droit regarde autour ; tenu sans bouger, il regarde derrière (R3).
 - Des boutons de tonneau en plus, près du pouce, s'activent dans Réglages.
