@@ -30,6 +30,37 @@ function addXp(n) {
   const got = UNLOCKS.flatMap(([, kind, table]) => Object.values(table).filter(i => i.lv > before && i.lv <= level).map(i => `${kind} ${i.name}`));
   return `+${n} XP, niveau ${level}${got.length ? `. Débloqué : ${got.join(', ')}.` : level > before ? ' !' : '.'}`;
 }
+// ---------- défis du jour ----------
+// Trois objectifs tirés chaque jour, les mêmes toute la journée. Ils avancent avec les matchs qui comptent au palmarès,
+// et chacun rapporte une prime d'expérience la première fois qu'il est atteint.
+const DEFI_XP = 150;
+const DEFIS = {
+  buts: ['Marquer 3 buts', 3, m => m.but], passes: ['Faire 2 passes décisives', 2, m => m.passe], arrets: ['Réussir 3 arrêts', 3, m => m.arret],
+  tirs: ['Cadrer 5 tirs', 5, m => m.tir], victoires: ['Gagner 2 matchs', 2, m => +m.win], matchs: ['Jouer 3 matchs', 3, () => 1],
+  demos: ['Démolir 2 adversaires', 2, m => m.demo], touches: ['Toucher 30 fois le ballon', 30, m => m.touche], aerien: ['Marquer un but aérien', 1, m => m.aerien],
+  autre: ['Jouer à un autre jeu que le football', 1, m => +(m.mode !== 'foot')], mvp: ['Finir meilleur joueur d’un match', 1, m => +m.mvp]
+};
+const jour = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+// les trois défis d'un jour : un tirage qui ne dépend que de la date
+function defisDuJour(day = jour()) {
+  let h = 2166136261; for (const c of day) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const pool = Object.keys(DEFIS), out = [];
+  while (out.length < 3) { h = Math.imul(h ^ h >>> 13, 1540483477) >>> 0; out.push(pool.splice(h % pool.length, 1)[0]); }
+  return out;
+}
+function defisEtat() { const day = jour(), d = store.get('defis', {}); return d.day === day ? d : { day, n: {} }; }
+// à la fin d'un match : avance les défis et rend ceux qui viennent d'être réussis
+function defisApply(m) {
+  const d = defisEtat(), done = [];
+  for (const id of defisDuJour(d.day)) {
+    const [name, goal, get] = DEFIS[id], before = d.n[id] | 0; if (before >= goal) continue;
+    d.n[id] = Math.min(goal, before + (get(m) | 0)); if (d.n[id] >= goal) done.push(name);
+  }
+  store.set('defis', d); return done;
+}
+const defisFaits = () => { const d = defisEtat(); return defisDuJour(d.day).filter(id => (d.n[id] | 0) >= DEFIS[id][1]).length; };
+const defisHtml = () => { const d = defisEtat(); return `<h3>Défis du jour</h3><div class="defis">${defisDuJour(d.day).map(id => { const [name, goal] = DEFIS[id], n = Math.min(goal, d.n[id] | 0); return `<p class="${n >= goal ? 'ok' : ''}"><span>${name}</span><em>${n >= goal ? 'Réussi' : `${n}/${goal}`} · ${DEFI_XP} XP</em></p><div class="bar"><i style="width:${n / goal * 100}%"></i></div>`; }).join('')}</div>`; };
+
 // un choix encore verrouillé (ou inconnu) revient au premier de sa liste
 function lockedOut(set) {
   for (const [key, , table] of UNLOCKS) if (!(set[key] in table) || table[set[key]].lv > myLevel()) set[key] = Object.keys(table)[0];

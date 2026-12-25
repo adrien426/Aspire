@@ -181,7 +181,7 @@ class Car {
     this.p = new V3(); this.v = new V3(); this.w = new V3(); this.q = new Q4();
     this.pp = new V3(); this.pq = new Q4();
     this.f = new V3(); this.u = new V3(); this.x = new V3(); this.n = new V3(0, 1, 0);
-    this.in = noInput(); this.boost = 33; this.st = { but: 0, passe: 0, arret: 0, tir: 0, demo: 0, touche: 0, pts: 0 };
+    this.in = noInput(); this.boost = 33; this.st = { but: 0, passe: 0, arret: 0, tir: 0, demo: 0, touche: 0, pts: 0, aerien: 0 };
     this.reset(0, 0, 0);
   }
   reset(x, z, yaw) {

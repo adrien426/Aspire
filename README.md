@@ -59,6 +59,8 @@ Chaque match rapporte de l'expérience (buts, passes, arrêts, victoire). Les ni
 
 La carrosserie, la livrée, les couleurs, les jantes et la finition sont libres dès le début. En ligne, les amis voient ta voiture avec ses accessoires.
 
+**Défis du jour** (dans **Profil**) : trois objectifs tirés chaque jour, comme marquer trois buts ou réussir un but aérien. Chacun rapporte 150 points d'expérience la première fois. Ils avancent avec les matchs qui comptent au palmarès.
+
 ## En ligne
 
 Depuis l'accueil, **En ligne** : choisir un pseudo, **Créer un salon**, puis **Inviter avec un lien** (le lien porte le code du salon, `?salon=CODE`). Les amis ouvrent le lien, choisissent un pseudo et rejoignent.
@@ -130,6 +132,7 @@ L'écran Match propose des options spéciales (boost, gravité, ballon, démolit
 - **Caméra ballon** (△) : derrière la voiture, dans l'axe du ballon. Pour un ballon haut, elle descend sous la voiture et regarde en l'air.
 - **Caméra voiture** : au sol elle suit le nez et bascule avec les parois ; en l'air elle suit la trajectoire, sans tourner avec les tonneaux ni les flips.
 - Les parois vitrées se laissent traverser ; la voiture reste toujours à l'écran, au-dessus de la jauge de boost.
+- Un petit ballon dans la jauge de boost indique que la caméra ballon est active.
 - Trois réglages tout prêts (Conseillée, Aérienne, Vue large), et au choix : bouton de caméra à maintenir, stick droit inversé.
 
 ## Manette

@@ -320,3 +320,7 @@ body.ffa #feed{top:calc(var(--st) + 36px + 76px * var(--hud,1))}
 .atrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px}.atrow>span{flex:1 0 100%;min-width:0;line-height:1.2}.atrow>span b,.atrow>span small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.atrow>span small{color:var(--mut)}
 .atrow input{flex:1;min-width:0;min-height:44px}#train button.wide{display:block;width:100%;margin:0 0 8px}#train button.wide small{display:block;font-weight:500;color:var(--mut)}
 #tools #bKeep{font-size:13px;line-height:1.15;padding:0 7px}
+/* défis du jour (profil et accueil), et témoin de la caméra ballon sur la jauge */
+.defis p{display:flex;justify-content:space-between;gap:10px;margin:6px 0 0}.defis em{font-style:normal;color:var(--mut);white-space:nowrap}.defis p.ok em{color:var(--b)}.defis .bar{height:6px;margin:4px 0 2px}
+nav button em{font-style:normal;font-size:13px;font-weight:600;color:var(--b)}
+#gauge.bc::before{content:'';position:absolute;left:50%;top:12%;width:18%;aspect-ratio:1;transform:translateX(-50%);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='%23fff'/%3E%3Cpath d='M12 7l4.8 3.5-1.8 5.6H9l-1.8-5.6z' fill='%230c131d'/%3E%3Cpath d='M12 7V2M16.8 10.5l4.7-1.6M15 16.1l2.9 4M9 16.1l-2.9 4M7.2 10.5L2.5 8.9' stroke='%230c131d' stroke-width='1.8'/%3E%3C/svg%3E") center/contain no-repeat} /* petit ballon : la caméra ballon est active */

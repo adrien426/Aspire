@@ -479,7 +479,7 @@ function goal(z) {
   const sc = last?.c;
   if (sc && (sc.human || sc.pid != null) && !G.drill) {
     const t = G.lastTouch;
-    if (t?.c === sc) { if (t.air && t.y > 8) medal(sc, goalWord() + ' aérien', 20); if (t.flip) medal(sc, goalWord() + ' en retourné', 20); if (Math.abs(z - t.z) > AR.L * 1.25) medal(sc, goalWord() + ' de loin', 20); }
+    if (t?.c === sc) { if (t.air && t.y > 8) { sc.st.aerien++; medal(sc, goalWord() + ' aérien', 20); } if (t.flip) medal(sc, goalWord() + ' en retourné', 20); if (Math.abs(z - t.z) > AR.L * 1.25) medal(sc, goalWord() + ' de loin', 20); }
     if (sc.st.but === 3) medal(sc, 'Tour du chapeau', 25);
     if (G.over === 'extra') medal(sc, goalWord() + ' en or', 25);
   }
@@ -662,7 +662,11 @@ function endText(team) {
   // le palmarès ne compte pas les parties aux règles spéciales
   let xp = '', res = null;
   const cup = G.cup ? cupRecord(G.score[mine], G.score[1 - mine]) : null;
-  if (G.cup || G.net || !special()) { PROF.m++; PROF.w += +win; for (const k of ['but', 'tir', 'passe', 'arret', 'demo']) PROF[k] += me.st[k]; xp = ' ' + gainXp(me, win, cup?.prize); store.set('prof', PROF); }
+  if (G.cup || G.net || !special()) {
+    PROF.m++; PROF.w += +win; for (const k of ['but', 'tir', 'passe', 'arret', 'demo']) PROF[k] += me.st[k];
+    const faits = defisApply({ ...me.st, win, mvp: !!me.mvp, mode: AR.mode });
+    xp = ' ' + gainXp(me, win, (cup?.prize || 0) + faits.length * DEFI_XP) + (faits.length ? ` Défi${faits.length > 1 ? 's' : ''} du jour réussi${faits.length > 1 ? 's' : ''} : ${faits.join(', ')}.` : ''); store.set('prof', PROF);
+  }
   if (!cup && G.ranked) res = rankedEnd(G.ranked, win);
   remember({ mode: AR.mode, size: G.cars.length / 2, win, sc: AR.pit ? null : [G.score[mine], G.score[1 - mine]], kind: G.ranked ? 'classé' : G.cup ? 'coupe' : G.net ? 'amis' : 'amical', pl: G.ranked?.pl, d: res?.d ?? null, st: [me.st.but, me.st.passe, me.st.arret, me.st.tir] });
   $('endP').textContent = (me.mvp && !AR.pit ? 'Meilleur joueur du match. ' : '') + (cup ? cup.text : res ? res.text : G.net ? 'Match entre amis : le rang ne change pas.' : 'Match amical : le rang se joue en Classé.') + xp; show('end');
@@ -747,7 +751,7 @@ function hud(force) {
   put('info', G.phase === 'replay' ? `${!gi ? 'Ralenti' : gi.who === 'Toi' ? 'Ton ' + goalWord().toLowerCase() : gi.who === 'Contre son camp' ? gi.who : goalWord() + ' de ' + gi.who}${gi ? ` · ${gi.kmh} km/h` : ''} · ${BUTTONS[SET.bind.jump].split(' ')[0]} pour passer${G.net && NET.skips ? ` (${NET.skips[0]}/${NET.skips[1]})` : ''}` : NET.stalled ? 'En attente de l’hôte…' : me?.dead > 0 ? AR.pit ? `Tu regardes ${watched().name} · ${BUTTONS[SET.bind.jump].split(' ')[0]} pour changer` : 'Retour en jeu…' : '');
   const key = AR.pit ? 'ej' + EJ.round : G.phase === 'goal' && gi ? 'but' : clock + sc; if (AR.pit) ffaHud(); if (HC.scr !== key) { HC.scr = key; W.drawScreen(AR.pit ? { ffa: `Manche ${EJ.round}` } : G.phase === 'goal' && gi ? gi : { score: sc, clock, names: G.cup && ['Toi', CUP_TEAMS[G.cup.opp].short], sub: G.drill ? G.drill === 'atelier' ? G.last.packName : DRILLS[G.drill].name : G.over ? 'Prolongation' : G.cup ? CUP_ROUNDS[G.cup.round] : 'Stade La Ruche' }); }
   powerHud();
-  const free = G.drill === 'libre' || G.drill === 'tuto' || !!course() || TUNE.boost === 'infini', b = free ? 100 : Math.round(me.boost), shown = free ? '∞' : b; if (HC.b !== shown) { HC.b = shown; $('gv').textContent = shown; $('gauge').style.setProperty('--p', b); }
+  const free = G.drill === 'libre' || G.drill === 'tuto' || !!course() || TUNE.boost === 'infini', b = free ? 100 : Math.round(me.boost), shown = free ? '∞' : b; if (HC.bc !== SET.ballcam) { HC.bc = SET.ballcam; $('gauge').classList.toggle('bc', !!SET.ballcam); } if (HC.b !== shown) { HC.b = shown; $('gv').textContent = shown; $('gauge').style.setProperty('--p', b); }
   // flèche vers le ballon quand il est hors champ
   const aim = AR.pit ? rivalPos() : course() ? course()[G.n]?.position || ball.p : G.tuto ? tutoAim() : ball.p, v = _a.copy(aim || ball.p).project(cam), off = v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1, A = $('arrow'); A.hidden = !aim || !off || G.phase !== 'play';
   if (!A.hidden) { let x = v.x, y = v.y; if (v.z > 1) { x = -x; y = -y; } const m = Math.max(Math.abs(x), Math.abs(y)) || 1; x /= m; y /= m; const w = $('view').clientWidth, h = $('view').clientHeight; A.style.transform = `translate(${w / 2 + x * w * 0.4}px,${h / 2 - y * h * 0.36}px) rotate(${Math.atan2(-y * h, x * w)}rad)`; }
@@ -773,7 +777,7 @@ function show(id) {
   if (id) { document.body.dataset.ui = '1'; if (device === 'gp') document.querySelector(`#${id} button`)?.focus(); } else delete document.body.dataset.ui;
   const live = !G.demo && G.phase !== 'end' && (!id || id === 'pause' || (id === 'settings' && setFrom === 'pause')); document.body.classList.toggle('paused', live && !!id); $('hud').hidden = !live; $('pad').hidden = !live || !!id; document.body.classList.toggle('playing', live);
   if (id) { window.padReset?.(); closeQuick(); $('board').hidden = true; }
-  if (id === 'stats') drawStats(); if (id === 'ranked') drawRanked(); if (id === 'garage') drawGarage(); if (id === 'cup') drawCup(); if (id === 'atelier') drawAtelier(); if (id === 'home') { playSub(); $('learn').hidden = !!store.get('hint', {}).tuto || PROF.m > 2; } if (!id && G.tuto) tutoShow(); layout();
+  if (id === 'stats') drawStats(); if (id === 'ranked') drawRanked(); if (id === 'garage') drawGarage(); if (id === 'cup') drawCup(); if (id === 'atelier') drawAtelier(); if (id === 'home') { playSub(); $('learn').hidden = !!store.get('hint', {}).tuto || PROF.m > 2; const n = defisFaits(); document.querySelector('#home [data-to=stats]').replaceChildren('Profil ', el('em', '', `défis ${n}/3`)); } if (!id && G.tuto) tutoShow(); layout();
 }
 // l'écran ne s'éteint pas tant qu'on joue, même à la manette
 let awake = null;
@@ -885,7 +889,7 @@ function drawStats() {
   const records = [PROF.cups ? `Coupes de la Ruche : ${PROF.cups}.` : '', PROF.slalom ? `Conduite : ${fmt(PROF.slalom)} s.` : '', PROF.rings ? `Voltige : ${fmt(PROF.rings)} s.` : ''].join(' ').trim();
   const when = t => new Date(t).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
   const past = history().slice(0, 12).map(h => `<p><time>${when(h.at)}</time><b class="${h.win ? 'w' : 'l'}">${h.win ? 'V' : 'D'}</b>${h.pl && PLAYLISTS[h.pl] ? `Classé ${PLAYLISTS[h.pl].name}` : `${MODES[h.mode] || 'Match'} · ${h.kind}`}${h.note ? ` (${h.note})` : ''}<span>${h.sc ? h.sc.join(' – ') : ''}${h.d != null ? ` · ${h.d < 0 ? '−' : '+'}${Math.abs(h.d)}` : ''}</span></p>`).join('');
-  $('statsBody').innerHTML = `<div class="ranks">${ranks}</div><div class="nums">${[[PROF.m, 'matchs'], [pc(PROF.w, PROF.m), 'victoires'], [PROF.but, 'buts'], [pc(PROF.but, PROF.tir), 'réussite au tir'], [PROF.passe, 'passes'], [PROF.arret, 'arrêts']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div>${records ? `<p>${records}</p>` : ''}${past ? `<h3>Derniers matchs</h3><div class="hist">${past}</div>` : ''}`;
+  $('statsBody').innerHTML = `${defisHtml()}<h3>Classé</h3><div class="ranks">${ranks}</div><div class="nums">${[[PROF.m, 'matchs'], [pc(PROF.w, PROF.m), 'victoires'], [PROF.but, 'buts'], [pc(PROF.but, PROF.tir), 'réussite au tir'], [PROF.passe, 'passes'], [PROF.arret, 'arrêts']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div>${records ? `<p>${records}</p>` : ''}${past ? `<h3>Derniers matchs</h3><div class="hist">${past}</div>` : ''}`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
