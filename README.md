@@ -1,6 +1,6 @@
 # Scarabolide
 
-Jeu 3D de football en voitures à boost, jouable au téléphone (manette tactile ✕ ○ □ △, L1 L2 R1 R2), au clavier ou à la manette. Univers, voitures, stade et code originaux.
+Jeu 3D de football en voitures à boost, jouable au téléphone (manette tactile ✕ ○ □ △, L1 L2 R1 R2), au clavier ou à la manette. Univers, voitures, stade, musique et code originaux.
 
 ## Jouer en ligne
 
@@ -24,21 +24,38 @@ La façon de travailler :
 
 Réglage unique : *Settings → Pages → Build and deployment → Source : **Deploy from a branch** → Branch : **gh-pages** / **(root)** → Save*.
 
-## Trois jeux
+## Six jeux
 
 Dans **Régler le match** (ou dans le salon en ligne), la ligne **Jeu** choisit entre :
 
 - **Football** : le grand terrain et ses deux buts.
+- **Pouvoirs** : toutes les dix secondes, chaque voiture reçoit un pouvoir à lancer (**L3**, la touche **F** ou le bouton à l'écran) : aimant, givre, miel, gelée, essaim, rempart, rafale ou criquet.
+- **Alvéoles** : pas de cages. Le sol adverse est fait d'alvéoles de cire ; le ballon les fissure puis les brise, d'autant plus largement qu'il est chargé. Le point est marqué quand il tombe dans un trou.
+- **Chercheur** : après la première touche, le ballon fonce tout seul vers le but adverse, de plus en plus vite. Le toucher le renvoie de l'autre côté.
 - **Basket** : un parquet plus petit et deux paniers hexagonaux en alvéole. Coup d'envoi par un entre-deux (le ballon est lancé en l'air). **Tir en saut** : percuter le ballon pendant que la voiture monte le soulève franchement.
 - **Hockey** : une patinoire à la taille du football et un palet plat, lourd, qui glisse et rebondit sur les bandes.
 
-Les terrains du basket et du hockey, leurs marquages, leurs plots de boost, les paniers et le palet sont dessinés pour Scarabolide. Les exercices et le tutoriel se font au football.
+Les formats vont du 1 contre 1 au 4 contre 4. Les terrains du basket, du hockey et des alvéoles, leurs marquages, leurs plots de boost, les paniers et le palet sont dessinés pour Scarabolide. Les exercices et le tutoriel se font au football.
+
+## Coupe de la Ruche
+
+Depuis l'accueil, **Coupe** : huit équipes, un quart de finale, une demie et la finale, en matchs de 3 minutes. On choisit le jeu, le format et la difficulté. Les adversaires ont leur nom, leurs joueurs, leurs couleurs et leur niveau, qui monte à chaque tour. Le tableau est gardé sur l'appareil : on peut quitter entre deux matchs et reprendre plus tard. Chaque tour gagné rapporte une prime d'expérience.
+
+## Garage et niveaux
+
+Chaque match rapporte de l'expérience (buts, passes, arrêts, victoire). Les niveaux débloquent, dans **Garage** :
+
+- six traînées de nitro (flamme, miel, givre, pré fleuri, comète, prisme) ;
+- six accessoires de toit (antennes, fanion, marguerite, hélice, auréole, couronne) ;
+- cinq explosions de but (éclats, pollen, essaim, ondes, artifice).
+
+La carrosserie, la livrée, les couleurs, les jantes et la finition sont libres dès le début. En ligne, les amis voient ta voiture avec ses accessoires.
 
 ## En ligne
 
 Depuis l'accueil, **En ligne** : choisir un pseudo, **Créer un salon**, puis **Inviter avec un lien** (le lien porte le code du salon, `?salon=CODE`). Les amis ouvrent le lien, choisissent un pseudo et rejoignent.
 
-- De 2 à 6 joueurs, en 1v1, 2v2 ou 3v3. Les places libres sont tenues par des bots, si l'hôte le veut.
+- De 2 à 8 joueurs, en 1v1, 2v2, 3v3 ou 4v4. Les places libres sont tenues par des bots, si l'hôte le veut.
 - L'hôte choisit le jeu, le format, le niveau des bots et la durée ; ses options spéciales valent pour tout le salon.
 - Arrivée en cours de match : le nouveau prend la voiture d'un bot. Si un joueur part, un bot prend sa place.
 - Messages rapides comme en solo ; le ralenti est passé quand tous les joueurs le demandent.
@@ -54,7 +71,7 @@ Limites :
 
 ## Classé
 
-Depuis l'accueil, **Classé** : cinq files (Duel 1 contre 1, Double 2 contre 2, Trio 3 contre 3, Basket 2 contre 2, Hockey 3 contre 3), chacune avec son propre rang, de Bronze à Légende de la Ruche.
+Depuis l'accueil, **Classé** : sept files (Duel 1 contre 1, Double 2 contre 2, Trio 3 contre 3, Basket 2 contre 2, Hockey, Pouvoirs et Alvéoles 3 contre 3), chacune avec son propre rang, de Bronze à Légende de la Ruche.
 
 - Les dix premiers matchs d'une file sont des placements : le rang y bouge vite. Ensuite, promotions et rétrogradations.
 - Matchs de 5 minutes aux règles standard, prolongation au but en or.
@@ -82,7 +99,7 @@ Les valeurs par défaut sont celles, courantes, des joueurs confirmés du genre 
 - caméra, sensibilités, zones mortes, taille et opacité des boutons tactiles ;
 - boutons réassignables pour la manette et le tactile (saut, boost, glisse, caméra, tonneaux, gaz, frein, regard arrière) ; choisir un bouton déjà pris échange les deux ;
 - taille du score et de la jauge, noms au-dessus des voitures, messages rapides ;
-- volumes séparés : général, moteur et boost, public.
+- volumes séparés : général, moteur et boost, public, musique des menus.
 
 L'écran Match propose des options spéciales (boost, gravité, ballon, démolitions, vitesse, limite de buts) ; un match ainsi modifié ne compte pas dans le palmarès.
 
@@ -107,7 +124,7 @@ Au doigt, les commandes sont placées comme sur une vraie manette : L2 et R2 aux
 
 Ouvrir le lien, puis dans le menu du navigateur « Ajouter à l'écran d'accueil » : le jeu se lance ensuite en plein écran, sans barre d'adresse (sur iPhone, c'est la seule façon d'avoir le plein écran). La connexion reste nécessaire.
 
-L'écran reste allumé pendant une partie et le son se coupe quand on quitte l'application. La qualité d'image se règle seule et baisse si l'image rame ; *Réglages → Afficher les images par seconde* montre ce que donne le téléphone.
+L'écran reste allumé pendant une partie et le son se coupe quand on quitte l'application. La musique des menus, composée pour le jeu, démarre au premier toucher et se tait pendant les matchs. La qualité d'image se règle seule et baisse si l'image rame ; *Réglages → Afficher les images par seconde* montre ce que donne le téléphone.
 
 ## Lancer
 
@@ -124,14 +141,19 @@ Dans une application Blazor, copier `index.html`, `style.css` et les fichiers `.
 | Fichier | Rôle |
 | --- | --- |
 | `physics.js` | Arène, ballon, voitures, collisions, prédiction de trajectoire (pas fixe de 120 Hz, sans dépendance au rendu) |
+| `modes.js` | Règles des modes Pouvoirs, Alvéoles et Chercheur, sans dépendance au rendu |
 | `bots.js` | Adversaires et coéquipiers ; la table `LEVELS` règle la difficulté |
 | `cars.js` | Les six voitures : carrosserie, peinture, jantes, animation |
 | `world.js` | Stade, ciel, montagnes, public, pelouse, éclairage |
 | `fx.js` | Particules, traînées, explosions, post-traitement |
+| `modefx.js` | Décors et effets des modes Pouvoirs, Alvéoles et Chercheur |
+| `garage.js` | Traînées, accessoires, explosions de but, niveaux et déblocages |
 | `input.js` | Tactile, clavier, manette et sons |
+| `music.js` | La musique des menus : partition et synthèse |
 | `camera.js` | Caméra de jeu, de ralenti et de menu |
 | `net.js` | Jeu en ligne : salon, invitation, synchronisation. Augmenter `NET_V` quand les messages ou la physique changent |
 | `ranked.js` | Mode classé : rangs, niveau des bots, recherche d'adversaires |
+| `cup.js` | La Coupe de la Ruche : équipes, tableau, résultats |
 | `game.js` | Match, entraînements, ralentis, menus, boucle principale |
 | `tuto.js` | Le tutoriel « Apprendre à jouer » : ses étapes, ses consignes et leurs réussites |
 | `manifest.webmanifest`, `icon-*.png` | Installation sur l'écran d'accueil du téléphone, en plein écran |
@@ -143,5 +165,5 @@ Les réglages de conduite sont dans `TUNE`, les gabarits dans `CHASSIS` (`physic
 ## Crédits
 
 - Ballon : d'après « [Perfect Football / Soccer ball](https://sketchfab.com/3d-models/perfect-football-soccer-ball-b6e6a061f91c477db1a6acb6c0637dd6) » de [anDDDres](https://sketchfab.com/anDDDres), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr), recentré et compressé.
-- Tout le reste (voitures, stade, buts, chalets, pelouse, sons) est construit par le code.
+- Tout le reste (voitures, stade, buts, chalets, pelouse, sons et musique) est construit par le code.
 - Moteur : [three.js](https://threejs.org) r128, licence MIT. Polices : Barlow et Barlow Condensed, licence OFL.
