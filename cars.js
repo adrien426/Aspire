@@ -403,7 +403,7 @@ const LAMPS = { led: [new THREE.Color(5, 5.2, 5.6), 0, 1], tail: [new THREE.Colo
 const caliperGeo = r => { const s = new THREE.Shape(); s.absarc(0, 0, r * 0.54, -0.42, 0.42, false); s.absarc(0, 0, r * 0.36, 0.42, -0.42, true); const g = new THREE.ExtrudeGeometry(s, { depth: 0.09, bevelEnabled: false, curveSegments: 6 }); g.translate(0, 0, -0.03); g.rotateY(Math.PI / 2); return g; };
 const BODY_CACHE = {}, WHEEL_CACHE = {}, HULLS = {};
 function carMesh(type, team, look = {}) {
-  const { livery = 'uni', accent = 'ivoire', rim = 'cinq', finish = 'vernis', big = false } = look;
+  const { livery = 'uni', accent = 'ivoire', rim = 'cinq', finish = 'vernis', big = false, trail = 'flamme', topper = 'aucun' } = look;
   const M = { ...sharedMats() }, B = BODY_CACHE[type] || (BODY_CACHE[type] = buildBody(type)), c = B.shape, G = new THREE.Group(), body = new THREE.Group(), acc = lin(ACCENTS[accent].c);
   const f = { vernis: [0.0, 0.42, 1, 0.04], metal: [0.72, 0.36, 1, 0.05], mat: [0.25, 0.55, 0.12, 0.5] }[finish];
   M.paint = new THREE.MeshPhysicalMaterial({ map: paintTex(c, team, livery, accent, big), metalness: f[0], roughness: f[1], clearcoat: f[2], clearcoatRoughness: f[3], envMapIntensity: 1.15 });
@@ -432,11 +432,12 @@ function carMesh(type, team, look = {}) {
   // flammes
   const jets = []; const F = { cetoine: [[0.13, 0.36, 0.1], [-0.13, 0.36, 0.1]], carabe: [[0, 0.46, 0.15], [0.33, 0.44, 0.08], [-0.33, 0.44, 0.08]], frelon: [[0, 0.4, 0.17]], mante: [[0.4, 0.33, 0.12], [-0.4, 0.33, 0.12]], lucane: [[0.3, 0.46, 0.12], [-0.3, 0.46, 0.12]], dytique: [[0.36, 0.38, 0.11], [-0.36, 0.38, 0.11]] }[type];
   for (const [x, y, r] of F) {
-    const j = { r, x, o: new THREE.Mesh(FLAME.geo(), FLAME.outer()), c: new THREE.Mesh(FLAME.geo(), FLAME.core()), h: new THREE.Sprite(FLAME.halo()) };
+    const fire = FLAME.of(trail), j = { r, x, o: new THREE.Mesh(FLAME.geo(), fire.o), c: new THREE.Mesh(FLAME.geo(), fire.c), h: new THREE.Sprite(fire.h) };
     for (const [m, w] of [[j.o, 1.25], [j.c, 0.62]]) { m.position.set(x, y, -c.H - 0.12); m.scale.set(r * w, r * w, r * 12); }
     j.h.position.set(x, y, -c.H - 0.2); body.add(j.o, j.c, j.h); j.o.visible = j.c.visible = j.h.visible = false; jets.push(j);
   }
-  root.userData = { wheels, flaps, jets, body, glow: M.glow, open: 0, roll: 0, pitch: 0, lean: 0, vf: 0, lift: 0, sy: 0, sv: 0, vn: 0, air: false, own: [M.paint, M.glow], tex: M.paint.map };
+  const top = buildTopper(topper, team, type, c, hull); if (top) body.add(top);
+  root.userData = { wheels, flaps, jets, body, top, trail, glow: M.glow, open: 0, roll: 0, pitch: 0, lean: 0, vf: 0, lift: 0, sy: 0, sv: 0, vn: 0, air: false, own: [M.paint, M.glow], tex: M.paint.map };
   return root;
 }
 // flammes de nitro : panache ambre, cœur blanc bleuté à « diamants de choc » et halo à la tuyère
@@ -452,6 +453,19 @@ const FLAME = {
   },
   outer() { return this.o || (this.o = this.make('vec3 c=mix(vec3(2.6,1.7,.6),vec3(2.5,.75,.05),smoothstep(0.,.3,k));c=mix(c,vec3(1.1,.1,.02),smoothstep(.35,1.,k));float a=pow(1.-k,1.7)*(.12+.88*f*f)*(.74+.26*sin(k*27.-t*64.));gl_FragColor=vec4(c*a,1.);')); },
   core() { return this.c || (this.c = this.make('vec3 c=mix(vec3(1.1,2.1,4.2),vec3(3.4,3.,2.),smoothstep(.03,.4,k));c=mix(c,vec3(2.8,1.2,.2),smoothstep(.5,1.,k));float d=pow(abs(sin(k*16.-.7+sin(t*50.)*.22)),12.)*(1.-k);float a=pow(1.-k,.9)*(.35+.65*f);gl_FragColor=vec4(c*a+vec3(1.6,1.8,2.4)*d*f,1.);')); },
+  // les flammes d'une traînée : mêmes formes, autres teintes (le prisme fait tourner les couleurs)
+  sets: {},
+  of(id) {
+    const L = TRAIL_LOOK[id];
+    if (!L || !L.outer && !L.rainbow) return { o: this.outer(), c: this.core(), h: this.halo() };
+    if (this.sets[id]) return this.sets[id];
+    const v = a => `vec3(${a.map(n => n.toFixed(3)).join()})`, hue = 'vec3 c=1.9*(.5+.5*cos(6.2832*(k*.9-t*1.2+vec3(0.,.33,.67))));';
+    const three = ([a, b, d], e0, e1) => L.rainbow ? hue : `vec3 c=mix(${v(a)},${v(b)},smoothstep(${e0},${e1},k));c=mix(c,${v(d)},smoothstep(.45,1.,k));`;
+    const o = this.make(three(L.outer || [], '0.', '.3') + 'float a=pow(1.-k,1.7)*(.12+.88*f*f)*(.74+.26*sin(k*27.-t*64.));gl_FragColor=vec4(c*a,1.);');
+    const c = this.make(three(L.core || [], '.03', '.4') + 'float d=pow(abs(sin(k*16.-.7+sin(t*50.)*.22)),12.)*(1.-k);float a=pow(1.-k,.9)*(.35+.65*f);gl_FragColor=vec4(c*a+vec3(1.6,1.8,2.4)*d*f,1.);');
+    const h = new THREE.SpriteMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.22, `rgba(${L.halo},.62)`); r.addColorStop(0.6, `rgba(${L.halo},.14)`); r.addColorStop(1, `rgba(${L.halo},0)`); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }) });
+    return this.sets[id] = { o, c, h };
+  },
   halo() {
     return this.s || (this.s = new THREE.SpriteMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, map: canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,244,225,1)'); r.addColorStop(0.22, 'rgba(255,170,60,.62)'); r.addColorStop(0.6, 'rgba(255,90,10,.14)'); r.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }) }));
   }
@@ -478,5 +492,6 @@ function animCar(g, s, dt, t) {
     j.o.scale.z = j.r * (17 + Math.sin(t * 60 + j.x * 9) * 2 + fast); j.c.scale.z = j.r * (6.4 + Math.sin(t * 83 + j.x * 5) * 0.8 + fast * 0.3);
     j.h.scale.setScalar(j.r * (6.2 + Math.sin(t * 47 + j.x * 3) * 0.7) * (1 + u.kick * 0.9));
   }
-  const h = s.boost ? 3 : 0.5; u.glow.color.setRGB(1.9 * h, 0.85 * h, 0.2 * h);
+  const h = s.boost ? 3 : 0.5, L = TRAIL_LOOK[u.trail] || TRAIL_LOOK.flamme; if (L.rainbow) { const c = hueColor(t * 0.8, 1.7); u.glow.color.setRGB(c.r * h, c.g * h, c.b * h); } else u.glow.color.setRGB(L.glow[0] * h, L.glow[1] * h, L.glow[2] * h);
+  if (u.top) animTopper(u.top, s, dt, t);
 }
