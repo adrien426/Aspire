@@ -41,13 +41,18 @@ class Parts {
 }
 
 // Rubans lumineux laissés par les roues à pleine vitesse et par le ballon frappé fort.
+// Ceux de `face` se tournent vers la caméra et s'effacent quand on les regarde dans leur axe, où ils s'ouvriraient en éventail.
+// Près de la caméra ils s'effacent (d'autant plus tôt qu'ils sont larges) pour ne pas couvrir l'écran.
 class Ribbons {
   constructor(scene, n = 14, k = 26) {
-    this.n = n; this.k = k; this.pts = Array.from({ length: n }, () => Array.from({ length: k }, () => ({ p: new V3(0, -9, 0), s: new V3(), a: 0 })));
-    const g = this.g = new THREE.BufferGeometry(), I = []; this.pos = new THREE.BufferAttribute(new Float32Array(n * k * 6), 3).setUsage(DYN); this.al = new THREE.BufferAttribute(new Float32Array(n * k * 2 * 4), 4).setUsage(DYN); g.setAttribute('position', this.pos); g.setAttribute('col', this.al);
+    this.n = n; this.k = k; this.face = new Set(); this.pts = Array.from({ length: n }, () => Array.from({ length: k }, () => ({ p: new V3(0, -9, 0), s: new V3(), a: 0 })));
+    const g = this.g = new THREE.BufferGeometry(), I = [], A = (name, s) => { const a = new THREE.BufferAttribute(new Float32Array(n * k * 2 * s), s).setUsage(DYN); g.setAttribute(name, a); return a; };
+    this.pos = A('position', 3); this.al = A('col', 4); this.tg = A('tg', 3); this.hw = A('hw', 2);
     for (let r = 0; r < n; r++) for (let i = 0; i < k - 1; i++) { const a = (r * k + i) * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(I);
     this.col = Array.from({ length: n }, () => new THREE.Color(1, 1, 1));
-    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'attribute vec4 col;varying vec4 c;void main(){c=col;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec4 c;void main(){gl_FragColor=vec4(c.rgb*c.a,1.);}' })); this.m.frustumCulled = false; this.m.renderOrder = 7; scene.add(this.m);
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      vertexShader: 'attribute vec4 col;attribute vec3 tg;attribute vec2 hw;varying vec4 c;void main(){c=col;vec4 v=modelViewMatrix*vec4(position,1.);if(hw.x!=0.){vec3 t=mat3(modelViewMatrix)*tg,d=cross(t,v.xyz);float l=length(d),n=length(t)*length(v.xyz);if(l>1e-5){v.xyz+=d/l*hw.x;c.a*=1.-smoothstep(.82,.99,sqrt(max(0.,1.-l*l/(n*n))));}}c.a*=smoothstep(hw.y*3.,hw.y*12.,-v.z);gl_Position=projectionMatrix*v;}',
+      fragmentShader: 'varying vec4 c;void main(){gl_FragColor=vec4(c.rgb*c.a,1.);}' })); this.m.frustumCulled = false; this.m.renderOrder = 7; scene.add(this.m);
   }
   add(r, p, side, w, on, dt) {
     const L = this.pts[r], h = L[0], f = Math.exp(-3.2 * dt); for (const q of L) q.a *= f;
@@ -55,9 +60,19 @@ class Ribbons {
     L[0].p.copy(p); L[0].s.copy(side).multiplyScalar(w); L[0].a = on; if (L[1].p.distanceToSquared(p) > 60) for (let i = 1; i < L.length; i++) { L[i].p.copy(p); L[i].a = 0; }
   }
   flush() {
-    const P = this.pos.array, A = this.al.array; let o = 0, q = 0;
-    for (let r = 0; r < this.n; r++) { const L = this.pts[r], c = this.col[r]; for (let i = 0; i < this.k; i++) { const e = L[i], t = 1 - i / (this.k - 1), a = e.a * t; for (const s of [1, -1]) { P[o++] = e.p.x + e.s.x * s; P[o++] = e.p.y + e.s.y * s; P[o++] = e.p.z + e.s.z * s; A[q++] = c.r; A[q++] = c.g; A[q++] = c.b; A[q++] = a; } } }
-    this.pos.needsUpdate = this.al.needsUpdate = true;
+    const P = this.pos.array, A = this.al.array, T = this.tg.array, H = this.hw.array; let v = 0;
+    for (let r = 0; r < this.n; r++) {
+      const L = this.pts[r], c = this.col[r], face = this.face.has(r);
+      for (let i = 0; i < this.k; i++) {
+        const e = L[i], a = e.a * (1 - i / (this.k - 1)), w = e.s.length(), from = L[i ? i : 1].p, to = L[i ? i - 1 : 0].p;
+        for (const side of [1, -1]) {
+          const o = face ? 0 : side; P[v * 3] = e.p.x + e.s.x * o; P[v * 3 + 1] = e.p.y + e.s.y * o; P[v * 3 + 2] = e.p.z + e.s.z * o;
+          A[v * 4] = c.r; A[v * 4 + 1] = c.g; A[v * 4 + 2] = c.b; A[v * 4 + 3] = a;
+          T[v * 3] = to.x - from.x; T[v * 3 + 1] = to.y - from.y; T[v * 3 + 2] = to.z - from.z; H[v * 2] = face ? w * side : 0; H[v * 2 + 1] = w; v++;
+        }
+      }
+    }
+    this.pos.needsUpdate = this.al.needsUpdate = this.tg.needsUpdate = this.hw.needsUpdate = true;
   }
   clear() { for (const L of this.pts) for (const e of L) { e.a = 0; e.p.set(0, -9, 0); } }
 }

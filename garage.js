@@ -95,7 +95,8 @@ function topMats() {
   };
 }
 // le point le plus haut du toit de chaque voiture, et l'arrière de son habitacle, lus sur la carrosserie elle-même
-const ROOFS = {};
+// position du toit par voiture ; la Capricorne la donne : son becquet, plus haut que le toit, tromperait la mesure
+const ROOFS = { capricorne: { top: [0, 1.52, -0.55], back: [0, 1.595, -1.52] } };
 function roofOf(type, shape, hull) {
   if (ROOFS[type]) return ROOFS[type];
   const k = shape.cab, top = [0, 0, (k.z0 + k.z1) / 2], back = [0, 0, k.z0 + 0.16];

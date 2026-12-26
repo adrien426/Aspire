@@ -12,7 +12,7 @@ const CUP_TEAMS = {
   scarabees: { name: 'Scarabées d’or', short: 'SCARABÉES', mmr: 1100, players: ['Khépri', 'Aurum', 'Zénith'], look: { accent: 'ivoire', livery: 'course', topper: 'couronne', trail: 'prisme', boom: 'artifice' } }
 };
 const CUP_ROUNDS = ['Quart de finale', 'Demi-finale', 'Finale'], CUP_PRIZE = [150, 250, 600];
-const CUP_LEVELS = { facile: { name: 'Facile', mmr: -280 }, normal: { name: 'Normal', mmr: 0 }, expert: { name: 'Expert', mmr: 320 } };
+const CUP_LEVELS = { facile: { name: 'Facile', mmr: -280 }, normal: { name: 'Normal', mmr: 0 }, expert: { name: 'Expert', mmr: 320 }, champion: { name: 'Champion', mmr: 640 } };
 const cupName = id => id === 'moi' ? 'Toi' : CUP_TEAMS[id].name;
 
 // le tableau en cours ou terminé, s'il est lisible
@@ -97,7 +97,7 @@ function cupAction(what) {
   } else if (what === 'play') {
     const c = cupLoad(); if (!c) return drawCup();
     // les bots de la coupe suivent le niveau de leur équipe, décalé par le niveau choisi
-    return launch({ cup: true, bots: botLevel(clamp(CUP_TEAMS[cupOpponent(c)].mmr + CUP_LEVELS[c.level].mmr, 150, 1300)) });
+    return launch({ cup: true, bots: botLevel(clamp(CUP_TEAMS[cupOpponent(c)].mmr + CUP_LEVELS[c.level].mmr, 150, c.level === 'champion' ? 1700 : 1250)) });
   }
   drawCup();
 }

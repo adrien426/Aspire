@@ -170,7 +170,8 @@ const CHASSIS = {
   frelon: chassis('Frelon', 'Monoplace à bulle, longue, fine et basse. Redoutable en duel.', [1.98, 0.92, 3.66], [131.49, 80.52, 30.3, 12.5, 11.75]),
   mante: chassis('Mante', 'Grand break de sport. Toit long, parfait pour dribbler.', [1.98, 0.98, 3.86], [127.02, 82.19, 34.16, 13.88, 20.75]),
   lucane: chassis('Lucane', 'Pick-up de raid, le plus haut. Solide au but et dans les airs.', [2.1, 1.1, 3.56], [120.72, 76.71, 41.66, 11.37, 21.5]),
-  dytique: chassis('Dytique', 'Prototype ultra plat et large. Frappes tendues, dribble exigeant.', [2.14, 0.86, 3.9], [128.82, 84.67, 29.39, 9.01, 12.09])
+  dytique: chassis('Dytique', 'Prototype ultra plat et large. Frappes tendues, dribble exigeant.', [2.14, 0.86, 3.9], [128.82, 84.67, 29.39, 9.01, 12.09]),
+  capricorne: chassis('Capricorne', 'Compacte de rallye au toit carré. Même gabarit que la Cétoine.', [2.12, 1.12, 3.42], [118.01, 84.2, 36.16, 13.88, 20.75])
 };
 const REST = U(17); // hauteur du centre de gravité, roues au sol
 const noInput = () => ({ thr: 0, sx: 0, sy: 0, roll: 0, jump: false, boost: false, slide: false, use: false });

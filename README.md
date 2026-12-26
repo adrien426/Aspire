@@ -41,6 +41,14 @@ Les formats vont du 1 contre 1 au 4 contre 4. Les terrains du basket, du hockey,
 
 La ligne **Variante** change les règles des jeux à ballon : Ballon de plage, Boulets de canon, Clair de lune, Démons de vitesse, Balle folle, Ballon fantôme ou Avec pouvoirs.
 
+## Sept voitures
+
+**Cétoine**, **Carabe**, **Frelon**, **Mante**, **Lucane**, **Dytique** et **Capricorne**, une compacte de rallye au toit carré. Elles ont les mêmes performances ; seule la boîte de collision change, sauf entre la Cétoine et la Capricorne qui partagent le même gabarit. Chacune a son bruit de moteur.
+
+## Quatre niveaux de bots
+
+**Facile**, **Normal**, **Expert** et **Champion**. Le Champion arrive plus tôt sur le ballon, tourne sans s'écarter, renonce moins vite, frappe plus droit, soutient de plus loin et ramasse des fleurs au retour. Chacun de ces réglages a été retenu après des duels en série contre l'Expert : le Champion y marque environ trois quarts des buts en 2 contre 2. En 1 contre 1 il en marque moins (les deux tiers), et au Chercheur il n'apporte rien, le ballon filant tout seul.
+
 ## Cinq stades
 
 La ligne **Stade** choisit le décor, ou « Au hasard » : **La Ruche** (montagnes, lac et chalets), **Pic Givré** (neige qui tombe, sapins blancs), **Marais aux lucioles** (la nuit et la brume), **Les Dunes** (sable, cactus et vent) et **Soir d’orage** (pluie battante, flaques qui se rident, pelouse luisante, éclairs puis tonnerre). Les dimensions et la physique sont les mêmes partout. En ligne, l'hôte choisit pour tout le salon ; en classé, le stade est tiré au hasard.
@@ -98,7 +106,7 @@ Depuis l'accueil, **Classé** : sept files (Duel 1 contre 1, Double 2 contre 2, 
 
 - Les dix premiers matchs d'une file sont des placements : le rang y bouge vite. Ensuite, promotions et rétrogradations.
 - Matchs de 5 minutes aux règles standard, prolongation au but en or.
-- Le jeu cherche d'abord de vrais joueurs (case « Chercher de vrais joueurs »). Il n'y a pas de serveur : quelques files au nom connu sont ouvertes sur le service de PeerJS ; le premier arrivé attend, les suivants le rejoignent, les équipes sont équilibrées et les places libres tenues par des bots. Si personne ne vient au bout de 25 secondes, le match se joue contre des bots du niveau du joueur (ils s'arrêtent au niveau expert).
+- Le jeu cherche d'abord de vrais joueurs (case « Chercher de vrais joueurs »). Il n'y a pas de serveur : quelques files au nom connu sont ouvertes sur le service de PeerJS ; le premier arrivé attend, les suivants le rejoignent, les équipes sont équilibrées et les places libres tenues par des bots. Si personne ne vient au bout de 25 secondes, le match se joue contre des bots du niveau du joueur (au sommet du classement ils atteignent le niveau Champion).
 - Quitter un match classé, ou fermer le jeu en plein match, compte comme une défaite. Si l'adversaire qui héberge le match s'en va, on gagne ; une coupure de réseau n'est comptée pour personne.
 
 Limites : le rang est gardé sur chaque appareil, il n'y a pas de classement mondial et il n'est pas infalsifiable (il faudrait un serveur à nous). Avec un vrai joueur, la connexion est directe : chacun peut voir l'adresse IP de l'autre.
@@ -172,6 +180,8 @@ Au doigt, les commandes sont placées comme sur une vraie manette : L2 et R2 aux
 
 ## Sur téléphone
 
+Les menus sont faits pour un téléphone, droit ou couché : sur un écran couché et peu haut, les réglages du match sont sur deux colonnes, et le titre et le bouton Retour des écrans longs restent en haut pendant que le contenu défile.
+
 Ouvrir le lien, puis dans le menu du navigateur « Ajouter à l'écran d'accueil » : le jeu se lance ensuite en plein écran, sans barre d'adresse (sur iPhone, c'est la seule façon d'avoir le plein écran). La connexion reste nécessaire.
 
 L'écran reste allumé pendant une partie et le son se coupe quand on quitte l'application. En match, tous les bruitages sont synthétisés par le code : écho du stade, foule qui gronde, chante puis explose au but, pneus qui raclent en glisse (et crissent sur le parquet), un moteur différent pour chaque voiture, celui de la voiture la plus proche entendu au passage, nitro d'un rival entendu de son côté, poteau qui sonne, filet qui claque, pluie et tonnerre. La musique des menus, composée pour le jeu, démarre au premier toucher et se tait pendant les matchs. La qualité d'image se règle seule et baisse si l'image rame ; *Réglages → Afficher les images par seconde* montre ce que donne le téléphone.
@@ -194,7 +204,7 @@ Dans une application Blazor, copier `index.html`, `style.css` et les fichiers `.
 | `modes.js` | Règles des modes Pouvoirs, Alvéoles, Chercheur et Aiguillon, sans dépendance au rendu |
 | `eject.js` | Règles du mode Éjection : plateforme, charge, manches |
 | `bots.js` | Adversaires et coéquipiers ; la table `LEVELS` règle la difficulté |
-| `cars.js` | Les six voitures : carrosserie, peinture, jantes, animation |
+| `cars.js` | Les sept voitures : carrosserie, peinture, jantes, animation |
 | `world.js` | Les cinq stades : ciel, météo, orage, montagnes, public, pelouse, filets, éclairage |
 | `ambiance.js` | Drapeaux, photographes, caméra sur câbles, confettis et feu d’artifice |
 | `fx.js` | Particules, traînées, explosions, post-traitement |

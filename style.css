@@ -234,11 +234,24 @@ body.paused #big,body.paused #feed,body.paused #chat{display:none}
 @media(orientation:portrait) and (max-width:700px){#train .panel>[data-back],#stats .panel>[data-back]{position:sticky;bottom:0;z-index:2;box-shadow:0 0 0 7px rgb(12 19 29/.95)}}
 @media(max-height:460px) and (orientation:landscape){
   .foot{margin-top:6px}.foot .go{min-height:44px;font-size:22px}
-  #settings .panel>[data-back],#help .panel>[data-back],#garage .panel>[data-back]{display:block;width:auto;min-height:40px;margin:6px 0 0 auto}
+  /* Réglages, Garage, Commandes : le titre et Retour restent en haut, seul le contenu défile (rien n'est caché sous le bouton) */
+  #settings .panel,#garage .panel,#help .panel{display:flex;flex-direction:column;overflow:hidden;scroll-padding-bottom:0}
+  #settings h2,#garage h2,#help h2{flex:none;min-height:36px}
+  #settingsBody,#garageOpts,#helpScroll{flex:0 1 auto;min-height:0;overflow-y:auto;margin-right:-10px;padding-right:10px}
+  #settings .panel>[data-back],#help .panel>[data-back],#garage .panel>[data-back]{position:absolute;top:6px;right:14px;bottom:auto;width:auto;min-height:40px;margin:0;box-shadow:none}
   #pause .foot .go{min-height:40px}#pause .row button{min-height:40px}
   #pause h2{float:left;margin:0 12px 0 0;font-size:24px;line-height:28px}.pscore{font-size:19px;margin:0 0 2px!important}#pause table{clear:both}th,td{padding:2px 4px;font-size:13.5px}
   /* huit joueurs : tout le monde doit rester visible */
   table.many th,table.many td{padding:0 4px;font-size:13px;line-height:19px}#end h2{font-size:28px;margin-bottom:4px}#end .panel p{margin:2px 0 6px;font-size:14px}
+}
+/* écran du match sur téléphone couché : le jeu et la variante à gauche, le reste à droite */
+@media(max-height:460px) and (orientation:landscape) and (min-width:640px){
+  #match .panel{width:min(800px,96vw);padding:10px 16px}
+  #setup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+  #setup .mcol:first-child fieldset{display:block;margin-bottom:4px}#setup .mcol:first-child legend{float:none}
+  #setup .mcol:first-child .seg.grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #setup .seg span{min-height:34px;font-size:13px}
+  #setup .note{font-size:12.5px;line-height:1.25}
 }
 /* coupe : trois colonnes, quarts, demies, finale */
 .bracket{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;margin:2px 0 8px}

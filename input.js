@@ -166,7 +166,8 @@ const ENGINES = {
   frelon: { k: 1.2, o2: 0.5, o3: 2.004, lp: 260, beat: 0.25, thump: 0.6, wave: 'sawtooth' },
   mante: { k: 1.03, o2: 0.5015, o3: 1.335, lp: -40, beat: 0.25, thump: 0.9, wave: 'sawtooth' },
   lucane: { k: 0.7, o2: 0.497, o3: 1.49, lp: -60, beat: 0.5, thump: 1.7, wave: 'square' },
-  dytique: { k: 1.1, o2: 0.503, o3: 1.502, lp: 90, beat: 0.167, thump: 1.3, wave: 'sawtooth' }
+  dytique: { k: 1.1, o2: 0.503, o3: 1.502, lp: 90, beat: 0.167, thump: 1.3, wave: 'sawtooth' },
+  capricorne: { k: 0.95, o2: 0.4985, o3: 1.752, lp: 30, beat: 0.2, thump: 1.2, wave: 'sawtooth' }
 };
 const SND = {
   ctx: null, on: true,

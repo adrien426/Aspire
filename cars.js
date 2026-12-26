@@ -134,6 +134,14 @@ const SPECS = {
     yt: [[-1, 0.72], [-0.6, 0.86], [-0.2, 0.65], [0.15, 0.59], [0.6, 0.83], [0.85, 0.64], [1, 0.36]],
     cab: { z0: -1.2, z1: 0.9, yr: [[-1.2, 0.68], [-0.7, 0.9], [-0.25, 1.0], [0.08, 0.98], [0.42, 0.85], [0.9, 0.49]], bw: [[-1.2, 0.34], [-0.6, 0.57], [0.0, 0.61], [0.9, 0.4]], tw: 0.38, crown: 0.08, h: 0.36, zW: 9, zB: -0.55, zC: -0.55, zP: -0.15, zQ: 9, bow: 0.16, bubble: true, solidRear: true },
     door: [-0.35, 0.45], hood: 0.55
+  },
+  capricorne: {
+    L: 3.42, zf: 1.06, zr: -1.06, wr: 0.45, sill: 0.24, tuck: 0.04, flare: 0.08, rs: 0.1, dish: 0.4, rn: 0.16, rr: 0.09, bowF: 0.08, bowR: 0.02,
+    hw: [[-1, 0.93], [-0.62, 0.98], [-0.1, 0.94], [0.3, 0.94], [0.62, 0.98], [1, 0.9]],
+    yd: [[-1, 0.96], [-0.5, 0.97], [0.1, 0.96], [0.5, 0.92], [0.85, 0.87], [1, 0.79]],
+    yt: [[-1, 0.98], [-0.62, 1.02], [-0.2, 0.95], [0.2, 0.94], [0.6, 1.01], [0.85, 0.93], [1, 0.83]],
+    cab: { z0: -1.68, z1: 0.76, yr: [[-1.68, 1.02], [-1.63, 1.3], [-1.52, 1.45], [-1.2, 1.49], [-0.5, 1.5], [-0.05, 1.48], [0.16, 1.41], [0.76, 0.94]], bw: [[-1.68, 0.83], [-1.0, 0.86], [0.2, 0.86], [0.76, 0.76]], tw: 0.71, crown: 0.035, h: 0.5, zW: 0.14, zB: -1.5, zC: -1.24, zP: -0.46, zQ: 0.18, bow: 0.06 },
+    door: [-0.44, 0.34], hood: 0.62
   }
 };
 
@@ -333,6 +341,25 @@ const DETAILS = {
     K.sym(m => { K.box('paint', m * 1.045, 0.88, -H + 0.16, 0.018, 0.2, 0.4); K.box('dark', m * 0.55, 0.82, -H + 0.2, 0.025, 0.24, 0.12, 0.15); });
     K.sym(m => nozzle(m * 0.36, 0.38, 0.105, 0.2));
     mirrorPod(0.5, 0.84, 0.78);
+  },
+  capricorne({ K, H, c, patch, fp, blade, wing, nozzle, mirrorPod }) {
+    // calandre rectangulaire et phares carrés aux angles
+    fp('dark', 0, 0.6, 0.48, 0.72, { round: 0.03 }); fp('mesh', 0, 0.55, 0.5, 0.7, { off: 0.018, ru: 6, rv: 1.6 });
+    fp('tailglass', 0.64, 0.86, 0.54, 0.74, { round: 0.03 }); fp('led', 0.67, 0.83, 0.625, 0.655, { off: 0.018, nv: 1 });
+    // rampe de quatre projecteurs de rallye, à six pans, devant le capot
+    for (const x of [-0.42, -0.14, 0.14, 0.42]) { const p = c.front(x, 0.82, 0.06); K.geo('dark', new THREE.CylinderGeometry(0.105, 0.09, 0.09, 6), p[0], p[1], p[2], Math.PI / 2); K.geo('led', new THREE.CircleGeometry(0.07, 6), p[0], p[1], p[2] + 0.05); }
+    K.box('dark', 0, 0.71, H - 0.04, 0.96, 0.025, 0.09);
+    blade('carbon', 0.82, 0.27, 0.24, 0.035, 0.07);
+    // prise d'air de capot, jonc de flanc et trappe
+    patch('dark', 0.86, 1.22, 0.14, 0.3, { slant: -0.04, off: 0.012, round: 0.03 }); patch('accent', -0.86, 0.52, 0.665, 0.692, { off: 0.02, nu: 24, nv: 1 }); patch('metal', -0.98, -0.82, 0.57, 0.63, { off: 0.016, nu: 4, nv: 2, round: 0.06 });
+    // hayon droit : feux verticaux, poignée, pare-chocs et double sortie
+    K.sym(m => { K.box('dark', m * 0.73, 0.76, -H + 0.005, 0.16, 0.32, 0.03); K.box('tail', m * 0.73, 0.76, -H - 0.012, 0.09, 0.25, 0.02); });
+    K.box('metal', 0, 0.72, -H - 0.015, 0.34, 0.03, 0.02); fp('dark', 0, 0.86, 0.3, 0.52, { back: 1, round: 0.04 }); blade('carbon', 0.72, 0.27, 0.18, 0.035, 0.05, true);
+    K.sym(m => nozzle(m * 0.45, 0.4, 0.1, 0.2));
+    // becquet de toit, barres et bavettes
+    wing('paint', 0.78, 1.56, -1.5, 0.3, 0.03, -0.14); K.sym(m => { K.box('dark', m * 0.66, 1.52, -1.46, 0.03, 0.09, 0.2); K.tube('metal', [0.06, -0.4, -0.9, -1.3].map(z => { const p = c.roof(z, m * 0.4); return [p[0], p[1] + 0.035, p[2]]; }), 0.016, 6, 14); });
+    mirrorPod(0.48, 1.04, 0.92);
+    K.sym(m => K.box('rubber', m * 0.86, 0.3, c.zr - c.Ra - 0.03, 0.24, 0.3, 0.02, 0.12));
   }
 };
 
@@ -421,7 +448,8 @@ function trimHulls(keep = 14) {
 const LIGHT = { night: false, geo: {}, tex: {} };
 const LAMP_AT = { // r : demi-écart et hauteur des feux arrière ; f : position (z) et tour de section (s) des phares sur la coque, ou front : sur la face avant
   cetoine: { r: [0.46, 0.69], f: [1.33, 0.55] }, carabe: { r: [0.85, 0.69], f: [1.69, 0.545] }, frelon: { r: [0.62, 0.6], f: [1.45, 0.565] },
-  mante: { r: [0.6, 0.71], f: [1.775, 0.65] }, lucane: { r: [0.85, 0.83], front: [0.66, 0.6] }, dytique: { r: [0.66, 0.57], f: [1.48, 0.515] }
+  mante: { r: [0.6, 0.71], f: [1.775, 0.65] }, lucane: { r: [0.85, 0.83], front: [0.66, 0.6] }, dytique: { r: [0.66, 0.57], f: [1.48, 0.515] },
+  capricorne: { r: [0.73, 0.76], front: [0.76, 0.64] }
 };
 const lampTex = () => LIGHT.tex.dot || (LIGHT.tex.dot = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }));
 // le faisceau au sol : plus fort devant le pare-chocs, fondu sur les côtés et au loin
@@ -491,7 +519,7 @@ function carMesh(type, team, look = {}) {
   // la carrosserie dessinée est mise à l'échelle de son gabarit de collision, les roues sous le centre de gravité
   G.add(body); const box = CHASSIS[type], sz = box.l / box.vis[2]; const root = new THREE.Group(); G.scale.set(box.w / box.vis[0] * 0.95, sz, sz); G.position.set(0, -REST, box.ox); root.add(G);
   // flammes
-  const jets = []; const F = { cetoine: [[0.13, 0.36, 0.1], [-0.13, 0.36, 0.1]], carabe: [[0, 0.46, 0.15], [0.33, 0.44, 0.08], [-0.33, 0.44, 0.08]], frelon: [[0, 0.4, 0.17]], mante: [[0.4, 0.33, 0.12], [-0.4, 0.33, 0.12]], lucane: [[0.3, 0.46, 0.12], [-0.3, 0.46, 0.12]], dytique: [[0.36, 0.38, 0.11], [-0.36, 0.38, 0.11]] }[type];
+  const jets = []; const F = { cetoine: [[0.13, 0.36, 0.1], [-0.13, 0.36, 0.1]], carabe: [[0, 0.46, 0.15], [0.33, 0.44, 0.08], [-0.33, 0.44, 0.08]], frelon: [[0, 0.4, 0.17]], mante: [[0.4, 0.33, 0.12], [-0.4, 0.33, 0.12]], lucane: [[0.3, 0.46, 0.12], [-0.3, 0.46, 0.12]], dytique: [[0.36, 0.38, 0.11], [-0.36, 0.38, 0.11]], capricorne: [[0.45, 0.4, 0.11], [-0.45, 0.4, 0.11]] }[type];
   for (const [x, y, r] of F) {
     const fire = FLAME.of(trail), j = { r, x, o: new THREE.Mesh(FLAME.geo(), fire.o), c: new THREE.Mesh(FLAME.geo(), fire.c), h: new THREE.Sprite(fire.h) };
     for (const [m, w] of [[j.o, 1.25], [j.c, 0.62]]) { m.position.set(x, y, -c.H - 0.12); m.scale.set(r * w, r * w, r * 12); }

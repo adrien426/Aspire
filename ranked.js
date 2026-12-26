@@ -89,8 +89,8 @@ const history = () => { const L = store.get('hist', {}).list; return Array.isArr
 const remember = e => store.set('hist', { list: [{ at: Date.now(), ...e }, ...history()].slice(0, 30) });
 
 // ---------- bots ----------
-// réglages des bots pour un niveau donné, entre « facile », « normal » et « expert »
-const BOT_STEPS = [[150, { speed: 0.5, err: 50, lag: 0.4, boost: 0.03, jump: 0.02, skill: 0.05, plan: 0, doze: 0.6 }], [400, LEVELS.facile], [800, LEVELS.normal], [1250, LEVELS.expert]];
+// réglages des bots pour un niveau donné, entre « facile », « normal », « expert » et « champion »
+const BOT_STEPS = [[150, { speed: 0.5, err: 50, lag: 0.4, boost: 0.03, jump: 0.02, skill: 0.05, plan: 0, doze: 0.6, bold: 0 }], [400, LEVELS.facile], [800, LEVELS.normal], [1250, LEVELS.expert], [1700, LEVELS.champion]];
 function botLevel(mmr) {
   let i = 0; while (i < BOT_STEPS.length - 2 && mmr > BOT_STEPS[i + 1][0]) i++;
   const [e0, a] = BOT_STEPS[i], [e1, b] = BOT_STEPS[i + 1], t = clamp((mmr - e0) / (e1 - e0), 0, 1), L = { aerial: mmr >= 1050 ? 1 : 0 };

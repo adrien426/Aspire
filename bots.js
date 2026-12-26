@@ -1,10 +1,13 @@
 'use strict';
 // Adversaires et coéquipiers : temps d'arrivée, frappe orientée, repli, rotation des rôles, vol.
 // speed : allure ; err : imprécision au but en mètres ; lag : temps de réaction ; skill : qualité de l'approche ; plan : sens du jeu ; doze : inattention.
+// bold : audace. Le Champion compte arriver plus tôt, tourne sans s'écarter, renonce moins vite, frappe plus droit, soutient
+// de plus loin et ramasse des fleurs au retour. Chaque valeur vient de duels en série contre l'Expert (bots contre bots).
 const LEVELS = {
-  facile: { name: 'Facile', elo: 400, speed: 0.6, err: 38, lag: 0.3, boost: 0.08, jump: 0.05, aerial: 0, skill: 0.1, plan: 0, doze: 0.45 },
-  normal: { name: 'Normal', elo: 800, speed: 0.8, err: 17, lag: 0.16, boost: 0.25, jump: 0.3, aerial: 0, skill: 0.45, plan: 0.3, doze: 0.16 },
-  expert: { name: 'Expert', elo: 1250, speed: 1, err: 2.5, lag: 0, boost: 1, jump: 1, aerial: 1, skill: 1, plan: 1, doze: 0 }
+  facile: { name: 'Facile', elo: 400, speed: 0.6, err: 38, lag: 0.3, boost: 0.08, jump: 0.05, aerial: 0, skill: 0.1, plan: 0, doze: 0.45, bold: 0 },
+  normal: { name: 'Normal', elo: 800, speed: 0.8, err: 17, lag: 0.16, boost: 0.25, jump: 0.3, aerial: 0, skill: 0.45, plan: 0.3, doze: 0.16, bold: 0 },
+  expert: { name: 'Expert', elo: 1250, speed: 1, err: 2.5, lag: 0, boost: 1, jump: 1, aerial: 1, skill: 1, plan: 1, doze: 0, bold: 0 },
+  champion: { name: 'Champion', elo: 1650, speed: 1, err: 2.5, lag: 0, boost: 1, jump: 1, aerial: 1, skill: 1, plan: 1, doze: 0, bold: 1 }
 };
 const _bg = new V3(), _bt = new V3(), _bh = new V3(), _bl = new V3(), _bm = new V3(), _bs = new V3();
 // basket : le tir en saut est essayé « à blanc » sur une copie ; le bot ne saute que s'il mène au panier
@@ -39,12 +42,12 @@ const CRUISE = U(1410); // vitesse de pointe sans boost
 const BEND_SPEED = [[0.028, 72], [0.035, 55], [0.044, 47], [0.075, 31], [0.127, 16], [0.22, 8]];
 
 // Temps pour atteindre un point : virage, accélération puis vitesse de pointe.
-function eta(car, q, ball, speed, fast) {
+function eta(car, q, ball, speed, fast, bold = 0) {
   const dx = q.x - car.p.x, dz = q.z - car.p.z, dist = Math.hypot(dx, dz) || 1e-3, d = Math.max(0, dist - ball.r - 2.3);
   const a = Math.acos(clamp((dx * car.f.x + dz * car.f.z) / dist, -1, 1)), v0 = Math.max(0, (car.v.x * dx + car.v.z * dz) / dist);
   const vm = Math.max(v0, (fast ? 66 : CRUISE) * speed), acc = fast ? 48 : 26, da = (vm * vm - v0 * v0) / (2 * acc);
   const run = d < da ? (Math.sqrt(v0 * v0 + 2 * acc * d) - v0) / acc : (vm - v0) / acc + (d - da) / vm;
-  return run + Math.max(0, a - 0.25) * 0.45 + (car.grounded ? 0 : 0.5);
+  return run * (1 - 0.28 * bold) + Math.max(0, a - 0.25) * (0.45 - 0.27 * bold) + (car.grounded ? 0 : 0.5);
 }
 // Direction du contact pour que le ballon, compte tenu de sa vitesse, parte vers (x, z).
 function strike(k, x, z, out) {
@@ -97,17 +100,18 @@ function botDrive(car, cars, ball, L, dt, kickoff) {
 
   if (AR.mode === 'chercheur' && seekDrive(car, cars, ball, L, b)) return;
   if (AR.mode === 'aiguillon' && stingDrive(car, cars, ball, L, b)) return;
-  const hz = homeZ(car), side = Math.sign(hz), near = PRED.pts[8], danger = PRED.goal === side;
+  const hz = homeZ(car), side = Math.sign(hz), near = PRED.pts[8], danger = PRED.goal === side, B = L.bold || 0;
   // rôle : le premier à pouvoir jouer le ballon attaque, le suivant soutient, le dernier couvre
-  const time = c => eta(c, near, ball, 1, c.boost > 15) + ((c.p.z - near.z) * side < 0 ? 0.7 : 0) + (c.dead > 0 ? 9 : 0);
+  const time = c => eta(c, near, ball, 1, c.boost > 15, B) + ((c.p.z - near.z) * side < 0 ? 0.7 : 0) + (c.dead > 0 ? 9 : 0);
   const mine = time(car); let role = 0, foe = 9;
-  for (const c of cars) if (c.team !== car.team) foe = Math.min(foe, eta(c, near, ball, 1, c.boost > 15) + (c.dead > 0 ? 9 : 0)); else if (c !== car) { const t = time(c); if (t < mine || (t === mine && cars.indexOf(c) < cars.indexOf(car))) role++; }
+  for (const c of cars) if (c.team !== car.team) foe = Math.min(foe, eta(c, near, ball, 1, c.boost > 15, B) + (c.dead > 0 ? 9 : 0)); else if (c !== car) { const t = time(c); if (t < mine || (t === mine && cars.indexOf(c) < cars.indexOf(car))) role++; }
 
   if (role > 0 && !danger) {
     if (car.boost < 45) { const pad = nearPad(car, side, ball); if (pad) return go(car, _bg.set(pad.x, 0, pad.z), L, b, false); }
-    if (role === 1) _bg.set(clamp(ball.p.x * 0.5, -70, 70), 0, clamp(ball.p.z + side * 60, -AR.L + 20, AR.L - 20));
+    if (role === 1) _bg.set(clamp(ball.p.x * 0.5, -70, 70), 0, clamp(ball.p.z + side * (60 + 25 * B), -AR.L + 20, AR.L - 20));
     else _bg.set(clamp(ball.p.x * 0.25, -24, 24), 0, lerp(ball.p.z, hz, 0.72));
     const far = car.p.distanceTo(_bg);
+    if (B && car.boost < 80 && far > 30) { const pad = padOnWay(car, _bg); if (pad) _bg.set(pad.x, 0, pad.z); }
     go(car, _bg, L, b, far > 70 && b.go);
     if (far < 18) i.thr = 0;
     return;
@@ -120,7 +124,7 @@ function botDrive(car, cars, ball, L, dt, kickoff) {
   if (!kickoff && !danger && L.plan) {
     // l'adversaire sera là bien avant : se replacer entre le ballon et le but plutôt que de se jeter
     const back = (car.p.z - near.z) * side, late = mine - foe;
-    if (late > 0.45 / L.plan - (back < 0 ? 0.35 : 0)) {
+    if (late > (0.45 + 0.7 * B) / L.plan - (back < 0 ? 0.35 : 0)) {
       _bg.set(near.x * 0.45, 0, lerp(near.z, hz, back < 0 ? 0.75 : 0.55)); const far = Math.hypot(_bg.x - car.p.x, _bg.z - car.p.z);
       if (car.boost < 40 && Math.abs(near.z - hz) > 130) { const pad = nearPad(car, side, ball); if (pad) return go(car, _bg.set(pad.x, 0, pad.z), L, b, false); }
       if (far < 26 && back > 0) { _bg.copy(near); go(car, _bg, L, b, false); i.thr = car.v.length() > 17 ? 0 : 0.5; return; }
@@ -141,7 +145,7 @@ function botDrive(car, cars, ball, L, dt, kickoff) {
       continue;
     }
     const line = _bt.set(q.x - car.p.x, 0, q.z - car.p.z).normalize().dot(goalward(n, _bm));
-    if (eta(car, q, ball, L.speed, fast) + (kickoff || danger ? 0 : (1 - line) * 0.55 * L.plan) <= t) { k = n; break; }
+    if (eta(car, q, ball, L.speed, fast, B) + (kickoff || danger ? 0 : (1 - line) * (0.55 - 0.33 * B) * L.plan) <= t) { k = n; break; }
   }
   const lost = k < 0; if (lost) k = last;
   const q = _bt.copy(PRED.pts[k]), T = k * PRED.dt, aim = goalward(k, _bh), to = _bm.set(q.x - car.p.x, 0, q.z - car.p.z), dist = to.length(); to.normalize();
@@ -150,7 +154,7 @@ function botDrive(car, cars, ball, L, dt, kickoff) {
   else if (danger && lost) _bg.set(q.x, 0, hz - side * 4);
   else {
     // viser un point de l'axe de frappe en arrière du ballon : la trajectoire se couche sur cet axe avant le contact
-    _bg.copy(q).addScaledVector(aim, -clamp((dist - 9) * 0.55, 1.5, 65) * L.skill * clamp(2.4 - b.late, 0, 1)).setY(0);
+    _bg.copy(q).addScaledVector(aim, -clamp((dist - 9) * (0.55 - 0.27 * B), 1.5, 65 - 27 * B) * L.skill * clamp(2.4 - b.late, 0, 1)).setY(0);
     b.late = dist < 60 && line < 0.9 ? b.late + step : 0; // patience : au bout d'un moment, frapper quand même
     if (wrong && line < 0.3) _bg.set(q.x + (car.p.x > q.x ? 1 : -1) * 18, 0, q.z + side * 27); // du mauvais côté : contourner, ne jamais pousser vers son but
   }
@@ -229,6 +233,17 @@ function nearPad(car, side, ball) {
     if (p.t > 0 || (p.z - ball.p.z) * side < -12) continue;
     const d = Math.hypot(p.x - car.p.x, p.z - car.p.z) * (p.big ? 0.6 : 1.3);
     if (d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+// une petite ou grande fleur disponible presque sur le trajet vers g
+function padOnWay(car, g) {
+  const dx = g.x - car.p.x, dz = g.z - car.p.z, far = Math.hypot(dx, dz) || 1; let best = null, bd = 1e9;
+  for (const p of PADS) {
+    if (p.t > 0) continue;
+    const px = p.x - car.p.x, pz = p.z - car.p.z, d = Math.hypot(px, pz);
+    if (d > far || d < 4 || d >= bd || Math.abs(px * dz - pz * dx) / far > 9 || (px * dx + pz * dz) / (d * far) < 0.9) continue;
+    bd = d; best = p;
   }
   return best;
 }
