@@ -41,39 +41,110 @@ function makeFlags(w, seats) {
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; return mesh;
 }
 
-// les photographes en chasuble, un genou à terre derrière chaque cage, et leurs flashs
+// les photographes en chasuble derrière chaque cage : les uns un genou à terre, les autres debout sur monopode.
+// Ils suivent le ballon de l'objectif et mitraillent les buts.
+function photoGeometry(vest, standing) {
+  const ball = (r, sx = 1, sy = 1, sz = 1) => new THREE.SphereGeometry(r, 9, 7).scale(sx, sy, sz), box = (x, y, z) => new THREE.BoxGeometry(x, y, z), H = Math.PI / 2;
+  const up = new V3(0, 1, 0), limb = (a, b, r0, r1 = r0) => { // un membre, de a (rayon r0) à b (rayon r1)
+    const A = new V3(...a), B = new V3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r1, r0, d.length(), 7);
+    g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new Q4().setFromUnitVectors(up, d.normalize()))); A.add(B).multiplyScalar(0.5); return g.translate(A.x, A.y, A.z);
+  };
+  const skin = 0xc48a64, jeans = 0x2c3b55, boot = 0x171411, shirt = 0x2b3039, hair = 0x2b1b10, cam_ = 0x101216, white = 0xd6d9df, band = 0xf2f6fa;
+  const parts = [], at = (g, hex, x = 0, y = 0, z = 0) => parts.push([g, x, y, z, hex]);
+  const hip = standing ? 0.98 : 0.62, sh = hip + 0.56, head = sh + 0.33, eye = head - 0.04;
+  if (standing) for (const s of [-1, 1]) {
+    at(limb([s * 0.13, hip, 0], [s * 0.17, 0.54, s > 0 ? 0.07 : 0.02], 0.12, 0.09), jeans); at(limb([s * 0.17, 0.54, s > 0 ? 0.07 : 0.02], [s * 0.2, 0.11, s > 0 ? 0.08 : 0], 0.09, 0.07), jeans);
+    at(box(0.14, 0.12, 0.3), boot, s * 0.2, 0.06, s > 0 ? 0.14 : 0.06);
+  } else {
+    // jambe droite pliée devant, genou gauche posé au sol
+    at(limb([0.13, hip, -0.02], [0.2, 0.6, 0.42], 0.12, 0.095), jeans); at(limb([0.2, 0.6, 0.42], [0.21, 0.13, 0.46], 0.09, 0.07), jeans); at(box(0.14, 0.12, 0.3), boot, 0.21, 0.06, 0.53);
+    at(limb([-0.13, hip - 0.02, -0.04], [-0.2, 0.11, 0.12], 0.12, 0.095), jeans); at(limb([-0.2, 0.11, 0.12], [-0.23, 0.11, -0.4], 0.09, 0.07), jeans); at(box(0.13, 0.13, 0.28), boot, -0.23, 0.11, -0.5);
+  }
+  at(ball(0.19, 1.15, 0.75, 0.85), jeans, 0, hip, -0.02);
+  // torse, chasuble et sa bande réfléchissante
+  at(limb([0, hip + 0.04, -0.03], [0, sh, 0.01], 0.19, 0.23), vest); at(ball(0.24, 1.3, 0.6, 0.85), vest, 0, sh, 0.01); at(new THREE.CylinderGeometry(0.228, 0.222, 0.07, 10), band, 0, hip + 0.27, -0.016);
+  // bras : la main droite sur le déclencheur, la gauche sous l'objectif
+  for (const [s, e, h] of [[1, [0.37, sh - 0.27, 0.19], [0.17, eye - 0.1, 0.33]], [-1, [-0.27, sh - 0.26, 0.31], [0.05, eye - 0.14, 0.55]]]) {
+    at(limb([s * 0.28, sh - 0.02, 0.02], e, 0.085, 0.07), vest); at(limb(e, h, 0.07, 0.055), shirt); at(ball(0.065), skin, h[0], h[1], h[2]);
+  }
+  at(new THREE.CylinderGeometry(0.075, 0.085, 0.13, 10), skin, 0, sh + 0.17, 0.03); at(ball(0.15, 0.94, 1.08, 1), skin, 0, head, 0.04);
+  at(new THREE.SphereGeometry(0.158, 10, 5, 0, Math.PI * 2, 0, H * 1.05), hair, 0, head + 0.025, 0.02); at(box(0.18, 0.025, 0.14), shirt, 0, head + 0.09, 0.18);
+  for (const s of [-1, 1]) at(ball(0.033, 0.6, 1, 0.8), skin, s * 0.145, head, 0.03);
+  // boîtier, prisme, téléobjectif clair et son pare-soleil
+  at(box(0.27, 0.18, 0.13), cam_, 0.07, eye, 0.24); at(box(0.1, 0.07, 0.1), cam_, 0.07, eye + 0.11, 0.23); at(box(0.06, 0.04, 0.05), cam_, 0.17, eye + 0.11, 0.24);
+  at(new THREE.CylinderGeometry(0.075, 0.072, 0.3, 10).rotateX(H), white, 0.07, eye - 0.01, 0.45); at(new THREE.CylinderGeometry(0.078, 0.078, 0.05, 10).rotateX(H), cam_, 0.07, eye - 0.01, 0.37);
+  at(new THREE.CylinderGeometry(0.108, 0.094, 0.15, 10, 1, true).rotateX(H), cam_, 0.07, eye - 0.01, 0.66); at(new THREE.CircleGeometry(0.085, 10), 0x22344f, 0.07, eye - 0.01, 0.69);
+  if (standing) { at(limb([0.07, 0.03, 0.47], [0.07, eye - 0.08, 0.45], 0.018), cam_); at(box(0.42, 0.26, 0.24), shirt, -0.56, 0.13, -0.14); at(box(0.3, 0.03, 0.04), cam_, -0.56, 0.28, -0.14); }
+  return { geo: mergeColored(parts), eye };
+}
 function makePhotographers() {
-  const tube = (r0, r1, h, rx = 0, rz = 0) => new THREE.CylinderGeometry(r0, r1, h, 9).rotateX(rx).rotateZ(rz), ball = (r, sx = 1, sy = 1, sz = 1) => new THREE.SphereGeometry(r, 10, 8).scale(sx, sy, sz), H = Math.PI / 2;
-  const body = mergeColored([
-    [tube(0.15, 0.13, 0.8, H), -0.22, 0.14, -0.3, 0x1b1f26], [tube(0.16, 0.14, 0.66, H), 0.22, 0.56, 0.08, 0x1b1f26], [tube(0.12, 0.1, 0.56), 0.22, 0.28, 0.4, 0x1b1f26], [ball(0.13, 1, 0.8, 1.6), 0.22, 0.08, 0.5, 0x0c0d10], [tube(0.15, 0.17, 0.5), -0.22, 0.4, 0.04, 0x1b1f26],
-    [tube(0.29, 0.25, 0.74, 0.16), 0, 0.98, -0.04, 0xd9a21b], [ball(0.32, 1.25, 0.6, 0.85), 0, 1.33, 0.02, 0xd9a21b],
-    [tube(0.09, 0.08, 0.5, -0.5), 0.4, 1.14, 0.12, 0x23272e], [tube(0.09, 0.08, 0.5, -0.5), -0.4, 1.14, 0.12, 0x23272e], [tube(0.075, 0.065, 0.42, H - 0.5, 0.45), 0.29, 1.22, 0.33, 0x23272e], [tube(0.075, 0.065, 0.42, H - 0.5, -0.45), -0.29, 1.22, 0.33, 0x23272e],
-    [tube(0.09, 0.1, 0.12), 0, 1.5, 0.04, 0xb4795a], [ball(0.2), 0, 1.68, 0.06, 0xb4795a], [ball(0.215, 1, 0.62, 1), 0, 1.8, 0.05, 0x15181d], [new THREE.BoxGeometry(0.22, 0.03, 0.16), 0, 1.8, 0.28, 0x15181d],
-    [new THREE.BoxGeometry(0.38, 0.27, 0.2), 0, 1.55, 0.42, 0x0d0f13], [tube(0.1, 0.13, 0.46, H), 0, 1.55, 0.72, 0x1a1c22], [tube(0.135, 0.135, 0.05, H), 0, 1.55, 0.96, 0x9aa3b2]
-  ]);
   const spots = [];
-  for (const s of [1, -1]) for (let k = 0; k < 8; k++) { const side = k % 2 ? 1 : -1, x = side * (AR.GW + 5 + (k >> 1) * 4.2 + Math.random() * 1.6), z = s * (AR.L + 3.4 + Math.random() * 3.2); spots.push({ x, z, s, yaw: Math.atan2(-x * 0.7, s * (AR.L - 22) - z) }); }
-  const mesh = new THREE.InstancedMesh(body, new THREE.MeshLambertMaterial({ vertexColors: true }), spots.length), m4 = new THREE.Matrix4(), q = new Q4(), one = new V3(1.15, 1.15, 1.15);
-  spots.forEach((p, k) => mesh.setMatrixAt(k, m4.compose(new V3(p.x, -0.06, p.z), q.setFromAxisAngle(new V3(0, 1, 0), p.yaw), one)));
-  mesh.frustumCulled = false;
-  const flash = new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.18, 'rgba(235,242,255,.85)'); r.addColorStop(1, 'rgba(200,220,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }), color: new THREE.Color(3, 3.1, 3.4), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-  const sprites = spots.map(p => { const o = new THREE.Sprite(flash); o.position.set(p.x + Math.sin(p.yaw) * 1.1, 1.75, p.z + Math.cos(p.yaw) * 1.1); o.scale.setScalar(1.9); o.visible = false; return o; });
-  return { mesh, sprites, spots };
+  for (const s of [1, -1]) for (let k = 0; k < 8; k++) {
+    const side = k % 2 ? 1 : -1, x = side * (AR.GW + 5 + (k >> 1) * 4.2 + Math.random() * 1.6), z = s * (AR.L + 3.4 + Math.random() * 3.2), base = Math.atan2(-x * 0.35, -s * 20);
+    spots.push({ x, z, s, base, yaw: base + (Math.random() - 0.5) * 0.3, kind: k % 4 === 3 || k % 8 === 4 ? 1 : 0, size: 1.1 + Math.random() * 0.1 });
+  }
+  const kinds = [photoGeometry(0xe2b41c, false), photoGeometry(0xe0651d, true)], mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
+  const meshes = kinds.map((g, k) => { const m = new THREE.InstancedMesh(g.geo, mat, spots.filter(p => p.kind === k).length); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); return m; });
+  const n = [0, 0], m4 = new THREE.Matrix4(), q = new Q4(), v = new V3(), size = new V3(), axis = new V3(0, 1, 0);
+  for (const p of spots) p.i = n[p.kind]++;
+  const place = p => { meshes[p.kind].setMatrixAt(p.i, m4.compose(v.set(p.x, -0.02, p.z), q.setFromAxisAngle(axis, p.yaw), size.setScalar(p.size))); meshes[p.kind].instanceMatrix.needsUpdate = true; };
+  spots.forEach(place);
+  const flash = new THREE.SpriteMaterial({ map: canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.18, 'rgba(235,242,255,.85)'); r.addColorStop(1, 'rgba(200,220,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const sprites = spots.map(() => { const o = new THREE.Sprite(flash); o.scale.setScalar(1.9); o.visible = false; return o; });
+  // chacun tourne son objectif vers le ballon, sans jamais tourner le dos au terrain
+  const follow = (ball, dt) => spots.forEach((p, k) => {
+    let d = Math.atan2(ball.x - p.x, ball.z - p.z) - p.base; d = clamp(Math.atan2(Math.sin(d), Math.cos(d)), -0.95, 0.95);
+    const e = p.base + d - p.yaw; if (Math.abs(e) > 0.01) { p.yaw += e * (1 - Math.exp(-2.5 * dt)); place(p); }
+    sprites[k].position.set(p.x + Math.sin(p.yaw) * 0.85 * p.size, kinds[p.kind].eye * p.size, p.z + Math.cos(p.yaw) * 0.85 * p.size);
+  });
+  return { meshes, sprites, spots, follow };
 }
 
-// la caméra suspendue à quatre câbles, qui suit le ballon au-dessus de la verrière
+// la caméra suspendue à quatre câbles tendus entre quatre mâts, qui suit le ballon au-dessus de la verrière
 function makeCableCam() {
-  const G = new THREE.Group(), grey = new THREE.MeshStandardMaterial({ color: lin(0xb9c2d0), roughness: 0.35, metalness: 0.6 }), dark = new THREE.MeshStandardMaterial({ color: lin(0x454d5c), roughness: 0.28, metalness: 0.55 });
+  // tout ce qui est fixe est fondu en quelques maillages : le décor ne doit presque rien coûter au téléphone
+  const G = new THREE.Group(), metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.58 }), H = Math.PI / 2, grey = 0xb9c2d0, dark = 0x454d5c;
   // un plateau tenu par les quatre câbles, et dessous la boule stabilisée qui porte l'objectif
-  const part = (geo, mat, y, z = 0, x = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
-  const eyeM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1, 1.8) }), led = part(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.1, 0.1) }), 0.66, 0.7, 0.7);
-  const head = new THREE.Group(); head.name = 'cable-cam'; head.add(part(new THREE.BoxGeometry(1.8, 0.22, 1.8), grey, 0.45), part(new THREE.CylinderGeometry(0.12, 0.12, 0.8, 8), dark, 0), part(new THREE.SphereGeometry(0.64, 18, 14), dark, -0.78),
-    part(new THREE.CylinderGeometry(0.3, 0.37, 0.55, 16).rotateX(Math.PI / 2), grey, -0.78, 0.66), part(new THREE.TorusGeometry(0.31, 0.06, 8, 18), grey, -0.78, 0.96), part(new THREE.CircleGeometry(0.25, 16), eyeM, -0.78, 0.95), led); G.add(head);
+  const head = new THREE.Group(); head.name = 'cable-cam';
+  head.add(new THREE.Mesh(mergeColored([[new THREE.BoxGeometry(1.8, 0.22, 1.8), 0, 0.45, 0, grey], [new THREE.CylinderGeometry(0.12, 0.12, 0.8, 8), 0, 0, 0, dark], [new THREE.SphereGeometry(0.64, 18, 14), 0, -0.78, 0.1, dark],
+    [new THREE.CylinderGeometry(0.3, 0.37, 0.55, 16).rotateX(H), 0, -0.78, 0.66, grey], [new THREE.TorusGeometry(0.31, 0.06, 8, 18), 0, -0.78, 0.96, grey],
+    ...[[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, z]) => [new THREE.CylinderGeometry(0.16, 0.16, 0.22, 10), x * 0.78, 0.62, z * 0.78, grey])]), metal)); // les poulies
+  const eye = new THREE.Mesh(new THREE.CircleGeometry(0.25, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 1, 1.8) })); eye.position.set(0, -0.78, 0.95);
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 0.1, 0.1) })); led.position.set(0.7, 0.66, 0.7); head.add(eye, led);
   const anchors = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, z]) => new V3(x * (AR.W + 8), AR.H + 26, z * (AR.L + 8)));
-  const lines = new THREE.BufferGeometry(); lines.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(24), 3));
-  const cables = new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: 0x8e98a8, transparent: true, opacity: 0.3 })); cables.frustumCulled = false; G.add(cables);
-  head.position.set(0, AR.H + 8, 0);
-  return { group: G, head, led, anchors, lines };
+  const cables = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.11, 1), new THREE.MeshBasicMaterial({ color: lin(0x20242c), transparent: true, opacity: 0.85 }), anchors.length); cables.frustumCulled = false; cables.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  // les mâts, coiffés d'une nacelle
+  const masts = [];
+  for (const a of anchors) masts.push([new THREE.CylinderGeometry(0.45, 1.1, a.y, 10), a.x, a.y / 2, a.z, 0x5c6370], [new THREE.BoxGeometry(3, 1.2, 3), a.x, a.y, a.z, 0x5c6370]);
+  head.position.set(0, AR.H + 8, 0); G.add(head, cables, new THREE.Mesh(mergeColored(masts), metal));
+  // chaque câble va d'un coin du plateau au sommet de son mât
+  const m4 = new THREE.Matrix4(), q = new Q4(), from = new V3(), span = new V3(), mid = new V3(), size = new V3();
+  const stretch = () => {
+    anchors.forEach((a, k) => {
+      from.copy(head.position); from.y += 0.62; const len = span.copy(a).sub(from).length(); mid.copy(from).addScaledVector(span, 0.5);
+      cables.setMatrixAt(k, m4.compose(mid, q.setFromUnitVectors(FWD, span.multiplyScalar(1 / len)), size.set(1, 1, len)));
+    });
+    cables.instanceMatrix.needsUpdate = true;
+  };
+  stretch();
+  return { group: G, head, led, anchors, cables, stretch };
+}
+
+// des oiseaux qui tournent au-dessus du stade, les jours sans pluie
+function makeBirds() {
+  const N = 22, g = new THREE.InstancedBufferGeometry(), seed = new Float32Array(N * 4); for (let k = 0; k < seed.length; k++) seed[k] = Math.random();
+  // deux ailes en triangle et un corps : la pointe des ailes (|x| = 1) bat
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.55, 0, 0, -0.45, 1.6, 0, -0.35, 0, 0, 0.55, -1.6, 0, -0.35, 0, 0, -0.45], 3)); g.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4)); g.instanceCount = N;
+  const U = { t: { value: 0 } };
+  const m = new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide,
+    vertexShader: `attribute vec4 seed;uniform float t;
+void main(){float r=190.+seed.x*120.,w=(.045+seed.y*.02)*(seed.w<.5?1.:-1.),a=seed.z*.9+t*w+floor(seed.w*3.)*2.1;
+vec3 o=vec3(cos(a)*r+(seed.y-.5)*22.,96.+seed.w*30.+sin(t*.4+seed.x*9.)*4.+floor(seed.w*3.)*9.,sin(a)*r+(seed.x-.5)*22.);
+vec3 p=position;float flap=sin(t*(7.+seed.x*3.)+seed.y*20.)*step(.25,fract(t*.13+seed.z));p.y+=abs(p.x)*(flap*.55+.12);
+vec2 d=vec2(-sin(a),cos(a))*sign(w);p=vec3(p.x*d.y+p.z*d.x,p.y,-p.x*d.x+p.z*d.y)*1.5;
+gl_Position=projectionMatrix*viewMatrix*vec4(o+p,1.);}`,
+    fragmentShader: 'void main(){gl_FragColor=vec4(.04,.045,.055,1.);}' });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; return { mesh, U };
 }
 
 // confettis : des milliers de papiers aux couleurs du buteur, qui tombent en tournoyant devant la cage
@@ -107,12 +178,14 @@ float fade=1.-a/2.4,twinkle=step(1.3,a)*step(.5,fract(position.x*91.+t*9.));gl_P
   const points = new THREE.Points(g, m); points.frustumCulled = false; points.visible = false; return { points, U, B };
 }
 
+const FWD = new V3(0, 0, 1);
 function makeShow(w, stage, seats, goals) {
   const root = new THREE.Group(); stage.add(root);
   root.add(makeFlags(w, seats));
-  const press = goals ? makePhotographers() : null; if (press) root.add(press.mesh, ...press.sprites);
+  const press = goals ? makePhotographers() : null; if (press) root.add(...press.meshes, ...press.sprites);
   const cable = makeCableCam(); root.add(cable.group);
-  const paper = makeConfetti(), sky = makeFireworks(); root.add(paper.mesh, sky.points);
+  const paper = makeConfetti(), sky = makeFireworks(), birds = makeBirds(); root.add(paper.mesh, sky.points, birds.mesh);
+  let olaAt = 0, olaFrom = -99;
   const lit = press ? press.sprites.map(() => 0) : [], aim = new V3();
   let party = -99, partySide = 1, clap = 0, now = 0;
   return {
@@ -137,8 +210,14 @@ function makeShow(w, stage, seats, goals) {
       // la caméra sur câbles suit le ballon avec un temps de retard
       aim.set(clamp(ball.x * 0.7, -AR.W + 18, AR.W - 18), AR.H + 8 + Math.sin(t * 0.4) * 1.2, clamp(ball.z * 0.75, -AR.L + 22, AR.L - 22));
       cable.head.position.lerp(aim, 1 - Math.exp(-1.3 * dt)); cable.head.rotation.y = Math.atan2(ball.x - cable.head.position.x, ball.z - cable.head.position.z); cable.led.visible = t % 1.2 < 0.6;
-      const P = cable.lines.attributes.position.array, H = cable.head.position;
-      cable.anchors.forEach((a, k) => { P.set([H.x, H.y + 0.45, H.z, a.x, a.y, a.z], k * 6); }); cable.lines.attributes.position.needsUpdate = true;
+      cable.stretch();
+      // les oiseaux ne sortent ni la nuit, ni sous la neige ou la pluie
+      const m = w.mood; birds.U.t.value = t; birds.mesh.visible = !!m && m.stars < 0.5 && w.stade !== 'givre' && w.stade !== 'orage';
+      // la « ola » : de temps en temps, quand le jeu se calme, le public se lève tour à tour
+      if (live && !calm && t > olaAt && hype < 0.4) { if (olaAt) { olaFrom = t; SND.ooh(0.3); } olaAt = t + 45 + Math.random() * 45; }
+      if (olaFrom > 0 && t - olaFrom > 11) olaFrom = -99;
+      w.crowdU.ola.value = calm || olaFrom < 0 ? -99 : ((t - olaFrom) * 0.95 % (Math.PI * 2)) - Math.PI;
+      if (press) press.follow(ball, dt);
       // flashs : de temps en temps quand le ballon approche d'une cage, en rafale après un but
       if (press) press.spots.forEach((p, k) => {
         if (lit[k] > t) return;

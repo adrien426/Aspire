@@ -123,28 +123,51 @@ vec3 netPush(vec3 q){
   return d;
 }
 `;
-// bruit doux pour les flaques
+// bruit doux pour les flaques (sans sinus : le jeu recalcule les mêmes pour les éclaboussures)
 const PUDDLES = `
-float h2(vec2 i){return fract(sin(dot(i,vec2(127.1,311.7)))*43758.5453);}
+float h2(vec2 i){vec3 p=fract(vec3(i.xyx)*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 float vn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+vec2(1.,1.)),f.x),f.y);}
+float pudN(vec2 w){return vn2(w*.085)*.6+vn2(w*.23+7.)*.3+vn2(w*.71+3.)*.1;}
 `;
+const hash2 = (x, y) => { const f = v => v - Math.floor(v); let a = f(x * 0.1031), b = f(y * 0.1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return f((a + b) * c); };
+const vnoise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return lerp(lerp(hash2(i, j), hash2(i + 1, j), u), lerp(hash2(i, j + 1), hash2(i + 1, j + 1), u), v); };
+// profondeur de la flaque en ce point du terrain, de 0 (sec) à 1
+const puddleAt = (x, z) => smooth(0.6, 0.72, vnoise(x * 0.085, z * 0.085) * 0.6 + vnoise(x * 0.23 + 7, z * 0.23 + 7) * 0.3 + vnoise(x * 0.71 + 3, z * 0.71 + 3) * 0.1);
 const TURF = `
-uniform vec3 cA,cB,gC;uniform float rg;
+uniform vec3 cA,cB,gC;uniform float rg,str;
 float wallD(vec2 w){vec2 q=abs(w);return min(min(${AR.W.toFixed(1)}-q.x,${AR.L.toFixed(1)}-q.y),(${AR.K.toFixed(1)}-q.x-q.y)*.70711);}
 vec3 tint(vec2 w){
   vec2 v=normalize(cameraPosition.xz-w+.001);
   float a=smoothstep(-.1,.1,sin(w.y*.19635))*2.-1.,b=smoothstep(-.1,.1,sin(w.x*.19635+.8))*2.-1.;
-  vec3 c=vec3(1.+a*(.05-.17*v.y)-b*.08*v.x);
+  vec3 c=vec3(1.+str*(a*(.05-.17*v.y)-b*.08*v.x));
   float e=smoothstep(55.,6.,length(vec2(max(abs(w.x)-${(AR.GW - 2).toFixed(1)},0.),abs(w.y)-${AR.L.toFixed(1)})));
   c=mix(c,(w.y<0.?cA:cB)*3.,e*.3);
   return c*mix(.62,1.,smoothstep(-6.,12.,wallD(w)));
 }
 `;
 
+// ce que l'eau renvoie dans la direction r depuis le point p : le ciel, l'ombre des gradins, les rampes et le ruban de
+// projecteurs sous les deux toits (mêmes positions que dans la scène) et les cadres lumineux des cages
+const MIRROR = () => `
+vec3 mirrorAt(vec3 r,vec3 p){
+  float az=atan(r.z,r.x)/6.2831853+.5,el=asin(clamp(r.y,0.,1.));
+  vec3 c=texture2D(skyT,vec2(az,clamp((el+.12)/1.6908,.002,.998))).rgb;c*=c;c/=max(1.-c,vec3(.04));
+  c=mix(vec3(.022,.026,.038),c,smoothstep(.1,.24,r.y));
+  if(abs(r.x)>.04){float s=sign(r.x),t=(s*143.-p.x)/r.x,z=p.z+r.z*t,a=clamp(z/135.,-.9,.9);
+    t=(s*(138.8+18.*a*a)-p.x)/r.x;z=p.z+r.z*t;a=z/135.;float y=r.y*t,n=floor(z/21.094+.5);
+    float ramp=smoothstep(3.4,1.,abs(y-(58.8-12.*a*a)))*smoothstep(6.,3.5,abs(z-n*21.094))*step(abs(n),5.);
+    float t2=(s*(152.+11.6*a*a)-p.x)/r.x,y2=r.y*t2,z2=p.z+r.z*t2,band=smoothstep(1.8,.3,abs(y2-(58.5-11.4*a*a)))*step(abs(z2),114.);
+    c+=lampC*(ramp+band*.45);}
+  if(${AR.GW > 0 ? 'abs(r.z)>.04' : 'false'}){float s=sign(r.z),t=(s*${AR.L.toFixed(1)}-p.z)/r.z,x=abs(p.x+r.x*t),y=r.y*t;
+    c+=(s<0.?gA:gB)*step(x,${(AR.GW + 4.2).toFixed(1)})*step(y,${(AR.GH + 3.8).toFixed(1)})*(1.-step(x,${(AR.GW + 1.1).toFixed(1)})*step(y,${(AR.GH + 0.9).toFixed(1)}));}
+  return c;
+}
+`;
+
 function buildWorld(scene, renderer, stade) {
   const root = new THREE.Group(), id = Object.hasOwn(STADES, stade) ? stade : 'ruche', T = STADES[id]; scene.add(root);
   const O = outline(), N = O.length, D = THREE.DoubleSide, F32 = (a, n) => new THREE.Float32BufferAttribute(a, n), S = o => new THREE.MeshStandardMaterial(o);
-  const w = { crowdU: { t: { value: 0 }, hype: { value: 0 }, flash: { value: 0 } }, pads: [], halos: [], mats: [], mode: AR.mode, grass: !AR.hoop && AR.mode !== 'hockey' && !AR.tiles && !AR.pit, word: AR.hoop ? 'PANIER !' : 'BUT !' };
+  const w = { crowdU: { t: { value: 0 }, hype: { value: 0 }, flash: { value: 0 }, ola: { value: -99 } }, pads: [], halos: [], mats: [], mode: AR.mode, grass: !AR.hoop && AR.mode !== 'hockey' && !AR.tiles && !AR.pit, word: AR.hoop ? 'PANIER !' : 'BUT !' };
   w.root = root; w.stade = id; w.tuftsOn = w.grass && T.tufts;
   // éjection : le plateau flotte au-dessus de tout le stade, qu'on descend d'un étage ; ni parois ni pelouse
   const stage = AR.pit ? new THREE.Group() : root; if (AR.pit) { stage.position.y = -32; root.add(stage); }
@@ -169,13 +192,25 @@ function buildWorld(scene, renderer, stade) {
   // ---------- pelouse ----------
   const turf = new THREE.TextureLoader().load(ASSETS.turf); turf.wrapS = turf.wrapT = THREE.RepeatWrapping;
   const blades = canvasTex(512, 512, (g) => { g.fillStyle = '#808080'; g.fillRect(0, 0, 512, 512); for (let k = 0; k < 12000; k++) { const x = Math.random() * 512, y = Math.random() * 512, l = 6 + Math.random() * 13, a = Math.random() * 6.28, v = 20 + Math.pow(Math.random(), 1.3) * 235 | 0; g.strokeStyle = `rgba(${v},${v},${v},.75)`; g.lineWidth = 0.8 + Math.random() * 1.3; for (const ox of [0, -512]) for (const oy of [0, -512]) { g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l); g.stroke(); } } }, true, true);
-  const tU = { turf: { value: turf }, bl: { value: blades }, cA: { value: lin(TEAMS[0].c) }, cB: { value: lin(TEAMS[1].c) }, gC: { value: new V3(...T.ground) }, rg: { value: T.rough }, wet: { value: T.wet || 0 }, tm: { value: 0 } };
+  const tU = { turf: { value: turf }, bl: { value: blades }, cA: { value: lin(TEAMS[0].c) }, cB: { value: lin(TEAMS[1].c) }, gC: { value: new V3(...T.ground) }, rg: { value: T.rough }, wet: { value: T.wet || 0 }, tm: { value: 0 },
+    surf: { value: id === 'givre' ? 1 : id === 'dunes' ? 2 : 0 }, str: { value: id === 'givre' || id === 'dunes' ? 0 : 1 }, skyT: { value: skyRT.texture }, lampC: { value: new THREE.Color() }, gA: { value: lin(TEAMS[0].glow, 2.6) }, gB: { value: lin(TEAMS[1].glow, 2.6) } };
   w.turfU = tU; w.wet = !!(T.wet && w.grass);
   const grassMat = S({ color: 0xffffff, roughness: 0.93, metalness: 0 });
   grassMat.onBeforeCompile = s => {
     Object.assign(s.uniforms, tU);
     s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = 'varying vec3 vW;uniform sampler2D turf,bl;uniform float wet,tm;\n' + TURF + PUDDLES + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,mix(.66,.16,pud),wet);').replace('#include <map_fragment>', `
+    s.fragmentShader = 'varying vec3 vW;uniform sampler2D turf,bl,skyT;uniform float wet,tm,surf;uniform vec3 lampC,gA,gB;\n' + TURF + PUDDLES + MIRROR() + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,mix(.66,.3,pud),wet);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(-bump.x,0.,-bump.y,0.)).xyz);')
+      // l'eau a son propre reflet (plus bas) : sans cela, le reflet d'ambiance s'y ajoute et fait des taches claires
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance*=1.-.85*pud-.4*film*(1.-pud);')
+      .replace('#include <tonemapping_fragment>', `
+      // sur une pelouse trempée, l'eau renvoie le ciel, les projecteurs et les cages, surtout quand on la regarde de loin
+      if(wet>0.){
+        vec3 V=normalize(vW-cameraPosition),Nw=normalize(vec3(-bump.x,1.,-bump.y)),R=reflect(V,Nw);R.y=abs(R.y);
+        float k=(.02+.98*pow(1.-clamp(dot(-V,Nw),0.,1.),5.))*min(1.,pud+film*.3);
+        if(k>.003)gl_FragColor.rgb=mix(gl_FragColor.rgb,mirrorAt(R,vW),k);
+      }
+      #include <tonemapping_fragment>`).replace('#include <map_fragment>', `
       vec2 w=vW.xz;vec3 ta=(texture2D(turf,w*.05).rgb-vec3(.183,.323,.157)),tb=(texture2D(turf,w.yx*.017+.31).rgb-vec3(.183,.323,.157));
       float ba=texture2D(bl,w*.55).r,bb=texture2D(bl,w.yx*.13+.2).r,bc=texture2D(bl,w*.031).r,bd=texture2D(bl,w*1.9+.37).r;
       float cd=distance(cameraPosition,vW),nr=1.-smoothstep(7.,28.,cd);
@@ -186,19 +221,45 @@ function buildWorld(scene, renderer, stade) {
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(2.3,1.35,.85),wear*.7);
       // vue de loin et en rasant, l'herbe renvoie plus de lumière
       float gz=1.-clamp((cameraPosition.y-vW.y)/max(cd,.001),0.,1.);diffuseColor.rgb*=1.+.14*gz*gz*gz*rg;
-      // sous l'orage : la pelouse fonce et des flaques luisent, ridées par les gouttes
-      float pud=0.;
+      float pud=0.,film=0.;vec2 bump=vec2(0.);
+      if(surf>1.5){ // le sable : rides de vent, grain et grandes nappes plus claires
+        vec2 wd=vec2(.86,.5);float ph=dot(w,wd)*1.7+vn2(w*.23)*5.+vn2(w*.61)*1.6,fade=smoothstep(130.,25.,cd);
+        diffuseColor.rgb*=1.+(.15*sin(ph)+.06*sin(ph*3.1+vn2(w*1.7)*4.)*smoothstep(45.,12.,cd))*fade+.2*(vn2(w*.035)-.5)+.24*(h2(floor(w*11.))-.5)*smoothstep(30.,8.,cd);
+        bump=wd*cos(ph)*.3*fade;
+      }else if(surf>.5){ // la neige : congères douces, creux bleutés et paillettes
+        float dr=vn2(w*.07)*.6+vn2(w*.21+3.)*.3+vn2(w*.8+9.)*.1;
+        diffuseColor.rgb*=mix(vec3(.78,.85,.99),vec3(1.14,1.13,1.11),smoothstep(.3,.72,dr));
+        diffuseColor.rgb*=1.+.16*(h2(floor(w*9.))-.5)*smoothstep(35.,8.,cd);
+        bump=vec2(vn2((w+vec2(.35,0.))*.45)-vn2((w-vec2(.35,0.))*.45),vn2((w+vec2(0.,.35))*.45)-vn2((w-vec2(0.,.35))*.45))*.55*smoothstep(110.,30.,cd);
+        // des cristaux qui s'allument quand on les regarde sous le bon angle
+        vec3 V=normalize(cameraPosition-vW);float hh=h2(floor(w*13.));
+        diffuseColor.rgb+=vec3(2.2)*step(.985,hh)*step(.55,fract(hh*91.7+dot(V.xz,vec2(9.,14.))*2.))*smoothstep(42.,10.,cd);
+      }
+      // sous l'orage : la pelouse fonce, l'eau s'amasse en flaques que le vent et la pluie font frémir
       if(wet>0.){
-        pud=wet*smoothstep(.63,.75,vn2(w*.09)*.62+vn2(w*.27+7.)*.38);
-        diffuseColor.rgb*=1.-.45*pud-.14*wet;
-        if(pud>.05&&cd<48.){vec2 c=w*1.5,i=floor(c),f=fract(c)-.5;float h=h2(i),ph=fract(tm*1.7+h);vec2 o=vec2(fract(h*13.),fract(h*71.))*.4-.2;
-          float ring=smoothstep(.06,0.,abs(length(f-o)-ph*.38))*(1.-ph);diffuseColor.rgb+=vec3(.08,.1,.13)*ring*pud*(1.-cd/48.);}
+        float h0=pudN(w);pud=wet*smoothstep(.6,.72,h0);film=wet*smoothstep(.45,.66,h0);
+        diffuseColor.rgb*=1.-.11*wet-.09*film-.13*pud;
+        bump+=pud*.09*vec2(vn2(w*.6+tm*vec2(.7,.3))-.5,vn2(w*.6+5.-tm*vec2(.2,.6))-.5);
+        if(pud>.05&&cd<55.){vec2 c=w*1.3,i=floor(c),f=fract(c)-.5;float h=h2(i),ph=fract(tm*1.7+h);vec2 q=f-(vec2(fract(h*13.),fract(h*71.))*.4-.2);float r=length(q),x=r-ph*.42;
+          float ring=sin(x*42.)*smoothstep(.09,0.,abs(x))*(1.-ph)*(1.-cd/55.);bump+=pud*(q/max(r,.02))*ring*.24;diffuseColor.rgb+=vec3(.04,.05,.07)*abs(ring)*pud;}
       }`);
   };
   const flat = (shape, hole) => { const g = new THREE.ShapeGeometry(shape), p = g.attributes.position, n = g.attributes.normal, ix = g.index.array; for (let k = 0; k < p.count; k++) { p.setXYZ(k, p.getX(k), 0, p.getY(k)); n.setXYZ(k, 0, 1, 0); } for (let k = 0; k < ix.length; k += 3) { const t = ix[k]; ix[k] = ix[k + 1]; ix[k + 1] = t; } return g; };
   const field = new THREE.Shape(O.map(o => { const r = filletR(Math.abs(o.x), Math.abs(o.z)); return new THREE.Vector2(o.x + o.nx * r, o.z + o.nz * r); }));
   const floorM = w.grass ? grassMat : AR.tiles || AR.pit ? null : AR.hoop ? S({ map: woodTex(), roughness: 0.34, metalness: 0, envMapIntensity: 0.45 }) : S({ map: iceTex(), roughness: 0.2, metalness: 0.05, envMapIntensity: 0.55 });
   const skirtM = w.grass ? grassMat : S({ color: lin(AR.hoop ? 0x2a1c12 : AR.tiles ? 0x1c1710 : 0x16283c), roughness: 0.8 });
+  // la glace et le parquet verni reflètent eux aussi les projecteurs et les cages, surtout de loin
+  if (floorM && !w.grass) {
+    const amount = AR.hoop ? '.5' : '1.';
+    floorM.onBeforeCompile = s => {
+      Object.assign(s.uniforms, tU);
+      s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
+      s.fragmentShader = 'varying vec3 vW;uniform sampler2D skyT;uniform vec3 lampC,gA,gB;\n' + PUDDLES + MIRROR() + s.fragmentShader.replace('#include <tonemapping_fragment>', `
+        vec3 V=normalize(vW-cameraPosition),Nw=normalize(vec3((vn2(vW.xz*.35)-.5)*.022,1.,(vn2(vW.xz*.35+9.)-.5)*.022)),R=reflect(V,Nw);R.y=abs(R.y);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,mirrorAt(R,vW),(.02+.98*pow(1.-clamp(dot(-V,Nw),0.,1.),5.))*${amount});
+        #include <tonemapping_fragment>`);
+    };
+  }
   // sur le sol d'alvéoles, ce sont les alvéoles elles-mêmes qui font le sol
   if (floorM) { const lawn = new THREE.Mesh(flat(field), floorM); lawn.receiveShadow = true; root.add(lawn); }
   // sous la courbe des parois et juste derrière : ce que l'on voit quand la caméra passe derrière
@@ -251,7 +312,7 @@ function buildWorld(scene, renderer, stade) {
     s.vertexShader = `${PUDDLES}attribute vec4 off;attribute float shade;uniform vec2 focus;uniform float time,wet;uniform vec4 push[${PUSH}];uniform int pushN;uniform sampler2D turf,bl;varying vec3 vT;\n${TURF}` + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>', `
       vec2 o0=off.xy*${ST}.,cc=o0+floor((focus-o0)/${ST}.+.5)*${ST}.;float dd=distance(cc,focus),wd=wallD(cc);
       float hh=(.055+off.z*.085)*(1.-smoothstep(${(ST * 0.26).toFixed(1)},${(ST * 0.49).toFixed(1)},dd))*step(${AR.R.toFixed(1)}+.2,wd+step(-1.,wd)*step(${(AR.L - AR.R - 6).toFixed(1)},abs(cc.y))*step(abs(cc.x),${AR.GW.toFixed(1)})*12.);
-      hh*=1.-.94*wet*smoothstep(.6,.73,vn2(cc*.09)*.62+vn2(cc*.27+7.)*.38);
+      hh*=1.-.94*wet*smoothstep(.6,.72,pudN(cc));
       float an=off.w*6.283;vec2 pq=position.xz*(1.+off.z)*(1.+dd*.06);pq=vec2(pq.x*cos(an)-pq.y*sin(an),pq.x*sin(an)+pq.y*cos(an));
       vec3 transformed=vec3(cc.x+pq.x,position.y*hh,cc.y+pq.y);transformed.x+=position.y*.025*sin(time*2.+cc.x*.7+cc.y*.4);
       // sous une roue ou le ballon : les pointes s'écartent, s'aplatissent et accrochent la lumière (la trace reste pâle un moment)
@@ -468,7 +529,9 @@ function buildWorld(scene, renderer, stade) {
   pgm.setAttribute('ip', new THREE.InstancedBufferAttribute(ip, 4)); pgm.setAttribute('ic', new THREE.InstancedBufferAttribute(ic, 3)); pgm.instanceCount = w.crowdN = seats.length; w.crowdU.atlas = { value: atlas };
   const cm = new THREE.MeshLambertMaterial({ side: D }); cm.onBeforeCompile = s => {
     Object.assign(s.uniforms, w.crowdU);
-    s.vertexShader = 'attribute vec4 ip;attribute vec3 ic;uniform float t,hype,flash;varying vec3 vC,vK;varying vec2 vA,vQ;varying float vF;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', 'float ca=cos(ip.w),sa=sin(ip.w);vec3 objectNormal=normalize(vec3(sa,.9,ca));').replace('#include <begin_vertex>', `float ph=fract(ip.x*7.31+ip.z*3.17),jp=abs(sin(t*(3.+ph*3.)+ph*20.))*(.02+hype*.5*step(.25,ph)),up=step(1.-hype*.95-.03,fract(ph*5.3+floor(t*(1.4+ph)+ph*7.)*.37));
+    s.vertexShader = 'attribute vec4 ip;attribute vec3 ic;uniform float t,hype,flash,ola;varying vec3 vC,vK;varying vec2 vA,vQ;varying float vF;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', 'float ca=cos(ip.w),sa=sin(ip.w);vec3 objectNormal=normalize(vec3(sa,.9,ca));').replace('#include <begin_vertex>', `float ph=fract(ip.x*7.31+ip.z*3.17),jp=abs(sin(t*(3.+ph*3.)+ph*20.))*(.02+hype*.5*step(.25,ph)),up=step(1.-hype*.95-.03,fract(ph*5.3+floor(t*(1.4+ph)+ph*7.)*.37));
+      // la ola : ceux que la vague atteint se lèvent, bras en l’air
+      float wv=step(-50.,ola)*(1.-smoothstep(0.,.45,abs(mod(atan(ip.x,ip.z)-ola+3.14159265,6.2831853)-3.14159265)));up=max(up,step(.3,wv));jp+=wv*1.7;
       vec3 q=position;q.xy*=.8+.12*fract(ph*31.);q.x*=1.32;q.y+=jp;vec3 Rg=vec3(ca,0.,-sa),Vw=normalize(cameraPosition-(modelMatrix*vec4(ip.xyz,1.)).xyz),Up=normalize(mix(vec3(0.,1.,0.),cross(Vw,Rg),smoothstep(.12,.55,Vw.y)*.85));vec3 transformed=ip.xyz+Rg*q.x+Up*q.y;vC=ic;float sk=fract(ph*13.7);vK=vec3(sk,fract(ph*57.),0.);vA=(vec2(floor(fract(ph*91.)*8.),up)+uv*vec2(1.,1.))/vec2(8.,2.);
       // au but, des flashs d’appareils photo crépitent dans les tribunes
       vQ=uv;vF=step(.982,fract(ph*113.7+floor(t*11.+ph*5.)*.6180339))*flash;`);
@@ -534,7 +597,7 @@ function buildWorld(scene, renderer, stade) {
     eG.material.color.setRGB(...T.envg).multiplyScalar(0.6 + m.flood * 0.5); eL.color.setScalar(4 + 9 * m.flood); eD.color.setRGB(0.05, 0.055, 0.07); renderer.toneMapping = tm;
     if (w.env) w.env.dispose(); w.env = pm.fromScene(envS, 0.012); scene.environment = w.env.texture;
     scene.fog = new THREE.Fog(lin(m.fog), m.near || 300, m.far || 1700); sun.color.copy(lin(m.key)); sun.intensity = m.keyI; w.sunDir.set(m.sun[0], 0, m.sun[2]).normalize().multiplyScalar(0.72); w.sunDir.y = Math.max(0.78, m.sun[1]); w.sunDir.normalize();
-    hemi.color.copy(lin(m.sky)); hemi.groundColor.copy(lin(m.gnd)); hemi.intensity = m.hemi; mats.lamp.color.setRGB(1, 0.96, 0.88).multiplyScalar(0.6 + 4.2 * m.flood); adM.color.setScalar(0.8 + 0.8 * Math.min(1, m.flood)); gU.lum.value = m.flood > 1.2 ? 0.5 : 0.85; wM.color.setRGB(1, 0.62, 0.25).multiplyScalar(m.stars > 0.1 ? 2.4 : 0.12); renderer.toneMappingExposure = m.exp; scene.traverse(o => { if (o.material && o.material.isMeshStandardMaterial) o.material.needsUpdate = true; });
+    hemi.color.copy(lin(m.sky)); hemi.groundColor.copy(lin(m.gnd)); hemi.intensity = m.hemi; mats.lamp.color.setRGB(1, 0.96, 0.88).multiplyScalar(0.6 + 4.2 * m.flood); tU.lampC.value.copy(mats.lamp.color); adM.color.setScalar(0.8 + 0.8 * Math.min(1, m.flood)); gU.lum.value = m.flood > 1.2 ? 0.5 : 0.85; wM.color.setRGB(1, 0.62, 0.25).multiplyScalar(m.stars > 0.1 ? 2.4 : 0.12); renderer.toneMappingExposure = m.exp; scene.traverse(o => { if (o.material && o.material.isMeshStandardMaterial) o.material.needsUpdate = true; });
   };
   // libérer le décor avant d'en construire un autre
   w.dispose = () => {
@@ -659,7 +722,7 @@ function makeStorm(root, sky, hemi, renderer, mood) {
 // sols du hockey et du basket, peints à la volée
 function iceTex() {
   const t = canvasTex(512, 512, g => {
-    g.fillStyle = '#bdd3e4'; g.fillRect(0, 0, 512, 512);
+    g.fillStyle = '#a3bfd8'; g.fillRect(0, 0, 512, 512);
     for (let k = 0; k < 900; k++) { const x = Math.random() * 512, y = Math.random() * 512, a = Math.random() * 6.28, l = 6 + Math.random() * 70; g.strokeStyle = Math.random() < 0.6 ? 'rgba(255,255,255,.55)' : 'rgba(110,145,185,.22)'; g.lineWidth = 0.6 + Math.random(); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.6, y + Math.sin(a) * l * 0.6, x + Math.cos(a + 0.25) * l, y + Math.sin(a + 0.25) * l); g.stroke(); }
     g.strokeStyle = 'rgba(70,125,185,.13)'; g.lineWidth = 3; const r = 512 / 6; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 7; j++) { hexPath(g, i * r * 1.5, j * r * 0.866 + (i & 1 ? r * 0.433 : 0), r / 2); g.stroke(); }
   }, true);

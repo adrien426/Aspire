@@ -169,6 +169,8 @@ const ENGINES = {
   dytique: { k: 1.1, o2: 0.503, o3: 1.502, lp: 90, beat: 0.167, thump: 1.3, wave: 'sawtooth' },
   capricorne: { k: 0.95, o2: 0.4985, o3: 1.752, lp: 30, beat: 0.2, thump: 1.2, wave: 'sawtooth' }
 };
+// fréquence et force du roulement, force des craquements, selon la surface
+const ROLL = { herbe: [380, 0.05, 0], neige: [1200, 0.025, 0.2], sable: [2600, 0.05, 0.07], eau: [2000, 0.08, 0], glace: [5200, 0.03, 0], bois: [250, 0.08, 0], cire: [460, 0.04, 0] };
 const SND = {
   ctx: null, on: true,
   start() {
@@ -203,6 +205,10 @@ const SND = {
       const side = A.createStereoPanner ? A.createStereoPanner() : null; if (side) side.connect(out); this.rival = loop('bandpass', 950, 0.9, side || out); this.rival.side = side;
       // la pluie : un crépitement aigu et un fond d'averse
       this.rain = loop('highpass', 2600, 0.4); this.downpour = loop('lowpass', 800, 0.6);
+      // roulement : le bruit des pneus selon le sol, et des craquements de grains pour la neige et le sable
+      const gb = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), ge = gb.getChannelData(0);
+      for (let n = 0; n < 1400; n++) { const at = Math.random() * ge.length | 0, len = A.sampleRate * (0.0008 + Math.random() * 0.0025) | 0, v = Math.random() ** 2; for (let k = 0; k < len; k++) ge[(at + k) % ge.length] += (Math.random() * 2 - 1) * v * (1 - k / len); }
+      this.roll = loop('bandpass', 500, 0.7); this.grain = loop('highpass', 700, 0.5, out, gb);
       // moteur : trois oscillateurs passés dans une saturation douce, pour les harmoniques d'un vrai moteur
       const o = A.createOscillator(), o2 = A.createOscillator(), o3 = A.createOscillator(), drive = A.createGain(), shape = A.createWaveShaper(), lp = A.createBiquadFilter(), g = A.createGain();
       const curve = new Float32Array(1024); for (let k = 0; k < 1024; k++) curve[k] = Math.tanh(2.4 * (k / 511.5 - 1)) / Math.tanh(2.4); shape.curve = curve;
@@ -228,6 +234,9 @@ const SND = {
     // lever de pied à haut régime : l'échappement crépite
     if (on && this.load === 1 && load < 1 && sp > 0.55) for (let k = 0; k < 3; k++) this.tone(120 + Math.random() * 60, 0.05, 'square', 0.07 * motor, 45, 0.03 + k * 0.06 + Math.random() * 0.02);
     this.load = load;
+    // roulement selon la surface : bruissement de l'herbe, neige qui craque, sable qui siffle, eau, glace, parquet
+    const R = ROLL[G.surf] || ROLL.herbe, v = on && car?.grounded && !AR.pit ? clamp(car.v.length() / 46, 0, 1) : 0;
+    s(this.roll.fl.frequency, R[0] * (0.8 + v * 0.4)); s(this.roll.g.gain, v * v * R[1] * motor); s(this.grain.g.gain, v * R[2] * motor);
     // pneus : un raclement sur la pelouse, un crissement sur le parquet, un chuintement sur la glace
     const slide = on && car?.grounded ? clamp(((car.slip || 0) - 6) / 26, 0, 1) : 0, wood = !!AR.hoop, ice = AR.mode === 'hockey';
     s(this.skid.fl.frequency, ice ? 3600 : wood ? 1200 : 620 + slide * 320); s(this.skid.g.gain, slide * (ice ? 0.09 : wood ? 0.05 : 0.17) * motor);

@@ -2,6 +2,7 @@
 // Effets : particules, traînées, traces de pneus, explosion de but, halo lumineux et flou de vitesse.
 const rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 const DYN = THREE.DynamicDrawUsage;
+const FIRE = [new THREE.Color(1, 0.86, 0.46), new THREE.Color(1, 0.5, 0.1), new THREE.Color(0.8, 0.2, 0.03)], SOOT = new THREE.Color(0.09, 0.08, 0.08);
 
 // Un seul nuage de points pour tout : k = 0 additif (étincelle), k = 1 opaque (fumée, terre).
 class Parts {
@@ -37,7 +38,57 @@ class Parts {
     }
     this.g.setDrawRange(0, n); this.pos.needsUpdate = this.col.needsUpdate = this.siz.needsUpdate = true;
   }
+  // boule de feu : des bouffées orange à cœur clair qui gonflent, puis une colonne de fumée noire qui monte
+  fireball(p, s = 1) {
+    for (let i = 0, n = 22 * s | 0; i < n; i++) { const a = Math.random() * 6.283, v = (3 + Math.random() * 9) * s; this.emit(p.x + rnd(0.7 * s), p.y + rnd(0.5 * s), p.z + rnd(0.7 * s), Math.cos(a) * v, Math.random() * v * 0.85, Math.sin(a) * v, FIRE[1 + i % 2], 0.32 + Math.random() * 0.45, 0.9 * s, 3.9 * s, 0.55, 0.42, -3, 3.6); if (!(i % 4)) this.emit(p.x, p.y + 0.3, p.z, Math.cos(a) * v * 0.4, v * 0.3, Math.sin(a) * v * 0.4, FIRE[0], 0.18 + Math.random() * 0.14, 1.4 * s, 2.6 * s, 0.7, 0, 0, 3); }
+    for (let i = 0, n = 16 * s | 0; i < n; i++) this.emit(p.x + rnd(1.1 * s), p.y + rnd(0.6), p.z + rnd(1.1 * s), rnd(3), 2.2 + Math.random() * 4.2, rnd(3), SOOT, 1.7 + Math.random() * 1.5, 1.5 * s, 6.4 * s, 0.85, 1, -1.8, 1.3);
+  }
   clear() { for (const e of this.d) e.t = 0; }
+}
+
+// Épave d'une voiture pulvérisée : ses roues et des morceaux de carrosserie volent, rebondissent puis disparaissent ;
+// une trace noire reste un moment sur le sol.
+class Wreck {
+  constructor(scene) {
+    this.scene = scene; this.bits = []; this.next = 0; this.box = new THREE.BoxGeometry(1, 1, 1); this.mats = {};
+    const tex = canvasTex(128, 128, g => {
+      const r = g.createRadialGradient(64, 64, 4, 64, 64, 62); r.addColorStop(0, 'rgba(6,5,4,.9)'); r.addColorStop(0.5, 'rgba(12,9,7,.55)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+      for (let k = 0; k < 46; k++) { const a = Math.random() * 6.283, q = 18 + Math.random() * 22, e = q + 8 + Math.random() * 20; g.strokeStyle = `rgba(8,6,4,${0.2 + Math.random() * 0.4})`; g.lineWidth = 1 + Math.random() * 2.5; g.beginPath(); g.moveTo(64 + Math.cos(a) * q, 64 + Math.sin(a) * q); g.lineTo(64 + Math.cos(a) * e, 64 + Math.sin(a) * e); g.stroke(); }
+    });
+    this.marks = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 1; scene.add(m); return { m, t: 0 }; });
+  }
+  // `hex` : la peinture de la voiture, pour les morceaux de carrosserie
+  wreck(car, hex) {
+    const u = car.mesh.userData; if (!u.wheels) return;
+    car.mesh.updateMatrixWorld(true);
+    const out = new V3(), add = (o, r) => {
+      out.copy(o.position).sub(car.p).setY(0); if (out.lengthSq() < 0.01) out.set(rnd(), 0, rnd()); out.normalize();
+      const v = new V3().copy(car.v).multiplyScalar(0.4).addScaledVector(out, 5 + Math.random() * 11); v.y += 7 + Math.random() * 9;
+      o.castShadow = true; this.scene.add(o); this.bits.push({ o, v, r, t: 0, s: o.scale.clone(), a: new V3(rnd(), rnd(), rnd()).normalize(), w: 6 + Math.random() * 12 });
+    };
+    for (const w of u.wheels) { const o = w.r.clone(); w.r.getWorldPosition(o.position); w.r.getWorldQuaternion(o.quaternion); w.r.getWorldScale(o.scale); add(o, 0.42); }
+    const m = this.mats[hex] || (this.mats[hex] = new THREE.MeshStandardMaterial({ color: lin(hex), metalness: 0.55, roughness: 0.32 }));
+    // capot, deux portières, aileron, pare-chocs
+    for (const [sx, sy, sz, ox, oy, oz] of [[1.15, 0.07, 0.85, 0, 0.45, 0.85], [0.08, 0.5, 1.05, 0.78, 0.1, 0], [0.08, 0.5, 1.05, -0.78, 0.1, 0], [1.3, 0.08, 0.28, 0, 0.6, -1.2], [1.45, 0.26, 0.2, 0, -0.05, 1.45]]) {
+      const o = new THREE.Mesh(this.box, m); o.scale.set(sx, sy, sz); o.position.set(ox, oy, oz).applyQuaternion(car.q).add(car.p); o.quaternion.copy(car.q); add(o, Math.max(0.08, sy / 2));
+    }
+    if (car.p.y < 2.2) { const k = this.marks[this.next = (this.next + 1) % this.marks.length], d = 5.5 + Math.random() * 2; k.t = 12; k.m.position.set(car.p.x, 0.028, car.p.z); k.m.rotation.z = Math.random() * 6.28; k.m.scale.set(d, d, 1); k.m.visible = true; }
+  }
+  step(dt) {
+    for (let k = this.bits.length - 1; k >= 0; k--) {
+      const b = this.bits[k], p = b.o.position; b.t += dt;
+      b.v.y -= TUNE.g * dt; p.addScaledVector(b.v, dt);
+      if (p.y < b.r) { p.y = b.r; if (b.v.y < 0) b.v.y *= -0.36; const f = Math.exp(-3 * dt); b.v.x *= f; b.v.z *= f; b.w *= f; }
+      if (Math.abs(p.x) > AR.W - 1) { p.x = Math.sign(p.x) * (AR.W - 1); b.v.x *= -0.4; }
+      const end = Math.abs(p.x) < AR.GW - 1 ? AR.L + AR.GD - 1 : AR.L - 1;
+      if (Math.abs(p.z) > end) { p.z = Math.sign(p.z) * end; b.v.z *= -0.4; }
+      b.o.rotateOnWorldAxis(b.a, b.w * dt);
+      if (b.t > 2.7) b.o.scale.copy(b.s).multiplyScalar(Math.max(0.001, 1 - (b.t - 2.7) / 0.6));
+      if (b.t > 3.3) { this.scene.remove(b.o); this.bits.splice(k, 1); }
+    }
+    for (const k of this.marks) if (k.t > 0) { k.t -= dt; k.m.material.opacity = Math.min(1, k.t / 4) * 0.85; k.m.visible = k.t > 0; }
+  }
+  clear() { for (const b of this.bits) this.scene.remove(b.o); this.bits.length = 0; for (const k of this.marks) { k.t = 0; k.m.visible = false; } }
 }
 
 // Rubans lumineux laissés par les roues à pleine vitesse et par le ballon frappé fort.
@@ -77,17 +128,19 @@ class Ribbons {
   clear() { for (const L of this.pts) for (const e of L) { e.a = 0; e.p.set(0, -9, 0); } }
 }
 
-// Traces de gomme sur la pelouse, tampon circulaire, effacement progressif dans le shader.
+// Traces au sol (gomme d'un dérapage, ou roues dans la neige et le sable), tampon circulaire, effacement progressif
+// dans le shader. `o` : durée en secondes, longueur mini et maxi d'un segment (au carré), couleur et opacité (look).
 class Skids {
-  constructor(scene, n = 420) {
-    this.n = n; this.i = 0; this.last = {}; const g = this.g = new THREE.BufferGeometry(), I = []; this.pos = new THREE.BufferAttribute(new Float32Array(n * 12), 3).setUsage(DYN); this.t = new THREE.BufferAttribute(new Float32Array(n * 8).fill(-99), 2).setUsage(DYN); g.setAttribute('position', this.pos); g.setAttribute('t', this.t);
-    for (let k = 0; k < n; k++) I.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4 + 1, k * 4 + 3, k * 4 + 2); g.setIndex(I); this.u = { now: { value: 0 } };
-    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, vertexShader: 'attribute vec2 t;uniform float now;varying float a;varying float e;void main(){a=clamp(1.-(now-t.x)/7.,0.,1.);e=t.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float a;varying float e;void main(){gl_FragColor=vec4(.035,.045,.02,a*.42*smoothstep(1.,.55,abs(e)));}' })); this.m.frustumCulled = false; this.m.renderOrder = 1; scene.add(this.m);
+  constructor(scene, n = 420, o = {}) {
+    this.min = o.min ?? 0.12; this.max = o.max ?? 9; this.n = n; this.i = 0; this.last = {}; const g = this.g = new THREE.BufferGeometry(), I = []; this.pos = new THREE.BufferAttribute(new Float32Array(n * 12), 3).setUsage(DYN); this.t = new THREE.BufferAttribute(new Float32Array(n * 8).fill(-99), 2).setUsage(DYN); g.setAttribute('position', this.pos); g.setAttribute('t', this.t);
+    for (let k = 0; k < n; k++) I.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4 + 1, k * 4 + 3, k * 4 + 2); g.setIndex(I); this.u = { now: { value: 0 }, col: { value: new V3(0.035, 0.045, 0.02) }, al: { value: 0.42 }, fade: { value: o.fade ?? 7 } };
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, vertexShader: 'attribute vec2 t;uniform float now,fade;varying float a;varying float e;void main(){a=clamp(1.-(now-t.x)/fade,0.,1.);e=t.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 col;uniform float al;varying float a;varying float e;void main(){gl_FragColor=vec4(col,a*al*smoothstep(1.,.55,abs(e)));}' })); this.m.frustumCulled = false; this.m.renderOrder = 1; scene.add(this.m);
   }
   mark(id, x, z, sx, sz, now) {
-    const l = this.last[id]; if (l && now - l.now < 0.2) { const d = (x - l.x) ** 2 + (z - l.z) ** 2; if (d < 0.12) { l.now = now; return; } if (d < 9) { const k = this.i = (this.i + 1) % this.n, P = this.pos.array, T = this.t.array; P.set([l.x + l.sx, 0.022, l.z + l.sz, l.x - l.sx, 0.022, l.z - l.sz, x + sx, 0.022, z + sz, x - sx, 0.022, z - sz], k * 12); T.set([now, 1, now, -1, now, 1, now, -1], k * 8); this.pos.needsUpdate = this.t.needsUpdate = true; } }
+    const l = this.last[id]; if (l && now - l.now < 0.2) { const d = (x - l.x) ** 2 + (z - l.z) ** 2; if (d < this.min) { l.now = now; return; } if (d < this.max) { const k = this.i = (this.i + 1) % this.n, P = this.pos.array, T = this.t.array; P.set([l.x + l.sx, 0.022, l.z + l.sz, l.x - l.sx, 0.022, l.z - l.sz, x + sx, 0.022, z + sz, x - sx, 0.022, z - sz], k * 12); T.set([now, 1, now, -1, now, 1, now, -1], k * 8); this.pos.needsUpdate = this.t.needsUpdate = true; } }
     this.last[id] = { x, z, sx, sz, now };
   }
+  clear() { this.t.array.fill(-99); this.t.needsUpdate = true; this.last = {}; }
 }
 
 // Explosion de but : éclats hexagonaux, onde de choc, boule de lumière.
@@ -96,7 +149,7 @@ class Boom {
     this.t = 9; const n = this.n = 110; const g = new THREE.CylinderGeometry(0.42, 0.42, 0.09, 6); this.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.4, emissive: 0xffffff });
     this.sh = new THREE.InstancedMesh(g, this.mat, n); this.sh.frustumCulled = false; this.sh.visible = false; scene.add(this.sh); this.d = Array.from({ length: n }, () => ({ p: new V3(), v: new V3(), a: new V3(), w: 0, s: 1 }));
     const S = f => new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color() }, a: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexShader: 'varying vec3 n,v;varying vec2 u;void main(){u=uv;vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}', fragmentShader: `varying vec3 n,v;varying vec2 u;uniform vec3 c;uniform float a;void main(){${f}}` });
-    this.wave = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), S('float f=pow(1.-abs(dot(normalize(n),normalize(v))),3.);gl_FragColor=vec4((c+f*.4)*f*a,1.);'));
+    this.wave = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), S('float f=pow(1.-abs(dot(normalize(n),normalize(v))),4.5);gl_FragColor=vec4((c+f*.4)*f*a,1.);'));
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 6, 1), S('float r=length(u-.5)*2.;gl_FragColor=vec4((c+.25)*a*smoothstep(.72,1.,r),1.);')); this.ring.rotation.x = -Math.PI / 2; this.core = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), S('float r=length(u-.5)*2.;float g=pow(max(0.,1.-r),2.2);gl_FragColor=vec4((c+g)*g*a,1.);'));
     // colonne de lumière et seconde onde au sol, réservées aux buts
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1, 1, 28, 1, true), S('float k=1.-u.y;float f=pow(abs(dot(normalize(n),normalize(v))),1.5);gl_FragColor=vec4((c*1.2+k*k*k*.5)*k*f*a,1.);'));
@@ -111,7 +164,7 @@ class Boom {
   step(dt, cam) {
     if (this.t > 3) return; this.t += dt; const t = this.t, w = this.pw;
     this.d.forEach((e, k) => { e.v.y -= 16 * dt; e.v.multiplyScalar(1 - 0.7 * dt); e.p.addScaledVector(e.v, dt); if (e.p.y < 0.2) { e.p.y = 0.2; e.v.y *= -0.45; e.v.x *= 0.7; e.v.z *= 0.7; } this.o.position.copy(e.p); this.o.quaternion.setFromAxisAngle(e.a, e.w * t); this.o.scale.setScalar(e.s * clamp((2.6 - t) * 1.6, 0.0001, 1)); this.o.updateMatrix(); this.sh.setMatrixAt(k, this.o.matrix); }); this.sh.instanceMatrix.needsUpdate = true;
-    this.wave.scale.setScalar(1 + 34 * w * (1 - Math.exp(-3.4 * t))); this.wave.material.uniforms.a.value = 1.3 * Math.exp(-3.1 * t); this.ring.scale.setScalar(1 + 44 * w * (1 - Math.exp(-2.8 * t))); this.ring.material.uniforms.a.value = 0.9 * Math.exp(-3.4 * t); this.core.scale.setScalar((9 + 16 * t) * w); this.core.quaternion.copy(cam.quaternion); this.core.material.uniforms.a.value = 2.2 * Math.exp(-4.6 * t);
+    this.wave.scale.setScalar(1 + 34 * w * (1 - Math.exp(-3.4 * t))); this.wave.material.uniforms.a.value = (w > 1 ? 1 : 0.45) * (cam.position.distanceTo(this.wave.position) < this.wave.scale.x ? 0.22 : 1) * Math.exp(-3.1 * t); this.ring.scale.setScalar(1 + 44 * w * (1 - Math.exp(-2.8 * t))); this.ring.material.uniforms.a.value = 0.9 * Math.exp(-3.4 * t); this.core.scale.setScalar((9 + 16 * t) * w); this.core.quaternion.copy(cam.quaternion); this.core.material.uniforms.a.value = 2.2 * Math.exp(-4.6 * t);
     const h = 46 * w * (1 - Math.exp(-7 * t)) + 0.1, r = (2 + 4 * (1 - Math.exp(-2 * t))) * w; this.beam.scale.set(r, h, r); this.beam.position.y = h / 2; this.beam.material.uniforms.a.value = 1.6 * Math.exp(-2 * t);
     const t2 = Math.max(0, t - 0.22); this.ring2.scale.setScalar(1 + 30 * w * (1 - Math.exp(-2.2 * t2))); this.ring2.material.uniforms.a.value = t2 ? 0.75 * Math.exp(-2.6 * t2) : 0;
     if (t > 2.7) { this.sh.visible = false; for (const m of this.all) m.visible = false; this.t = 9; }

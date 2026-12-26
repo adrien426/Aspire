@@ -51,7 +51,7 @@ La ligne **Variante** change les règles des jeux à ballon : Ballon de plage, B
 
 ## Cinq stades
 
-La ligne **Stade** choisit le décor, ou « Au hasard » : **La Ruche** (montagnes, lac et chalets), **Pic Givré** (neige qui tombe, sapins blancs), **Marais aux lucioles** (la nuit et la brume), **Les Dunes** (sable, cactus et vent) et **Soir d’orage** (pluie battante, flaques qui se rident, pelouse luisante, éclairs puis tonnerre). Les dimensions et la physique sont les mêmes partout. En ligne, l'hôte choisit pour tout le salon ; en classé, le stade est tiré au hasard.
+La ligne **Stade** choisit le décor, ou « Au hasard » : **La Ruche** (montagnes, lac et chalets), **Pic Givré** (neige qui tombe, sapins blancs), **Marais aux lucioles** (la nuit et la brume), **Les Dunes** (sable, cactus et vent) et **Soir d’orage** (pluie battante, flaques qui se rident et renvoient les projecteurs, pelouse luisante, éclairs puis tonnerre). Chaque sol a son aspect et son bruit de roulement : traces de roues et neige projetée au Pic Givré, sable ridé, ornières et poussière aux Dunes, gerbes d’eau dans les flaques. La glace du hockey et le parquet du basket reflètent les lumières. Les dimensions et la physique sont les mêmes partout. En ligne, l'hôte choisit pour tout le salon ; en classé, le stade est tiré au hasard.
 
 ## Coupe de la Ruche
 
@@ -133,7 +133,9 @@ Une présentation montre les deux équipes et leurs voitures pendant le survol d
 - **Filet** : il se creuse où une voiture le heurte, ondule, se retend, et se gonfle sous le souffle d’un but.
 - **Voitures** : les feux stop s’allument au freinage, les feux de recul en marche arrière, les phares de nuit et sous l’orage.
 - **Pelouse** : l’herbe se couche sous les roues et le ballon, et garde la trace un instant.
-- **Tribunes et abords** : drapeaux, chants rythmés quand le jeu se calme, confettis à chaque but, feu d’artifice le soir, photographes derrière les buts et caméra sur câbles qui suit le ballon.
+- **Explosions** : un but part en boule de feu et en fumée ; une voiture démolie laisse voler ses roues et des bouts de carrosserie, et marque le sol de suie.
+- **Tribunes et abords** : drapeaux, chants rythmés quand le jeu se calme, ola de temps en temps, confettis à chaque but, feu d’artifice le soir, oiseaux quand le temps est sec, photographes derrière les buts qui suivent le ballon de leur objectif, et caméra sur câbles tendus entre quatre mâts.
+- **Médailles** : première touche à l’engagement, touche aérienne ou retournée, dégagement, centre, arrêt, but aérien, de loin, à l’envers, tour du chapeau, but en or, tonneaux.
 - **Commentateur** : la voix française de l’appareil annonce le coup d’envoi, les buts, les arrêts, les poteaux, la dernière minute et la fin. Sans voix française installée, il se tait ; il se coupe dans les réglages.
 
 En fin de match, **Statistiques du match** compare les deux équipes (possession, présence dans chaque camp, tirs, arrêts, touches), détaille chaque voiture (vitesses, boost, temps en l’air, mètres parcourus) et dessine deux cartes de chaleur : tes déplacements et le ballon.
@@ -184,7 +186,7 @@ Les menus sont faits pour un téléphone, droit ou couché : sur un écran couch
 
 Ouvrir le lien, puis dans le menu du navigateur « Ajouter à l'écran d'accueil » : le jeu se lance ensuite en plein écran, sans barre d'adresse (sur iPhone, c'est la seule façon d'avoir le plein écran). La connexion reste nécessaire.
 
-L'écran reste allumé pendant une partie et le son se coupe quand on quitte l'application. En match, tous les bruitages sont synthétisés par le code : écho du stade, foule qui gronde, chante puis explose au but, pneus qui raclent en glisse (et crissent sur le parquet), un moteur différent pour chaque voiture, celui de la voiture la plus proche entendu au passage, nitro d'un rival entendu de son côté, poteau qui sonne, filet qui claque, pluie et tonnerre. La musique des menus, composée pour le jeu, démarre au premier toucher et se tait pendant les matchs. La qualité d'image se règle seule et baisse si l'image rame ; *Réglages → Afficher les images par seconde* montre ce que donne le téléphone.
+L'écran reste allumé pendant une partie et le son se coupe quand on quitte l'application. En match, tous les bruitages sont synthétisés par le code : écho du stade, foule qui gronde, chante puis explose au but, pneus qui raclent en glisse (et crissent sur le parquet), roulement différent sur l’herbe, la neige, le sable, l’eau, la glace et le parquet, un moteur différent pour chaque voiture, celui de la voiture la plus proche entendu au passage, nitro d'un rival entendu de son côté, poteau qui sonne, filet qui claque, pluie et tonnerre. La musique des menus, composée pour le jeu, démarre au premier toucher et se tait pendant les matchs. La qualité d'image se règle seule et baisse si l'image rame ; *Réglages → Afficher les images par seconde* montre ce que donne le téléphone.
 
 ## Lancer
 

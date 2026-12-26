@@ -121,7 +121,7 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, 0.4, 2
 setArena(SET.mode);
 let W = buildWorld(scene, renderer, stadeFor());
 // deux traînées par voiture (huit au plus), et une dernière pour le ballon
-const BALL_TRAIL = 16, fx = new Parts(scene), rb = new Ribbons(scene, BALL_TRAIL + 1), skids = new Skids(scene), boom = new Boom(scene), post = new Post(renderer);
+const BALL_TRAIL = 16, fx = new Parts(scene), rb = new Ribbons(scene, BALL_TRAIL + 1), skids = new Skids(scene), tracks = new Skids(scene, 2400, { min: 1.7, max: 25, fade: 20 }), boom = new Boom(scene), wreck = new Wreck(scene), post = new Post(renderer);
 rb.face.add(BALL_TRAIL);
 let halo = lampHalos(W.root, W);
 const blobT = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.8)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
@@ -176,7 +176,7 @@ $('c').addEventListener('webglcontextrestored', () => setTimeout(() => { skyNow 
 const ball = new Ball();
 const G = { phase: 'menu', cars: [], score: [0, 0], clock: 180, t: 0, wait: 0, intro: 0, over: false, demo: true, drill: null, duo: null, touches: [], hype: 0, shake: 0, rec: [], recN: 0, predT: 0, save: null, paused: false, win: [] };
 let me = null, camSnap = true;
-const GLOW = TEAMS.map(t => new THREE.Color(t.glow)), SOLO_GLOW = SOLO.map(t => new THREE.Color(t.glow)), GLOWL = TEAMS.map(t => lin(t.glow)), AMBER = new THREE.Color(1, 0.4, 0.07), SMOKE = new THREE.Color(0.52, 0.52, 0.56), DUST = new THREE.Color(0.2, 0.25, 0.1), WATER = new THREE.Color(0.55, 0.62, 0.72), WHITE = new THREE.Color(1, 0.97, 0.9), SPARK = new THREE.Color(1, 0.72, 0.3);
+const GLOW = TEAMS.map(t => new THREE.Color(t.glow)), SOLO_GLOW = SOLO.map(t => new THREE.Color(t.glow)), GLOWL = TEAMS.map(t => lin(t.glow)), AMBER = new THREE.Color(1, 0.4, 0.07), SMOKE = new THREE.Color(0.52, 0.52, 0.56), DUST = new THREE.Color(0.2, 0.25, 0.1), SNOWC = new THREE.Color(0.93, 0.96, 1), SAND = new THREE.Color(0.72, 0.53, 0.31), RUBBER = new THREE.Color(0.7, 0.7, 0.72), WATER = new THREE.Color(0.55, 0.62, 0.72), WHITE = new THREE.Color(1, 0.97, 0.9), SPARK = new THREE.Color(1, 0.72, 0.3);
 function line(box, parts, ms) { if (G.demo || (box === 'chat' && !SET.chatOn)) return; const d = document.createElement('div'), F = $(box); for (const [bold, s] of parts) { const e = document.createElement(bold ? 'b' : 'span'); e.textContent = s; d.append(e); } F.append(d); while (F.children.length > 3) F.firstChild.remove(); setTimeout(() => d.remove(), ms); }
 const toast = (s, ms = 1700) => line('feed', [[0, s]], ms);
 // message visible aussi dans les menus, là où les annonces de match ne s'affichent pas
@@ -226,7 +226,7 @@ function addCar(r, net) {
   c.off = new V3(); c.seen = new V3(); c.qoff = new Q4(); c.seenQ = new Q4(); c.netIn = NEUTRAL; scene.add(c.mesh); G.cars.push(c);
 }
 function setup(o) {
-  viewStop(true); tapeReset(); clearCars(); fx.clear(); rb.clear(); showsClear(); boom.t = 2.9; showGates(false); if (targetM) targetM.visible = false; tutoHide(); document.body.classList.toggle('tuto', o.drill === 'tuto');
+  viewStop(true); tapeReset(); clearCars(); fx.clear(); rb.clear(); showsClear(); boom.t = 2.9; wreck.clear(); skids.clear(); tracks.clear(); showGates(false); if (targetM) targetM.visible = false; tutoHide(); document.body.classList.toggle('tuto', o.drill === 'tuto');
   // en classé : le jeu, le format et la durée viennent de la file choisie, avec les règles standard
   const net = o.net, file = o.ranked && PLAYLISTS[o.ranked.pl], cup = o.cup ? cupLoad() : null, opt = net ? net.cfg : file ? { ...RULES, mode: file.mode, size: String(file.size), time: '5' } : cup ? { ...RULES, mode: cup.mode, size: String(cup.size), time: '3' } : SET;
   G.cup = cup ? { opp: cupOpponent(cup), round: cup.round } : null;
@@ -235,12 +235,13 @@ function setup(o) {
   G.duo = !o.demo && !o.drill && !net && !o.cup && !o.ranked && o.duo && o.duo !== 'non' ? o.duo : null; if (!G.duo) duoStop();
   // en ligne, c'est l'hôte qui choisit le stade ; en classé, il est tiré au sort
   useArena(mode, net ? net.cfg.stade : o.ranked ? pick(Object.keys(STADES)) : stadeFor(!o.demo && !o.keep));
-  DUST.setRGB(...(W.grass ? STADES[W.stade].dust : [0.2, 0.25, 0.1])); padLabels(o.drill === 'tuto' ? DEFBIND : SET.bind); modeReset([]); MX.ev.length = 0; document.body.classList.toggle('ffa', AR.pit && !o.demo); $('ffa').hidden = !AR.pit || !!o.demo;
+  DUST.setRGB(...(W.grass ? STADES[W.stade].dust : [0.2, 0.25, 0.1])); surfaceLook(); padLabels(o.drill === 'tuto' ? DEFBIND : SET.bind); modeReset([]); MX.ev.length = 0; document.body.classList.toggle('ffa', AR.pit && !o.demo); $('ffa').hidden = !AR.pit || !!o.demo;
   rules(o.drill || o.demo, opt);
   document.body.classList.toggle('pouvoirs', (powered() || mode === 'aiguillon') && !o.demo);
   if (AR.pit) { TUNE.boost = 'recharge'; TUNE.demo = 'non'; EJ.target = +(opt.rounds || SET.rounds) || 3; }
   if (mode === 'alveoles' && TUNE.boost === 'normal') TUNE.boost = 'infini'; // pas de fleurs sur le sol d'alvéoles
-  if (mode === 'hockey') { const k = TUNE.ballR / BASE.ballR; TUNE.mass *= 1.5; ball.shape(3.4 * k, 1.15 * k); } else ball.shape(TUNE.ballR * (mode === 'basket' ? 1.04 : 1));
+  // dimensions du genre : palet de 114 uu de rayon sur 62 de haut, plus lourd ; ballon plus gros au basket et sur les alvéoles
+  if (mode === 'hockey') { const k = TUNE.ballR / BASE.ballR; TUNE.mass *= 5 / 3; ball.shape(3.57 * k, 0.98 * k); } else ball.shape(TUNE.ballR * (mode === 'basket' ? 1.039 : mode === 'alveoles' ? 1.081 : 1));
   // basket : le ballon se soulève plus facilement, et le percuter en montant l'envoie vers le panier (tir en saut)
   if (mode === 'basket') { TUNE.lift = 0.55; TUNE.pop = 1; TUNE.popV = 10; }
   ball.q.identity(); ballLook(mode);
@@ -385,8 +386,9 @@ function hitFx(c, s) {
 }
 function onTouch(c, s) {
   hitFx(c, s);
+  if (G.kick && !G.drill && !G.demo && (c.human || c.pid != null)) bonus(c, 10, 'Première touche');
   G.kick = false; c.st.touche++; if (G.tuto) { G.tuto.touched = true; G.tuto.frozen = false; }
-  const flip = c.u.y < -0.35; G.lastTouch = { c, y: c.p.y, z: c.p.z, air: !c.grounded, flip };
+  const flip = c.u.y < -0.35; G.lastTouch = { c, y: c.p.y, z: c.p.z, air: !c.grounded, flip, back: c.f.z * Math.sign(homeZ(c)) > 0.6 };
   if ((c.human || c.pid != null) && !c.grounded && c.p.y > 8 && G.t - (c.medalT ?? -9) > 2) { c.medalT = G.t; medal(c, flip ? 'Retourné' : 'Touche aérienne', 10); }
   const l = G.touches[G.touches.length - 1];
   if (!l || l.c !== c || G.t - l.t > 0.5) G.touches.push({ c, t: G.t }); else l.t = G.t;
@@ -494,7 +496,7 @@ function goal(z) {
   const sc = last?.c;
   if (sc && (sc.human || sc.pid != null) && !G.drill) {
     const t = G.lastTouch;
-    if (t?.c === sc) { if (t.air && t.y > 8) { sc.st.aerien++; medal(sc, goalWord() + ' aérien', 20); } if (t.flip) medal(sc, goalWord() + ' en retourné', 20); if (Math.abs(z - t.z) > AR.L * 1.25) medal(sc, goalWord() + ' de loin', 20); }
+    if (t?.c === sc) { if (t.air && t.y > 8) { sc.st.aerien++; medal(sc, goalWord() + ' aérien', 20); } if (t.flip) medal(sc, goalWord() + ' en retourné', 20); if (Math.abs(z - t.z) > AR.L * 1.25) medal(sc, goalWord() + ' de loin', 20); if (t.back) medal(sc, goalWord() + ' à l’envers', 10); }
     if (sc.st.but === 3) medal(sc, 'Tour du chapeau', 25);
     if (G.over === 'extra') medal(sc, goalWord() + ' en or', 25);
   }
@@ -538,15 +540,16 @@ function presentation(line) {
   big(); $('big').className = 'pres'; $('big').append(box);
 }
 function explode(p, team, side, kind) {
-  G.shake = 1; post.fc.copy(GLOW[team]); post.flash = 0.55; G.lamp = 1; W.netBlast(p); W.show.goal(side, team, clockT, calm);
+  // l'éclair sur toute l'image reste bref et pâle : c'est l'explosion elle-même qui porte la couleur
+  G.shake = 1; post.fc.copy(GLOW[team]).lerp(WHITE, 0.5); post.flash = calm ? 0 : 0.22; G.lamp = 1; W.netBlast(p); W.show.goal(side, team, clockT, calm);
   if (kind && kind !== 'eclats' && kind in BOOMS) return goalShow(kind, p, team, side);
-  G.shake = 1; post.fc.copy(GLOW[team]); post.flash = 0.55; boom.fire(p, GLOWL[team], 1.7, side); fx.burst(p, 150, 55, GLOW[team], 1.2, 0.95, 0.08, 14); fx.burst(p, 100, 32, AMBER, 1, 0.85, 0.08, 18); fx.smoke(p, 30, 16, SMOKE, 1.8, 6, 0.45); G.lamp = 1;
+  boom.fire(p, GLOWL[team], 1.7, side); fx.fireball(p, 2); fx.burst(p, 150, 55, GLOW[team], 1.2, 0.95, 0.08, 14); fx.burst(p, 100, 32, AMBER, 1, 0.85, 0.08, 18); fx.smoke(p, 30, 16, SMOKE, 1.8, 6, 0.45);
 }
 function demolish(v, by) {
   v.dead = 3; award(by, 'demo', 20); netEv(['demo', G.cars.indexOf(v), G.cars.indexOf(by), NET.tick]); showDemo(v, by);
 }
 function showDemo(v, by) {
-  VOIX.demo(v, by); v.mesh.visible = false; boom.fire(v.p, GLOWL[v.team], 0.55); fx.burst(v.p, 60, 18, AMBER, 0.8, 0.5, 0.05); fx.smoke(v.p, 16, 6, SMOKE, 1.4, 2.6, 0.6); SND.puff(0.9, 1800, 0.7, 80, panOf(v.p)); SND.tone(110, 0.5, 'sine', 0.6, 30, 0, panOf(v.p));
+  VOIX.demo(v, by); wreck.wreck(v, v.look?.paint ?? v.solo?.c ?? TEAMS[v.team].c); v.mesh.visible = false; boom.fire(v.p, GLOWL[v.team], 0.55); fx.fireball(v.p, 1.1); fx.burst(v.p, 60, 18, AMBER, 0.8, 0.5, 0.05); fx.smoke(v.p, 16, 6, SMOKE, 1.4, 2.6, 0.6); SND.puff(0.9, 1800, 0.7, 80, panOf(v.p)); SND.tone(110, 0.5, 'sine', 0.6, 30, 0, panOf(v.p));
   if (v.human) { quake(v, 0.8); rumble(260, 1, v); tell(v, `${by.name} t’a pulvérisé`); }
   if (by.human) { quake(by, 0.8); rumble(140, 1, by); tell(by, `Tu pulvérises ${v.name}`); }
   if (!v.human && !by.human) toast(`${by.name} pulvérise ${v.name}`);
@@ -579,7 +582,7 @@ function takePads(c, show) {
 }
 // le ballon a-t-il frappé un poteau ou la barre ? (à une rayon près de l'arête de la cage)
 const onFrame = () => { if (!AR.GW) return false; const dz = Math.abs(Math.abs(ball.p.z) - AR.L), x = Math.abs(ball.p.x), r = ball.r + 0.5; return x < AR.GW + 1.2 && ball.p.y < AR.GH + 0.5 && Math.hypot(x - AR.GW, dz) < r || x < AR.GW && Math.hypot(ball.p.y - AR.GH, dz) < r; };
-function bounceFx() { if (onFrame()) { SND.post(hear(ball.p), panOf(ball.p)); SND.ooh(1); VOIX.post(); } SND.bounce(ball.impact, ball.floor, hear(ball.p), panOf(ball.p)); if (!ball.floor && arenaDist(ball.p.x, ball.p.y, ball.p.z) < ball.r + 0.5) { const n = arenaNormal(ball.p, _n); W.glassU.hit.value.set(ball.p.x - n.x * ball.r, ball.p.y - n.y * ball.r, ball.p.z - n.z * ball.r, 0); } }
+function bounceFx() { if (onFrame()) { SND.post(hear(ball.p), panOf(ball.p)); SND.ooh(1); VOIX.post(); } SND.bounce(ball.impact, ball.floor, hear(ball.p), panOf(ball.p)); if (W.wet && ball.floor && ball.impact > 3 && puddleAt(ball.p.x, ball.p.z) > 0.4) { fx.burst(_d.set(ball.p.x, 0.2, ball.p.z), Math.min(40, ball.impact * 2.5 | 0), 4 + ball.impact * 0.3, WATER, 0.55, 0.3, 0.06, 16, 1); SND.puff(0.32, 3600, 0.16 * hear(ball.p), 700, panOf(ball.p)); } if (!ball.floor && arenaDist(ball.p.x, ball.p.y, ball.p.z) < ball.r + 0.5) { const n = arenaNormal(ball.p, _n); W.glassU.hit.value.set(ball.p.x - n.x * ball.r, ball.p.y - n.y * ball.r, ball.p.z - n.z * ball.r, 0); } }
 // ce que les modes spéciaux font entendre et annoncent ; chez l'invité, ces nouvelles viennent de l'hôte
 function powerSound(id, near) {
   const T = (f, d, type, v, to, at) => SND.tone(f, d, type, v * near, to, at);
@@ -753,6 +756,14 @@ function replay(dt) {
 
 // ---------- effets liés aux voitures ----------
 const eF = new V3(), eX = new V3(), eU = new V3(), eP = new V3();
+// la surface sous les roues, et la couleur des traces qu'on y laisse
+const SURFACES = { herbe: { skid: [0.035, 0.045, 0.02, 0.42] }, neige: { skid: [0.34, 0.43, 0.6, 0.5], track: [0.4, 0.5, 0.68, 0.42] }, sable: { skid: [0.24, 0.12, 0.04, 0.5], track: [0.27, 0.14, 0.05, 0.55] },
+  eau: { skid: [0.015, 0.035, 0.03, 0.32] }, glace: { skid: [0.9, 0.95, 1, 0.34], track: [0.92, 0.96, 1, 0.16] }, bois: { skid: [0.045, 0.03, 0.02, 0.5] }, cire: { skid: [0.2, 0.13, 0.04, 0.4] } };
+function surfaceLook() {
+  G.surf = W.grass ? W.stade === 'givre' ? 'neige' : W.stade === 'dunes' ? 'sable' : W.wet ? 'eau' : 'herbe' : AR.tiles || AR.pit ? 'cire' : AR.hoop ? 'bois' : 'glace';
+  const S = SURFACES[G.surf];
+  for (const [m, look] of [[skids, S.skid], [tracks, S.track || S.skid]]) { m.u.col.value.set(look[0], look[1], look[2]); m.u.al.value = look[3]; }
+}
 function carFx(c, k, s, dt) {
   const m = c.mesh, on = m.visible, { w, l, ox } = c.box, q = m.quaternion, p = m.position; eF.set(0, 0, 1).applyQuaternion(q); eX.set(1, 0, 0).applyQuaternion(q); eU.set(0, 1, 0).applyQuaternion(q);
   const back = l / 2 - ox + 0.45;
@@ -761,9 +772,25 @@ function carFx(c, k, s, dt) {
   if (lit.visible) { tintFlare(lit, c.look?.trail); lit.position.set(p.x - eF.x * (back + 0.7), 0.07, p.z - eF.z * (back + 0.7)); lit.scale.set(w + 1.6, 5.4, 1); lit.rotation.z = Math.atan2(eF.x, eF.z); lit.material.opacity = clamp(1 - p.y / 3.5, 0, 1) * (0.62 + Math.random() * 0.14); }
   for (const e of [1, -1]) {
     eP.copy(p).addScaledVector(eX, e * (w / 2 - 0.22)).addScaledVector(eU, 0.16 - REST).addScaledVector(eF, ox - l * 0.3); rb.col[k * 2 + (e > 0)].copy(c.hue).lerp(WHITE, 0.45); rb.add(k * 2 + (e > 0), eP, eX, 0.09, on && s.sonic ? 0.5 : 0, dt);
+    const low = on && !s.air && !AR.pit && p.y < 1.4 && eP.y < 0.4, sp = Math.abs(s.vf);
+    // dans la neige, le sable ou sur la glace, les roues laissent leurs ornières en roulant
+    if (low && SURFACES[G.surf].track && sp > 1.5) tracks.mark(c.name + e, eP.x, eP.z, eX.x * (G.surf === 'glace' ? 0.07 : 0.2), eX.z * (G.surf === 'glace' ? 0.07 : 0.2), clockT);
+    // et soulèvent une poudre qui dit la surface : neige, sable, ou un filet de gomme sur la pelouse
+    if (low && G.surf === 'neige' && sp > 7 && Math.random() < dt * Math.min(30, sp)) fx.emit(eP.x, 0.15, eP.z, -eF.x * s.vf * 0.14 + rnd(1.6), 1.2 + Math.random() * 2.6, -eF.z * s.vf * 0.14 + rnd(1.6), SNOWC, 0.6, 0.25, 1.4, 0.5, 1, 7, 1.8);
+    if (low && G.surf === 'sable' && sp > 7 && Math.random() < dt * Math.min(30, sp)) fx.emit(eP.x, 0.2, eP.z, -eF.x * s.vf * 0.12 + rnd(1.8), 0.8 + Math.random() * 2, -eF.z * s.vf * 0.12 + rnd(1.8), SAND, 1, 0.4, 2.6, 0.32, 1, 1.5, 2.2);
+    if (low && c.slip > 7 && G.surf === 'herbe' && sp > 14 && Math.random() < dt * 16) fx.emit(eP.x, 0.2, eP.z, rnd(1.4), 0.6 + Math.random() * 1.4, rnd(1.4), RUBBER, 0.8, 0.35, 2.2, 0.16, 1, -0.6, 1.8);
+    if (low && c.slip > 4 && G.surf === 'glace' && Math.random() < dt * 30) fx.emit(eP.x, 0.1, eP.z, rnd(3), 1 + Math.random() * 3, rnd(3), SNOWC, 0.35, 0.14, 0.05, 0.9, 1, 16, 1);
     if (on && !s.air && !AR.pit && c.slip > 5 && p.y < 1.4 && eP.y < 0.4) { skids.mark(c.name + e, eP.x, eP.z, eX.x * 0.18, eX.z * 0.18, clockT); if (Math.random() < dt * 14) fx.emit(eP.x, 0.2, eP.z, rnd(2), 1 + Math.random() * 2, rnd(2), DUST, 0.6, 0.4, 1.6, 0.2, 1, 0, 2); if (W.grass && Math.random() < dt * 20) { const k = -Math.sign(c.v.dot(c.x)) * 5; fx.emit(eP.x, 0.12, eP.z, rnd(2) + eX.x * k, 3 + Math.random() * 4, rnd(2) + eX.z * k, DUST, 0.5, 0.13, 0.07, 1, 1, 20, 0.5); } }
   }
   if (on && !s.air && !AR.pit && s.vf > 45 && p.y < 1.4 && Math.random() < dt * 26) fx.emit(eP.x, 0.12, eP.z, rnd(2) - eF.x * 7, 3 + Math.random() * 4, rnd(2) - eF.z * 7, DUST, 0.45, 0.11, 0.06, 1, 1, 20, 0.5); // brins d'herbe arrachés
+  // une roue qui traverse une flaque la fait jaillir de côté
+  if (W.wet && on && !s.air && p.y < 1.4 && Math.abs(s.vf) > 6) for (const k of [1, -1]) {
+    eP.copy(p).addScaledVector(eX, k * (w / 2 - 0.2)).addScaledVector(eF, ox - l * 0.4);
+    if (puddleAt(eP.x, eP.z) < 0.45 || Math.random() > dt * Math.min(40, Math.abs(s.vf) * 1.6)) continue;
+    const v = Math.abs(s.vf);
+    for (let i = 0; i < 3; i++) fx.emit(eP.x, 0.12, eP.z, eX.x * k * (2.5 + rnd(1.5)) - eF.x * s.vf * 0.1 + rnd(1.2), 2.5 + Math.random() * Math.min(8, v * 0.22), eX.z * k * (2.5 + rnd(1.5)) - eF.z * s.vf * 0.1 + rnd(1.2), WATER, 0.55, 0.14, 0.55, 0.7, 1, 17, 1);
+    if (c === me && clockT > (c.splashAt || 0)) { c.splashAt = clockT + 0.3; SND.puff(0.28, 4200, 0.07 + Math.min(0.09, v / 600), 900); }
+  }
   // sous la pluie, les roues arrière soulèvent des gerbes d'eau
   if (W.wet && on && !s.air && p.y < 1.4 && Math.abs(s.vf) > 14 && Math.random() < dt * Math.min(46, Math.abs(s.vf))) { const k = Math.random() < 0.5 ? 1 : -1; eP.copy(p).addScaledVector(eX, k * (w / 2 - 0.2)).addScaledVector(eF, ox - l * 0.42); fx.emit(eP.x, 0.25, eP.z, -eF.x * s.vf * 0.18 + rnd(2), 3 + Math.random() * 5, -eF.z * s.vf * 0.18 + rnd(2), WATER, 0.42, 0.18, 0.9, 0.34, 1, 16, 1.4); }
 }
@@ -1038,7 +1065,7 @@ function buttons() {
   for (const k of [...DIRS, 'share', 'cross', 'l3']) before[k] = PAD[k];
 }
 // les noms au-dessus des voitures, à la bonne taille pour la caméra qui regarde (pas le sien, sauf au podium)
-function placeTags() { for (const c of G.cars) if (c.tag) { const t = c.tag, d = cam.position.distanceTo(c.mesh.position), s = clamp(d / 22, 0.6, 7) * (cam.aspect < 1 ? 1.35 : 1); t.visible = SET.tags && c.mesh.visible && G.phase !== 'replay' && d > 9 && (c !== me || !!G.viewing || G.phase === 'end'); t.position.copy(c.mesh.position); t.position.y += 2 + s * 0.42; t.scale.set(3 * s, 0.75 * s * t.userData.tall, 1); } }
+function placeTags() { for (const c of G.cars) if (c.tag) { const t = c.tag, d = cam.position.distanceTo(c.mesh.position), s = clamp(d / 22, 0.6, 7) * (cam.aspect < 1 ? 1.35 : 1); t.visible = SET.tags && c.mesh.visible && G.phase !== 'replay' && d > 9 && (c !== me || !!G.viewing || G.phase === 'end'); t.position.copy(c.mesh.position); t.position.y += 2 + s * 0.42; if (cam.position.distanceTo(t.position) < 8) t.visible = false; t.scale.set(3 * s, 0.75 * s * t.userData.tall, 1); } }
 // voitures et ballon dans la cage : le filet se creuse, avec un froissement du bon côté
 const netList = [];
 function netTouches(dt) {
@@ -1064,7 +1091,7 @@ function update(dt) {
     ghost();
     eV.crossVectors(ball.v, _b.set(0, 1, 0)); if (eV.lengthSq() > 1) eV.normalize(); rb.col[BALL_TRAIL].copy(WHITE); rb.add(BALL_TRAIL, ballM.position, eV, ball.r * 0.42, ballM.visible && ballM.children[0]?.visible && G.phase === 'play' && ball.v.lengthSq() > 2500 ? 0.22 : 0, dt);
     W.view?.update(dt, clockT, G.cars, ball, ballM, fx, cam, G.phase !== 'replay' && !G.demo);
-    fx.step(dt); rb.flush(); boom.step(dt, cam); showsStep(dt); if (G.phase === 'menu' && HERO.g) heroLive(dt); skids.u.now.value = clockT; W.glassU.hit.value.w += dt; W.weather?.update(clockT, cam.position, post.h); W.show.view(post.h); W.show.update(clockT, dt, ballM.position, calm, G.phase === 'play' && !G.paused, G.hype); W.stepPads(clockT, cam.position); W.ads.offset.x = clockT * 0.006;
+    fx.step(dt); rb.flush(); boom.step(dt, cam); wreck.step(dt); showsStep(dt); if (G.phase === 'menu' && HERO.g) heroLive(dt); skids.u.now.value = tracks.u.now.value = clockT; W.glassU.hit.value.w += dt; W.weather?.update(clockT, cam.position, post.h); W.show.view(post.h); W.show.update(clockT, dt, ballM.position, calm, G.phase === 'play' && !G.paused, G.hype); W.stepPads(clockT, cam.position); W.ads.offset.x = clockT * 0.006;
     netTouches(dt); BILAN.sample(dt);
     const thunder = W.storm?.step(clockT, calm); if (thunder) SND.thunder(thunder.near);
   }
