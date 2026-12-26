@@ -164,39 +164,90 @@ const SND = {
   start() {
     if (this.ctx) { this.ctx.resume?.(); return; }
     try {
-      const A = this.ctx = new (window.AudioContext || window.webkitAudioContext)(), out = this.out = A.createGain(); this.volume(); out.connect(A.destination);
+      const A = this.ctx = new (window.AudioContext || window.webkitAudioContext)(), out = this.out = A.createGain(), limit = A.createDynamicsCompressor();
+      limit.threshold.value = -10; limit.knee.value = 8; limit.ratio.value = 8; limit.attack.value = 0.003; limit.release.value = 0.2; // plusieurs bruits à la fois : pas de saturation
+      this.volume(); out.connect(limit).connect(A.destination);
       const nb = this.noise = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d = nb.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1;
-      const loop = (type, f, q) => { const s = A.createBufferSource(), fl = A.createBiquadFilter(), g = A.createGain(); s.buffer = nb; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start(); return { g, fl }; };
-      this.crowd = loop('bandpass', 700, 0.6); this.jet = loop('bandpass', 1500, 0.8); this.roar = loop('lowpass', 230, 1.1); this.wind = loop('highpass', 900, 0.5);
-      const o = A.createOscillator(), o2 = A.createOscillator(), lp = A.createBiquadFilter(), g = A.createGain(); o.type = 'sawtooth'; o2.type = 'square'; lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0; o.connect(lp); o2.connect(lp); lp.connect(g).connect(out); o.start(); o2.start();
+      // écho du stade : un bruit qui s'éteint en moins de deux secondes et quelques renvois des tribunes ; chocs, clameurs et annonces y passent
+      const ir = A.createBuffer(2, A.sampleRate * 1.8 | 0, A.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const e = ir.getChannelData(ch); let low = 0;
+        for (let k = 0; k < e.length; k++) { const t = k / A.sampleRate; low += (Math.random() * 2 - 1 - low) * 0.4; e[k] = low * Math.exp(-3.4 * t) * Math.min(1, t / 0.02); }
+        for (const [at, k] of [[0.047, 0.6], [0.093 + ch * 0.012, 0.45], [0.158 - ch * 0.014, 0.3], [0.265 + ch * 0.02, 0.2]]) e[at * A.sampleRate | 0] += k;
+      }
+      const verb = A.createConvolver(), wet = A.createGain(); verb.buffer = ir; wet.gain.value = 0.42; this.send = A.createGain(); this.send.connect(verb).connect(wet).connect(out);
+      // une boucle de bruit filtré, muette tant qu'on ne monte pas son volume
+      const loop = (type, f, q, to = out, buf = nb) => { const s = A.createBufferSource(), fl = A.createBiquadFilter(), g = A.createGain(); s.buffer = buf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(to); s.start(0, Math.random() * buf.duration); return { g, fl }; };
+      // la houle : des volumes qui montent et descendent lentement, chacun à son rythme
+      const swell = (rates, depth) => { const s = A.createGain(); for (const r of rates) { const o = A.createOscillator(), k = A.createGain(); o.frequency.value = r; k.gain.value = depth / rates.length; o.connect(k).connect(s.gain); o.start(); } s.connect(out); return s; };
+      // la foule : le souffle du milieu, un fond grave qui gronde et des voix plus hautes
+      this.crowd = loop('bandpass', 700, 0.6, swell([0.11, 0.29], 0.5)); this.murmur = loop('lowpass', 420, 0.7, swell([0.07, 0.17], 0.7)); this.voices = loop('bandpass', 1650, 2.2, swell([0.53, 0.83, 1.31], 0.9));
+      // applaudissements : des centaines de claquements brefs, en boucle
+      const cl = A.createBuffer(2, A.sampleRate * 2, A.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const e = cl.getChannelData(ch); for (let n = 0; n < 320; n++) { const at = Math.random() * e.length | 0, len = A.sampleRate * (0.004 + Math.random() * 0.006) | 0, v = 0.3 + Math.random() * 0.7; for (let k = 0; k < len; k++) e[(at + k) % e.length] += (Math.random() * 2 - 1) * v * Math.exp(-4 * k / len); } }
+      this.claps = loop('bandpass', 1900, 0.7, out, cl); this.claps.g.connect(this.send);
+      this.jet = loop('bandpass', 1500, 0.8); this.roar = loop('lowpass', 230, 1.1); this.wind = loop('highpass', 900, 0.5);
+      // pneus qui glissent : un raclement, et un crissement aigu sur le parquet
+      this.skid = loop('bandpass', 800, 1.2); this.squeal = loop('bandpass', 1700, 14);
+      // le nitro d'un rival tout proche, du côté où il passe
+      const side = A.createStereoPanner ? A.createStereoPanner() : null; if (side) side.connect(out); this.rival = loop('bandpass', 950, 0.9, side || out); this.rival.side = side;
+      // moteur : trois oscillateurs passés dans une saturation douce, pour les harmoniques d'un vrai moteur
+      const o = A.createOscillator(), o2 = A.createOscillator(), o3 = A.createOscillator(), drive = A.createGain(), shape = A.createWaveShaper(), lp = A.createBiquadFilter(), g = A.createGain();
+      const curve = new Float32Array(1024); for (let k = 0; k < 1024; k++) curve[k] = Math.tanh(2.4 * (k / 511.5 - 1)) / Math.tanh(2.4); shape.curve = curve;
+      o.type = 'sawtooth'; o2.type = 'square'; o3.type = 'triangle'; drive.gain.value = 0.45; lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0;
+      for (const q of [o, o2, o3]) { q.connect(drive); q.start(); }
+      drive.connect(shape).connect(lp).connect(g).connect(out);
       // battement des cylindres : le volume du moteur palpite avec le régime
-      const beat = A.createOscillator(), depth = A.createGain(); beat.type = 'square'; beat.frequency.value = 20; depth.gain.value = 0; beat.connect(depth).connect(g.gain); beat.start(); this.eng = { o, o2, lp, g, beat, depth };
+      const beat = A.createOscillator(), depth = A.createGain(); beat.type = 'square'; beat.frequency.value = 20; depth.gain.value = 0; beat.connect(depth).connect(g.gain); beat.start(); this.eng = { o, o2, o3, lp, g, beat, depth };
     } catch { this.ctx = null; }
   },
-  volume() { if (this.out) this.out.gain.value = 0.5 * (window.SET?.vol ?? 100) / 100; },
-  frame(car, live, hype) {
+  volume() { if (this.out) this.out.gain.value = 0.34 * (window.SET?.vol ?? 100) / 100; }, // le compresseur remonte le niveau de lui-même : 0,34 garde celui d'avant
+  frame(car, live, hype, rival) {
     if (!this.ctx) return; const t = this.ctx.currentTime, s = (p, v) => p.setTargetAtTime(v, t, 0.06), on = this.on && live, motor = (window.SET?.volCar ?? 100) / 100, stands = (window.SET?.volCrowd ?? 100) / 100;
     // moteur à quatre rapports : le régime monte, retombe au passage ; il force quand on accélère
     const sp = car ? car.v.length() / 72 : 0, gear = Math.min(3, Math.floor(sp * 4.2)), rpm = clamp(sp * 4.2 - gear, 0, 1), load = car && (Math.abs(car.in.thr) > 0.1 || car.boosting) ? 1 : 0.35, f = 44 + rpm * (58 + gear * 6) + gear * 13 + load * 6;
-    s(this.eng.o.frequency, f); s(this.eng.o2.frequency, f * 0.502); s(this.eng.lp.frequency, 190 + rpm * 520 + gear * 90 + load * 320); s(this.eng.beat.frequency, f * 0.251);
-    s(this.eng.g.gain, on ? (0.045 + load * 0.032) * motor : 0); s(this.eng.depth.gain, on ? (0.014 + load * 0.006) * motor : 0);
+    s(this.eng.o.frequency, f); s(this.eng.o2.frequency, f * 0.502); s(this.eng.o3.frequency, f * 1.497); s(this.eng.lp.frequency, 230 + rpm * 620 + gear * 100 + load * 420); s(this.eng.beat.frequency, f * 0.251);
+    s(this.eng.g.gain, on ? (0.058 + load * 0.04) * motor : 0); s(this.eng.depth.gain, on ? (0.017 + load * 0.008) * motor : 0);
+    // lever de pied à haut régime : l'échappement crépite
+    if (on && this.load === 1 && load < 1 && sp > 0.55) for (let k = 0; k < 3; k++) this.tone(120 + Math.random() * 60, 0.05, 'square', 0.07 * motor, 45, 0.03 + k * 0.06 + Math.random() * 0.02);
+    this.load = load;
+    // pneus : un raclement sur la pelouse, un crissement sur le parquet, un chuintement sur la glace
+    const slide = on && car?.grounded ? clamp(((car.slip || 0) - 6) / 26, 0, 1) : 0, wood = !!AR.hoop, ice = AR.mode === 'hockey';
+    s(this.skid.fl.frequency, ice ? 3600 : wood ? 1200 : 620 + slide * 320); s(this.skid.g.gain, slide * (ice ? 0.09 : wood ? 0.05 : 0.17) * motor);
+    s(this.squeal.fl.frequency, 1600 + slide * 500); s(this.squeal.g.gain, slide * (wood ? 0.16 : ice ? 0 : 0.02) * motor);
     // nitro : souffle aigu, grondement et claquement à l'allumage
     const burn = on && !!car?.boosting; if (burn && !this.was) this.puff(0.26, 3400, 0.32, 260); this.was = burn;
     // vent qui monte avec la vitesse ; coup sourd au passage en supersonique
     const sonic = on && !!car?.sonic; if (sonic && !this.fastWas) this.puff(0.55, 1500, 0.22, 90); this.fastWas = sonic;
     s(this.wind.g.gain, on ? (clamp(sp * 2.4 - 1.4, 0, 1) ** 2 * 0.06 + (sonic ? 0.035 : 0)) * motor : 0); s(this.wind.fl.frequency, 500 + sp * 1100);
-    s(this.jet.fl.frequency, 1300 + sp * 900); s(this.jet.g.gain, burn ? 0.13 * motor : 0); s(this.roar.g.gain, burn ? 0.34 * motor : 0); s(this.crowd.g.gain, on ? (0.03 + hype * 0.22) * stands : 0);
+    s(this.jet.fl.frequency, 1300 + sp * 900); s(this.jet.g.gain, burn ? 0.13 * motor : 0); s(this.roar.g.gain, burn ? 0.34 * motor : 0);
+    s(this.rival.g.gain, on && rival ? rival.v * 0.2 * motor : 0); if (rival && this.rival.side) s(this.rival.side.pan, rival.pan);
+    s(this.crowd.g.gain, on ? (0.03 + hype * 0.2) * stands : 0); s(this.murmur.g.gain, on ? (0.06 + hype * 0.08) * stands : 0); s(this.voices.g.gain, on ? (0.008 + hype * hype * 0.07) * stands : 0);
   },
-  tone(f, d = 0.15, type = 'sine', vol = 0.3, to = f, at = 0) { if (!this.ctx || !this.on) return; const A = this.ctx, t = A.currentTime + at, o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g).connect(this.out); o.start(t); o.stop(t + d); },
-  hit(s) { const v = clamp(s / 40, 0.05, 1); this.tone(190, 0.2, 'sine', v * 0.8, 55); this.tone(900, 0.05, 'triangle', v * 0.25, 300); },
+  // vers la sortie, avec l'écho du stade, et du bon côté pour ce qui vient d'une direction
+  place(node, pan) { if (pan && this.ctx.createStereoPanner) { const up = this.ctx.createGain(), p = this.ctx.createStereoPanner(); up.gain.value = 1.41; p.pan.value = pan; node.connect(up).connect(p); node = p; } node.connect(this.out); node.connect(this.send); }, // placé à droite ou à gauche, un bruit garde sa force
+  tone(f, d = 0.15, type = 'sine', vol = 0.3, to = f, at = 0, pan = 0) { if (!this.ctx || !this.on) return; const A = this.ctx, t = A.currentTime + at, o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g); this.place(g, pan); o.start(t); o.stop(t + d); },
+  // ballon frappé : un coup grave, un claquement de cuir
+  hit(s, pan = 0) { const v = clamp(s / 40, 0.05, 1); this.tone(190, 0.2, 'sine', v * 0.8, 55, 0, pan); this.tone(900, 0.05, 'triangle', v * 0.25, 300, 0, pan); this.puff(0.045, 3800, v * 0.4, 900, pan); },
   // rebond du ballon : sourd sur l'herbe, sec et sonore contre la verrière ; near baisse avec l'éloignement
-  bounce(v, floor, near) { const k = clamp(v / 45, 0.08, 1) * near; if (floor) { this.tone(125, 0.17, 'sine', 0.6 * k, 46); this.puff(0.08, 900, 0.22 * k, 200); } else { this.tone(330, 0.24, 'triangle', 0.26 * k, 140); this.tone(1150, 0.1, 'sine', 0.08 * k, 640); this.puff(0.16, 3400, 0.34 * k, 500); } },
+  bounce(v, floor, near, pan = 0) { const k = clamp(v / 45, 0.08, 1) * near; if (floor) { this.tone(125, 0.17, 'sine', 0.6 * k, 46, 0, pan); this.puff(0.08, 900, 0.22 * k, 200, pan); } else { this.tone(330, 0.24, 'triangle', 0.26 * k, 140, 0, pan); this.tone(1150, 0.1, 'sine', 0.08 * k, 640, 0, pan); this.puff(0.16, 3400, 0.34 * k, 500, pan); } },
   // choc entre deux voitures
-  crunch(near) { this.tone(95, 0.2, 'square', 0.13 * near, 42); this.tone(520, 0.07, 'sawtooth', 0.08 * near, 160); this.puff(0.22, 2200, 0.42 * near, 150); },
+  crunch(near, pan = 0) { this.tone(95, 0.2, 'square', 0.13 * near, 42, 0, pan); this.tone(520, 0.07, 'sawtooth', 0.08 * near, 160, 0, pan); this.puff(0.22, 2200, 0.42 * near, 150, pan); },
   // souffle : bruit filtré, pour les explosions et les pirouettes
-  puff(d = 0.5, f = 900, vol = 0.4, to = 80) { if (!this.ctx || !this.on) return; const A = this.ctx, t = A.currentTime, s = A.createBufferSource(), l = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.noise; l.type = 'lowpass'; l.frequency.setValueAtTime(f, t); l.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(l).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + d); },
+  puff(d = 0.5, f = 900, vol = 0.4, to = 80, pan = 0) { if (!this.ctx || !this.on) return; const A = this.ctx, t = A.currentTime, s = A.createBufferSource(), l = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.noise; l.type = 'lowpass'; l.frequency.setValueAtTime(f, t); l.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); s.connect(l).connect(g); this.place(g, pan); s.start(t, Math.random()); s.stop(t + d); },
   // la foule retient son souffle : « oooh » qui monte puis retombe
-  ooh(v = 0.8) { v *= (window.SET?.volCrowd ?? 100) / 100; if (!this.ctx || !this.on || !v) return; const A = this.ctx, t = A.currentTime; if (t < (this.oohAt || 0)) return; this.oohAt = t + 1.6; for (const [f, q, k] of [[330, 5, 0.5], [640, 6, 0.3]]) { const s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.noise; s.loop = true; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f * 0.8, t); b.frequency.linearRampToValueAtTime(f * 1.18, t + 0.45); b.frequency.linearRampToValueAtTime(f * 0.82, t + 1.5); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * k, t + 0.32); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.55); s.connect(b).connect(g).connect(this.out); s.start(t); s.stop(t + 1.6); } },
+  ooh(v = 0.8) { v *= (window.SET?.volCrowd ?? 100) / 100; if (!this.ctx || !this.on || !v) return; const A = this.ctx, t = A.currentTime; if (t < (this.oohAt || 0)) return; this.oohAt = t + 1.6; for (const [f, q, k] of [[330, 5, 0.5], [640, 6, 0.3]]) { const s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.noise; s.loop = true; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f * 0.8, t); b.frequency.linearRampToValueAtTime(f * 1.18, t + 0.45); b.frequency.linearRampToValueAtTime(f * 0.82, t + 1.5); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * k, t + 0.32); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.55); s.connect(b).connect(g); this.place(g); s.start(t); s.stop(t + 1.6); } },
+  // les tribunes explosent : clameur qui monte et retombe, applaudissements et quelques sifflets
+  cheer(v = 1) {
+    v *= (window.SET?.volCrowd ?? 100) / 100; if (!this.ctx || !this.on || !v) return; const A = this.ctx, t = A.currentTime;
+    for (const [f, q, k, late] of [[520, 1.1, 0.5, 0], [1100, 1.6, 0.28, 0.08]]) { const s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.noise; s.loop = true; b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f * 0.7, t); b.frequency.linearRampToValueAtTime(f * 1.15, t + 0.5); b.frequency.linearRampToValueAtTime(f * 0.85, t + 4); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * k, t + 0.28 + late); g.gain.linearRampToValueAtTime(v * k * 0.6, t + 1.8); g.gain.exponentialRampToValueAtTime(0.0001, t + 4.6); s.connect(b).connect(g); this.place(g); s.start(t, Math.random()); s.stop(t + 4.7); }
+    const c = this.claps.g.gain; c.cancelScheduledValues(t); c.setValueAtTime(0.0001, t); c.linearRampToValueAtTime(v * 0.5, t + 0.9); c.exponentialRampToValueAtTime(0.0001, t + 5.2);
+    for (let k = 0; k < 4; k++) { const f = 2300 + Math.random() * 900; this.tone(f, 0.22 + Math.random() * 0.2, 'sine', 0.025 * v, f * 1.12, 0.35 + Math.random() * 2.2, Math.random() * 1.4 - 0.7); }
+  },
   // corne de stade puis arpège
-  goal() { this.puff(1.6, 2600, 0.9, 60); this.tone(80, 1.3, 'sine', 0.9, 26); for (const f of [146.8, 220, 293.7]) for (const d of [0, 1.5]) this.tone(f + d, 1.5, 'sawtooth', 0.09, f + d, 0.12); [0, 4, 7, 12, 16].forEach((n, k) => this.tone(587 * 2 ** (n / 12), 0.6, 'triangle', 0.16, 587 * 2 ** (n / 12), 0.35 + k * 0.09)); }
+  goal() { this.puff(1.6, 2600, 0.9, 60); this.tone(80, 1.3, 'sine', 0.9, 26); for (const f of [146.8, 220, 293.7]) for (const d of [0, 1.5]) this.tone(f + d, 1.5, 'sawtooth', 0.09, f + d, 0.12); [0, 4, 7, 12, 16].forEach((n, k) => this.tone(587 * 2 ** (n / 12), 0.6, 'triangle', 0.16, 587 * 2 ** (n / 12), 0.35 + k * 0.09)); this.cheer(); },
+  // fin du match : deux coups de corne et les tribunes
+  final() { for (const at of [0, 0.75]) for (const f of [196, 247, 294, 392]) this.tone(f, at ? 1.4 : 0.55, 'sawtooth', 0.06, f * 0.995, at); this.cheer(0.8); },
+  // prolongation : trois notes qui montent, et la foule retient son souffle
+  extra() { [523, 659, 784].forEach((f, k) => this.tone(f, 0.45, 'triangle', 0.22, f, k * 0.14)); this.ooh(0.8); }
 };

@@ -44,7 +44,7 @@ const MODE_NOTES = {
 const QUAL = [
   { name: 'Basse', dpr: 0.85, sh: 0, post: false, tuft: 0, crowd: 0.35, tree: 0.4, meteo: 0.3 },
   { name: 'Moyenne', dpr: 1.1, sh: 1024, post: false, tuft: 3500, crowd: 0.6, tree: 0.7, meteo: 0.6 },
-  { name: 'Haute', dpr: 1.5, sh: 1024, post: true, tuft: 9000, crowd: 1, tree: 1, meteo: 1 },
+  { name: 'Haute', dpr: 1.5, sh: 1024, post: true, tuft: 8000, crowd: 1, tree: 1, meteo: 1 },
   { name: 'Ultra', dpr: 2, sh: 2048, post: true, tuft: 15000, crowd: 1, tree: 1, meteo: 1 }
 ];
 // réglages conseillés : ceux, courants, des joueurs confirmés du genre (champ 110, recul 270, hauteur 110, angle -4, sans tremblement)
@@ -378,7 +378,7 @@ const award = (c, k, pts, label) => { if (!c) return; c.st[k]++; c.st.pts += pts
 function hitFx(c, s) {
   const hard = s * 0.5; // échelle des effets
   if (hard <= 3) return;
-  const p = _d.copy(c.p).lerp(ball.p, 0.5); SND.hit(hard); fx.burst(p, Math.min(26, 4 + hard * 0.8 | 0), 7 + hard * 0.45, WHITE, 0.35, 0.3, 0.04, 14); if (hard > 14) { fx.emit(p.x, p.y, p.z, 0, 0, 0, WHITE, 0.16, 2.2, 6.5, Math.min(0.9, hard / 34)); fx.smoke(p, 4, 3.5, SMOKE, 0.5, 1.6, 0.2); }
+  const p = _d.copy(c.p).lerp(ball.p, 0.5); SND.hit(hard, panOf(p)); fx.burst(p, Math.min(26, 4 + hard * 0.8 | 0), 7 + hard * 0.45, WHITE, 0.35, 0.3, 0.04, 14); if (hard > 14) { fx.emit(p.x, p.y, p.z, 0, 0, 0, WHITE, 0.16, 2.2, 6.5, Math.min(0.9, hard / 34)); fx.smoke(p, 4, 3.5, SMOKE, 0.5, 1.6, 0.2); }
   if (c.human) { quake(c, Math.min(0.5, hard / 70)); rumble(Math.min(35, hard) | 0, clamp(hard / 30, 0.2, 1), c); }
 }
 function onTouch(c, s) {
@@ -544,7 +544,7 @@ function demolish(v, by) {
   v.dead = 3; award(by, 'demo', 20); netEv(['demo', G.cars.indexOf(v), G.cars.indexOf(by), NET.tick]); showDemo(v, by);
 }
 function showDemo(v, by) {
-  v.mesh.visible = false; boom.fire(v.p, GLOWL[v.team], 0.55); fx.burst(v.p, 60, 18, AMBER, 0.8, 0.5, 0.05); fx.smoke(v.p, 16, 6, SMOKE, 1.4, 2.6, 0.6); SND.puff(0.9, 1800, 0.7); SND.tone(110, 0.5, 'sine', 0.6, 30);
+  v.mesh.visible = false; boom.fire(v.p, GLOWL[v.team], 0.55); fx.burst(v.p, 60, 18, AMBER, 0.8, 0.5, 0.05); fx.smoke(v.p, 16, 6, SMOKE, 1.4, 2.6, 0.6); SND.puff(0.9, 1800, 0.7, 80, panOf(v.p)); SND.tone(110, 0.5, 'sine', 0.6, 30, 0, panOf(v.p));
   if (v.human) { quake(v, 0.8); rumble(260, 1, v); tell(v, `${by.name} t’a pulvérisé`); }
   if (by.human) { quake(by, 0.8); rumble(140, 1, by); tell(by, `Tu pulvérises ${v.name}`); }
   if (!v.human && !by.human) toast(`${by.name} pulvérise ${v.name}`);
@@ -566,7 +566,7 @@ function carEvents(c) {
   for (const e of c.ev) {
     if (c.human && G.tuto) G.tuto.ev[e] = true;
     if (c.human) { if (e === 'jump') SND.tone(180, 0.14, 'triangle', 0.3, 420); if (e === 'dodge') SND.puff(0.3, 2400, 0.3, 300); if (e === 'land') SND.tone(110, 0.08, 'sine', 0.35, 60); if (e === 'reset') { tell(c, 'Pirouette rechargée'); SND.tone(700, 0.15, 'sine', 0.25, 1100); } }
-    if (e === 'bump') SND.crunch(hear(c.p)); if ((e === 'bump' || e === 'bumped') && c.human) { rumble(90, 0.8, c); quake(c, 0.35); }
+    if (e === 'bump') SND.crunch(hear(c.p), panOf(c.p)); if ((e === 'bump' || e === 'bumped') && c.human) { rumble(90, 0.8, c); quake(c, 0.35); }
     if (e === 'dodge') fx.burst(c.p, 10, 5, c.hue, 0.3, 0.25); if (e === 'land' && c.p.y < 2) fx.smoke(_d.copy(c.p).setY(0.3), 5, 3, DUST, 0.5, 1, 0.25);
   }
   c.ev.length = 0;
@@ -575,7 +575,7 @@ function takePads(c, show) {
   if (TUNE.boost === 'aucun') return;
   for (const p of PADS) if (p.t <= 0 && c.boost < 100 && c.p.y < 3 && (p.x - c.p.x) ** 2 + (p.z - c.p.z) ** 2 < (p.big ? 42 : 20)) { p.t = p.big ? 10 : 4; c.boost = Math.min(100, c.boost + (p.big ? 100 : 12)); if (!show) continue; fx.burst(_d.set(p.x, p.big ? 2.4 : 0.6, p.z), p.big ? 26 : 8, p.big ? 13 : 7, AMBER, 0.5, 0.4, 0.05, 8); if (c.human) SND.tone(p.big ? 520 : 760, 0.16, 'sine', 0.22, p.big ? 1300 : 1100); }
 }
-function bounceFx() { SND.bounce(ball.impact, ball.floor, hear(ball.p)); if (!ball.floor && arenaDist(ball.p.x, ball.p.y, ball.p.z) < ball.r + 0.5) { const n = arenaNormal(ball.p, _n); W.glassU.hit.value.set(ball.p.x - n.x * ball.r, ball.p.y - n.y * ball.r, ball.p.z - n.z * ball.r, 0); } }
+function bounceFx() { SND.bounce(ball.impact, ball.floor, hear(ball.p), panOf(ball.p)); if (!ball.floor && arenaDist(ball.p.x, ball.p.y, ball.p.z) < ball.r + 0.5) { const n = arenaNormal(ball.p, _n); W.glassU.hit.value.set(ball.p.x - n.x * ball.r, ball.p.y - n.y * ball.r, ball.p.z - n.z * ball.r, 0); } }
 // ce que les modes spéciaux font entendre et annoncent ; chez l'invité, ces nouvelles viennent de l'hôte
 function powerSound(id, near) {
   const T = (f, d, type, v, to, at) => SND.tone(f, d, type, v * near, to, at);
@@ -661,13 +661,13 @@ function tick(dt) {
     if (G.score[0] === G.score[1]) extra(); else finish();
   }
 }
-function extra() { G.over = 'extra'; G.clock = 0; kickoff(); netEv(['extra']); toast('Prolongation : le prochain but gagne', 3500); }
+function extra() { G.over = 'extra'; G.clock = 0; kickoff(); netEv(['extra']); toast('Prolongation : le prochain but gagne', 3500); SND.extra(); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const soloTable = () => `<table class="${G.cars.length > 6 ? 'many' : ''}"><thead><tr><th>Joueur</th><th>Manches</th><th>Éjections</th><th>Score</th></tr></thead><tbody>${standings().map(c => `<tr class="${c.human ? 'me' : ''}"><td><i style="background:${c.solo.css}"></i>${esc(c.name)}</td><td>${EJ.pts[G.cars.indexOf(c)] || 0}</td><td>${c.st.demo}</td><td>${c.st.pts}</td></tr>`).join('')}</tbody></table>`;
 const table = () => AR.pit ? soloTable() : `<table class="${G.cars.length > 6 ? 'many' : ''}"><thead><tr><th>Joueur</th><th>Score</th><th>${goalWord()}s</th><th>Passes</th><th>Arrêts</th><th>Tirs</th></tr></thead><tbody>${[...G.cars].sort((a, b) => a.team - b.team || b.st.pts - a.st.pts).map(c => `<tr class="${c.human ? 'me' : ''}"><td><i style="background:${TEAMS[c.team].css}"></i>${esc(c.name)}${c.mvp ? ' <em class="mvp">MVP</em>' : ''}</td><td>${c.st.pts}</td><td>${c.st.but}</td><td>${c.st.passe}</td><td>${c.st.arret}</td><td>${c.st.tir}</td></tr>`).join('')}</tbody></table>`;
 // podium : les vainqueurs devant la caméra, le meilleur au centre
 function podium(team) {
-  G.phase = 'end'; big(); $('feed').textContent = ''; showGates(false); tutoHide();
+  G.phase = 'end'; big(); $('feed').textContent = ''; showGates(false); tutoHide(); if (!G.duo) SND.final();
   $('again').textContent = G.cup ? 'Voir le tableau' : G.ranked ? 'Match suivant' : isGuest() ? 'En attente de l’hôte' : 'Rejouer'; $('again').disabled = !G.ranked && isGuest(); $('toRoom').hidden = !!G.ranked || !G.net || isGuest(); $('watch').hidden = !tapeReady();
   for (const c of G.cars) { c.mesh.visible = false; c.dead = 0; c.off.set(0, 0, 0); c.qoff.identity(); }
   if (AR.pit) PLATE.reset(); // le podium se pose sur un rayon entier
@@ -757,7 +757,7 @@ function carFx(c, k, s, dt) {
   if (lit.visible) { tintFlare(lit, c.look?.trail); lit.position.set(p.x - eF.x * (back + 0.7), 0.07, p.z - eF.z * (back + 0.7)); lit.scale.set(w + 1.6, 5.4, 1); lit.rotation.z = Math.atan2(eF.x, eF.z); lit.material.opacity = clamp(1 - p.y / 3.5, 0, 1) * (0.62 + Math.random() * 0.14); }
   for (const e of [1, -1]) {
     eP.copy(p).addScaledVector(eX, e * (w / 2 - 0.22)).addScaledVector(eU, 0.16 - REST).addScaledVector(eF, ox - l * 0.3); rb.col[k * 2 + (e > 0)].copy(c.hue).lerp(WHITE, 0.45); rb.add(k * 2 + (e > 0), eP, eX, 0.09, on && s.sonic ? 0.5 : 0, dt);
-    if (on && !s.air && !AR.pit && c.slip > 5 && p.y < 1.4 && eP.y < 0.4) { skids.mark(c.name + e, eP.x, eP.z, eX.x * 0.18, eX.z * 0.18, clockT); if (Math.random() < dt * 14) fx.emit(eP.x, 0.2, eP.z, rnd(2), 1 + Math.random() * 2, rnd(2), DUST, 0.6, 0.4, 1.6, 0.2, 1, 0, 2); }
+    if (on && !s.air && !AR.pit && c.slip > 5 && p.y < 1.4 && eP.y < 0.4) { skids.mark(c.name + e, eP.x, eP.z, eX.x * 0.18, eX.z * 0.18, clockT); if (Math.random() < dt * 14) fx.emit(eP.x, 0.2, eP.z, rnd(2), 1 + Math.random() * 2, rnd(2), DUST, 0.6, 0.4, 1.6, 0.2, 1, 0, 2); if (W.grass && Math.random() < dt * 20) { const k = -Math.sign(c.v.dot(c.x)) * 5; fx.emit(eP.x, 0.12, eP.z, rnd(2) + eX.x * k, 3 + Math.random() * 4, rnd(2) + eX.z * k, DUST, 0.5, 0.13, 0.07, 1, 1, 20, 0.5); } }
   }
   if (on && !s.air && !AR.pit && s.vf > 45 && p.y < 1.4 && Math.random() < dt * 26) fx.emit(eP.x, 0.12, eP.z, rnd(2) - eF.x * 7, 3 + Math.random() * 4, rnd(2) - eF.z * 7, DUST, 0.45, 0.11, 0.06, 1, 1, 20, 0.5); // brins d'herbe arrachés
 }
@@ -1001,6 +1001,14 @@ function ghost() {
   m.visible = !TUNE.ghost || G.phase !== 'play' || clockT - ghostT < 0.3 || clockT % 2.5 < 0.15 || MX.carrier >= 0 || !!me && me.p.distanceToSquared(ball.p) < 100;
 }
 const hear = p => DUO.on ? duoHear(p) : 1 / (1 + cam.position.distanceTo(p) / 70);
+// de quel côté vient un bruit, entre -1 (gauche) et 1 (droite) ; à deux sur le même écran, il reste au centre
+const panR = new V3(), panD = new V3(), panOf = p => { if (DUO.on) return 0; panD.copy(p).sub(cam.position); return clamp(panD.dot(panR.set(1, 0, 0).applyQuaternion(cam.quaternion)) / (panD.length() + 6), -1, 1) * 0.85; };
+// le nitro d'un rival tout proche : de plus en plus fort quand il se rapproche, du côté où il est
+function rivalRush() {
+  let best = null;
+  if (me && G.phase === 'play' && !DUO.on) for (const c of G.cars) if (c !== me && c.mesh.visible && c.boosting) { const v = clamp(1 - c.mesh.position.distanceTo(me.mesh.position) / 45, 0, 1); if (v > (best?.v || 0)) best = { v, pan: panOf(c.mesh.position) }; }
+  return best && { v: best.v * best.v, pan: best.pan };
+}
 function buttons() {
   // ce qui ne sert pas à conduire : croix, Share, Options
   const hit = k => PAD[k] > 0.5 && !(before[k] > 0.5), playing = !current && !G.demo && G.phase !== 'end';
@@ -1033,7 +1041,7 @@ function update(dt) {
     W.view?.update(dt, clockT, G.cars, ball, ballM, fx, cam, G.phase !== 'replay' && !G.demo);
     fx.step(dt); rb.flush(); boom.step(dt, cam); showsStep(dt); if (G.phase === 'menu' && HERO.g) heroLive(dt); skids.u.now.value = clockT; W.glassU.hit.value.w += dt; W.weather?.update(clockT, cam.position, post.h); W.stepPads(clockT, cam.position); W.ads.offset.x = clockT * 0.006;
   }
-  const near = G.phase === 'menu' ? 0.08 : G.phase === 'end' ? 0.7 : Math.abs(ball.p.z) > AR.L - 55 ? 0.45 : 0.12; G.hype += (near - G.hype) * (1 - Math.exp(-(G.hype > near ? 0.7 : 2) * dt)); W.crowdU.hype.value = calm ? 0 : G.hype; W.crowdU.t.value = clockT;
+  const near = G.phase === 'menu' ? 0.08 : G.phase === 'end' ? 0.7 : Math.abs(ball.p.z) > AR.L - 55 ? 0.45 : 0.12; G.hype += (near - G.hype) * (1 - Math.exp(-(G.hype > near ? 0.7 : 2) * dt)); W.crowdU.hype.value = calm ? 0 : G.hype; W.crowdU.t.value = clockT; W.crowdU.flash.value = calm ? 0 : G.phase === 'end' ? 0.35 : G.lamp || 0;
   const bp = ballM.position; ringM.visible = ballB.visible = ballM.visible && Math.abs(bp.z) < AR.L + AR.GD && !(AR.tiles && (bp.y < 0 || TILES.openAt(bp.x, bp.z))); ringM.position.set(bp.x, 0.05, bp.z); ballB.position.set(bp.x, 0.03, bp.z); ballB.scale.setScalar(ball.r * (1.7 + bp.y * 0.025)); ballB.material.opacity = clamp(1.15 - bp.y / 45, 0.2, 1); ringM.material.opacity = clamp(bp.y / 12 - 0.35, 0, 0.75); W.glassU.ball.value.copy(bp);
   for (const c of G.cars) { const m = c.mesh, y = m.position.y; c.blob.visible = m.visible && y < 14 && (!AR.pit || y > -0.5 && PLATE.solidAt(m.position.x, m.position.z)); eV.set(0, 0, 1).applyQuaternion(m.quaternion); c.blob.position.set(m.position.x + eV.x * c.box.ox, 0.03, m.position.z + eV.z * c.box.ox); c.blob.scale.set(c.box.w + 1.1, c.box.l + 1.2, 1); c.blob.rotation.z = Math.atan2(eV.x, eV.z); c.blob.material.opacity = clamp(1 - y / 11, 0, 0.85); }
   if (HERO.b) { HERO.b.visible = !!HERO.g; HERO.b.position.set(0, 0.03, 0); HERO.b.scale.set(3.8, 5.2, 1); }
@@ -1044,7 +1052,7 @@ function update(dt) {
   $('bReset').hidden = $('bKeep').hidden = G.drill !== 'libre';
   put('bShare', G.drill === 'libre' ? 'BALLON' : G.drill === 'atelier' ? 'REFAIRE' : 'SHARE');
   if (G.drill === 'voltige' && gates[G.n]) gates[G.n].scale.setScalar(1 + 0.035 * Math.sin(clockT * 6));
-  hud(); SND.frame(DUO.on ? duoEngine() : me, !G.demo && !G.paused && G.phase !== 'end', G.hype);
+  hud(); SND.frame(DUO.on ? duoEngine() : me, !G.demo && !G.paused && G.phase !== 'end', G.hype, rivalRush());
   MUSIC.frame(SND, G.demo && SET.sound && !document.hidden, SET.volMusic / 100);
 }
 // le navigateur n'autorise le son qu'après un premier geste : la musique du menu démarre alors

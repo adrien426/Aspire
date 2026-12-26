@@ -120,7 +120,7 @@ vec3 tint(vec2 w){
 function buildWorld(scene, renderer, stade) {
   const root = new THREE.Group(), id = Object.hasOwn(STADES, stade) ? stade : 'ruche', T = STADES[id]; scene.add(root);
   const O = outline(), N = O.length, D = THREE.DoubleSide, F32 = (a, n) => new THREE.Float32BufferAttribute(a, n), S = o => new THREE.MeshStandardMaterial(o);
-  const w = { crowdU: { t: { value: 0 }, hype: { value: 0 } }, pads: [], halos: [], mats: [], mode: AR.mode, grass: !AR.hoop && AR.mode !== 'hockey' && !AR.tiles && !AR.pit, word: AR.hoop ? 'PANIER !' : 'BUT !' };
+  const w = { crowdU: { t: { value: 0 }, hype: { value: 0 }, flash: { value: 0 } }, pads: [], halos: [], mats: [], mode: AR.mode, grass: !AR.hoop && AR.mode !== 'hockey' && !AR.tiles && !AR.pit, word: AR.hoop ? 'PANIER !' : 'BUT !' };
   w.root = root; w.stade = id; w.tuftsOn = w.grass && T.tufts;
   // éjection : le plateau flotte au-dessus de tout le stade, qu'on descend d'un étage ; ni parois ni pelouse
   const stage = AR.pit ? new THREE.Group() : root; if (AR.pit) { stage.position.y = -32; root.add(stage); }
@@ -152,8 +152,15 @@ function buildWorld(scene, renderer, stade) {
     s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader = 'varying vec3 vW;uniform sampler2D turf,bl;\n' + TURF + s.fragmentShader.replace('#include <map_fragment>', `
       vec2 w=vW.xz;vec3 ta=(texture2D(turf,w*.05).rgb-vec3(.183,.323,.157)),tb=(texture2D(turf,w.yx*.017+.31).rgb-vec3(.183,.323,.157));
-      float ba=texture2D(bl,w*.55).r,bb=texture2D(bl,w.yx*.13+.2).r,bc=texture2D(bl,w*.031).r;
-      diffuseColor.rgb=gC*(1.+(ta+tb*1.4)*7.*rg)*mix(1.,.3+1.4*ba,rg)*mix(1.,.55+.9*bb,rg)*mix(1.,.6+.8*bc,.4+.6*rg)*tint(w);`);
+      float ba=texture2D(bl,w*.55).r,bb=texture2D(bl,w.yx*.13+.2).r,bc=texture2D(bl,w*.031).r,bd=texture2D(bl,w*1.9+.37).r;
+      float cd=distance(cameraPosition,vW),nr=1.-smoothstep(7.,28.,cd);
+      diffuseColor.rgb=gC*(1.+(ta+tb*1.4)*7.*rg)*mix(1.,.3+1.4*ba,rg)*mix(1.,.55+.9*bb,rg)*mix(1.,.6+.8*bc,.4+.6*rg)*mix(1.,.6+.8*bd,nr*rg)*tint(w);
+      // usure d'un vrai terrain : la terre affleure devant les buts et au centre
+      float wg=max(1.-length(vec2(max(abs(w.x)-${(AR.GW * 0.6).toFixed(1)},0.)/9.,(abs(w.y)-${(AR.L - 7).toFixed(1)})/9.)),.8-length(w)/11.);
+      float wear=clamp(wg,0.,1.)*smoothstep(.34,.62,bb*.5+bc*.3+ba*.3)*step(.9,rg);
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(2.3,1.35,.85),wear*.7);
+      // vue de loin et en rasant, l'herbe renvoie plus de lumière
+      float gz=1.-clamp((cameraPosition.y-vW.y)/max(cd,.001),0.,1.);diffuseColor.rgb*=1.+.14*gz*gz*gz*rg;`);
   };
   const flat = (shape, hole) => { const g = new THREE.ShapeGeometry(shape), p = g.attributes.position, n = g.attributes.normal, ix = g.index.array; for (let k = 0; k < p.count; k++) { p.setXYZ(k, p.getX(k), 0, p.getY(k)); n.setXYZ(k, 0, 1, 0); } for (let k = 0; k < ix.length; k += 3) { const t = ix[k]; ix[k] = ix[k + 1]; ix[k + 1] = t; } return g; };
   const field = new THREE.Shape(O.map(o => { const r = filletR(Math.abs(o.x), Math.abs(o.z)); return new THREE.Vector2(o.x + o.nx * r, o.z + o.nz * r); }));
@@ -195,23 +202,30 @@ function buildWorld(scene, renderer, stade) {
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', F32(LN.p, 3)); lg.setAttribute('normal', F32(LN.p.map((_, k) => +(k % 3 === 1)), 3)); lg.setAttribute('color', F32(LN.c, 3)); lg.setIndex(LN.i);
   const lines = LN.p.length && new THREE.Mesh(lg, S({ vertexColors: true, roughness: 0.9, transparent: true, opacity: 0.86, side: D, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); if (lines) { lines.receiveShadow = true; root.add(lines); }
 
-  // brins d'herbe en relief autour de la caméra
+  // brins d'herbe en relief autour de la caméra : quatre brins fins par touffe, de hauteurs et d'inclinaisons différentes,
+  // éclairés par la même matière que la pelouse (sinon ils paraissent sombres et font des piquants)
   const nT = 15000, tg = new THREE.InstancedBufferGeometry(), tp = [], tc = [], ST = 26;
-  for (let k = 0; k < 3; k++) { const a = k * 2.1 + 0.4, c = Math.cos(a), q = Math.sin(a), o = 0.035, h = 0.012; tp.push(o * q - h * c, 0, -o * c - h * q, o * q + h * c, 0, -o * c + h * q, o * q * 2.7 + h * q, 1, -o * c * 2.7); tc.push(0.6, 0.6, 1.3); }
+  for (let k = 0; k < 4; k++) {
+    const a = k * 1.5708 + (k * 7 % 5) * 0.21, c = Math.cos(a), q = Math.sin(a), o = 0.015 + (k * 3 % 5) * 0.012, h = 0.0105, far = o + 0.03 + (k % 3) * 0.015, side = (k % 2 ? 1 : -1) * 0.012, top = 0.68 + (k * 2 % 5) * 0.08;
+    tp.push(o * q - h * c, 0, -o * c - h * q, o * q + h * c, 0, -o * c + h * q, far * q + side * c, top, -far * c + side * q); tc.push(0, 0, 1);
+  }
   tg.setAttribute('position', F32(tp, 3)); tg.setAttribute('normal', F32(tp.map((_, k) => +(k % 3 === 1)), 3)); tg.setAttribute('shade', F32(tc, 1)); const off = new Float32Array(nT * 4); for (let k = 0; k < off.length; k++) off[k] = Math.random(); tg.setAttribute('off', new THREE.InstancedBufferAttribute(off, 4)); tg.instanceCount = nT;
-  const tuftU = w.tuftU = { focus: { value: new THREE.Vector2() }, time: { value: 0 }, ...tU }, tuftM = new THREE.MeshLambertMaterial({ color: 0xffffff, side: D });
+  const tuftU = w.tuftU = { focus: { value: new THREE.Vector2() }, time: { value: 0 }, ...tU }, tuftM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.93, metalness: 0, side: D });
   tuftM.onBeforeCompile = s => {
     Object.assign(s.uniforms, tuftU);
     s.vertexShader = `attribute vec4 off;attribute float shade;uniform vec2 focus;uniform float time;uniform sampler2D turf,bl;varying vec3 vT;\n${TURF}` + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>', `
       vec2 o0=off.xy*${ST}.,cc=o0+floor((focus-o0)/${ST}.+.5)*${ST}.;float dd=distance(cc,focus),wd=wallD(cc);
-      float hh=(.07+off.z*.12)*(1.-smoothstep(${(ST * 0.26).toFixed(1)},${(ST * 0.49).toFixed(1)},dd))*step(${AR.R.toFixed(1)}+.2,wd+step(-1.,wd)*step(${(AR.L - AR.R - 6).toFixed(1)},abs(cc.y))*step(abs(cc.x),${AR.GW.toFixed(1)})*12.);
+      float hh=(.055+off.z*.085)*(1.-smoothstep(${(ST * 0.26).toFixed(1)},${(ST * 0.49).toFixed(1)},dd))*step(${AR.R.toFixed(1)}+.2,wd+step(-1.,wd)*step(${(AR.L - AR.R - 6).toFixed(1)},abs(cc.y))*step(abs(cc.x),${AR.GW.toFixed(1)})*12.);
       float an=off.w*6.283;vec2 pq=position.xz*(1.+off.z)*(1.+dd*.06);pq=vec2(pq.x*cos(an)-pq.y*sin(an),pq.x*sin(an)+pq.y*cos(an));
       vec3 transformed=vec3(cc.x+pq.x,position.y*hh,cc.y+pq.y);transformed.x+=position.y*.025*sin(time*2.+cc.x*.7+cc.y*.4);
       // même teinte que la pelouse sous chaque brin : le bord de la zone en relief ne se voit plus
       vec3 ta=texture2D(turf,cc*.05).rgb-vec3(.183,.323,.157),tb=texture2D(turf,cc.yx*.017+.31).rgb-vec3(.183,.323,.157);
       float ground=(.55+.9*texture2D(bl,cc.yx*.13+.2).r)*(.6+.8*texture2D(bl,cc*.031).r);
-      vT=gC*max(vec3(.25),1.+(ta*.45+tb*1.4)*7.)*ground*tint(cc)*mix(1.,shade,smoothstep(${(ST * 0.47).toFixed(1)},3.,dd))*(.86+.28*off.w);`);
-    s.fragmentShader = 'varying vec3 vT;\n' + s.fragmentShader.replace(/gl_FrontFacing/g, 'true').replace('#include <map_fragment>', 'diffuseColor.rgb*=vT;');
+      // pied sombre, pointe éclairée et un peu jaunie ; quelques touffes plus sèches
+      vec3 blade=mix(vec3(.82,.84,.8),vec3(1.34,1.3,.9),shade)*mix(vec3(1.),vec3(1.22,1.07,.74),step(.9,fract(off.x*37.)));
+      vT=gC*max(vec3(.25),1.+(ta*.45+tb*1.4)*7.)*ground*tint(cc)*mix(vec3(1.),blade,smoothstep(${(ST * 0.47).toFixed(1)},3.,dd))*(.9+.2*off.w);`);
+    // les deux faces d'un brin sont éclairées comme le sol : la normale vers le haut n'est pas retournée
+    s.fragmentShader = 'varying vec3 vT;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);geometryNormal=normal;').replace('#include <map_fragment>', 'diffuseColor.rgb*=vT;');
   };
   const tufts = w.tufts = new THREE.Mesh(tg, tuftM); tufts.frustumCulled = false; tufts.receiveShadow = true; tufts.visible = w.tuftsOn; root.add(tufts);
 
@@ -364,9 +378,11 @@ function buildWorld(scene, renderer, stade) {
   pgm.setAttribute('ip', new THREE.InstancedBufferAttribute(ip, 4)); pgm.setAttribute('ic', new THREE.InstancedBufferAttribute(ic, 3)); pgm.instanceCount = w.crowdN = seats.length; w.crowdU.atlas = { value: atlas };
   const cm = new THREE.MeshLambertMaterial({ side: D }); cm.onBeforeCompile = s => {
     Object.assign(s.uniforms, w.crowdU);
-    s.vertexShader = 'attribute vec4 ip;attribute vec3 ic;uniform float t,hype;varying vec3 vC,vK;varying vec2 vA;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', 'float ca=cos(ip.w),sa=sin(ip.w);vec3 objectNormal=normalize(vec3(sa,.9,ca));').replace('#include <begin_vertex>', `float ph=fract(ip.x*7.31+ip.z*3.17),jp=abs(sin(t*(3.+ph*3.)+ph*20.))*(.02+hype*.5*step(.25,ph)),up=step(1.-hype*.95-.03,fract(ph*5.3+floor(t*(1.4+ph)+ph*7.)*.37));
-      vec3 q=position;q.xy*=.8+.12*fract(ph*31.);q.x*=1.32;q.y+=jp;vec3 Rg=vec3(ca,0.,-sa),Vw=normalize(cameraPosition-(modelMatrix*vec4(ip.xyz,1.)).xyz),Up=normalize(mix(vec3(0.,1.,0.),cross(Vw,Rg),smoothstep(.12,.55,Vw.y)*.85));vec3 transformed=ip.xyz+Rg*q.x+Up*q.y;vC=ic;float sk=fract(ph*13.7);vK=vec3(sk,fract(ph*57.),0.);vA=(vec2(floor(fract(ph*91.)*8.),up)+uv*vec2(1.,1.))/vec2(8.,2.);`);
-    s.fragmentShader = 'uniform sampler2D atlas;varying vec3 vC,vK;varying vec2 vA;\n' + s.fragmentShader.replace(/gl_FrontFacing/g, 'true').replace('#include <map_fragment>', 'vec4 k=texture2D(atlas,vA);if(k.a<.5)discard;diffuseColor.rgb*=(vC*max(0.,1.-k.g-k.b)+mix(vec3(.6,.34,.23),vec3(.1,.05,.03),vK.x*vK.x)*k.g+mix(vec3(.02,.014,.01),vec3(.3,.17,.06),vK.y*vK.y)*k.b)*k.r*1.15;');
+    s.vertexShader = 'attribute vec4 ip;attribute vec3 ic;uniform float t,hype,flash;varying vec3 vC,vK;varying vec2 vA,vQ;varying float vF;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', 'float ca=cos(ip.w),sa=sin(ip.w);vec3 objectNormal=normalize(vec3(sa,.9,ca));').replace('#include <begin_vertex>', `float ph=fract(ip.x*7.31+ip.z*3.17),jp=abs(sin(t*(3.+ph*3.)+ph*20.))*(.02+hype*.5*step(.25,ph)),up=step(1.-hype*.95-.03,fract(ph*5.3+floor(t*(1.4+ph)+ph*7.)*.37));
+      vec3 q=position;q.xy*=.8+.12*fract(ph*31.);q.x*=1.32;q.y+=jp;vec3 Rg=vec3(ca,0.,-sa),Vw=normalize(cameraPosition-(modelMatrix*vec4(ip.xyz,1.)).xyz),Up=normalize(mix(vec3(0.,1.,0.),cross(Vw,Rg),smoothstep(.12,.55,Vw.y)*.85));vec3 transformed=ip.xyz+Rg*q.x+Up*q.y;vC=ic;float sk=fract(ph*13.7);vK=vec3(sk,fract(ph*57.),0.);vA=(vec2(floor(fract(ph*91.)*8.),up)+uv*vec2(1.,1.))/vec2(8.,2.);
+      // au but, des flashs d’appareils photo crépitent dans les tribunes
+      vQ=uv;vF=step(.982,fract(ph*113.7+floor(t*11.+ph*5.)*.6180339))*flash;`);
+    s.fragmentShader = 'uniform sampler2D atlas;varying vec3 vC,vK;varying vec2 vA,vQ;varying float vF;\n' + s.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb+=vF*vec3(9.,9.5,11.)*(1.-smoothstep(.16,.7,length((vQ-vec2(.5,.68))*vec2(1.,2.))));\n#include <tonemapping_fragment>').replace(/gl_FrontFacing/g, 'true').replace('#include <map_fragment>', 'vec4 k=texture2D(atlas,vA);if(k.a<.5)discard;diffuseColor.rgb*=(vC*max(0.,1.-k.g-k.b)+mix(vec3(.6,.34,.23),vec3(.1,.05,.03),vK.x*vK.x)*k.g+mix(vec3(.02,.014,.01),vec3(.3,.17,.06),vK.y*vK.y)*k.b)*k.r*1.15;');
   };
   const crowd = w.crowd = new THREE.Mesh(pgm, cm); crowd.frustumCulled = false; stage.add(crowd);
 

@@ -165,7 +165,7 @@ Au doigt, les commandes sont placées comme sur une vraie manette : L2 et R2 aux
 
 Ouvrir le lien, puis dans le menu du navigateur « Ajouter à l'écran d'accueil » : le jeu se lance ensuite en plein écran, sans barre d'adresse (sur iPhone, c'est la seule façon d'avoir le plein écran). La connexion reste nécessaire.
 
-L'écran reste allumé pendant une partie et le son se coupe quand on quitte l'application. La musique des menus, composée pour le jeu, démarre au premier toucher et se tait pendant les matchs. La qualité d'image se règle seule et baisse si l'image rame ; *Réglages → Afficher les images par seconde* montre ce que donne le téléphone.
+L'écran reste allumé pendant une partie et le son se coupe quand on quitte l'application. En match, tout est synthétisé par le code : écho du stade, foule qui gronde puis explose au but, pneus qui raclent en glisse (et crissent sur le parquet), moteur qui crépite au lever de pied, nitro d'un rival proche entendu de son côté. La musique des menus, composée pour le jeu, démarre au premier toucher et se tait pendant les matchs. La qualité d'image se règle seule et baisse si l'image rame ; *Réglages → Afficher les images par seconde* montre ce que donne le téléphone.
 
 ## Lancer
 

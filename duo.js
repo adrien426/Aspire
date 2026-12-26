@@ -77,7 +77,7 @@ function duoSkip() {
 }
 
 // le moteur qu'on entend : celui de la voiture la plus rapide, le boost de l'une ou de l'autre
-function duoEngine() { const [a, b] = DUO.views.map(v => v.car), f = a.v.lengthSq() >= b.v.lengthSq() ? a : b; return { v: f.v, in: f.in, boosting: a.boosting || b.boosting, sonic: a.sonic || b.sonic }; }
+function duoEngine() { const [a, b] = DUO.views.map(v => v.car), f = a.v.lengthSq() >= b.v.lengthSq() ? a : b, k = a.grounded && (a.slip || 0) >= (b.grounded && b.slip || 0) ? a : b; return { v: f.v, in: f.in, slip: k.slip, grounded: k.grounded, boosting: a.boosting || b.boosting, sonic: a.sonic || b.sonic }; }
 const duoHear = p => 1 / (1 + Math.min(...DUO.views.map(v => v.car.p.distanceTo(p))) / 70);
 
 // ---------- dessin ----------
