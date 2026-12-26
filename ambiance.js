@@ -133,8 +133,10 @@ function makeCableCam() {
 // des oiseaux qui tournent au-dessus du stade, les jours sans pluie
 function makeBirds() {
   const N = 22, g = new THREE.InstancedBufferGeometry(), seed = new Float32Array(N * 4); for (let k = 0; k < seed.length; k++) seed[k] = Math.random();
-  // deux ailes en triangle et un corps : la pointe des ailes (|x| = 1) bat
-  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.55, 0, 0, -0.45, 1.6, 0, -0.35, 0, 0, 0.55, -1.6, 0, -0.35, 0, 0, -0.45], 3)); g.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4)); g.instanceCount = N;
+  // un corps fuselé, une queue en éventail et deux ailes coudées à la pointe effilée ; plus on s'écarte du corps, plus l'aile bat
+  const wing = k => [0.1 * k, 0.22, 0.85 * k, 0.36, 0.1 * k, -0.2, 0.85 * k, 0.36, 0.85 * k, -0.02, 0.1 * k, -0.2, 0.85 * k, 0.36, 1.75 * k, -0.22, 0.85 * k, -0.02];
+  const flat = [0, 0.62, 0.12, 0.1, -0.12, 0.1, 0.12, 0.1, 0, -0.45, -0.12, 0.1, 0, -0.3, 0.22, -0.72, -0.22, -0.72, ...wing(1), ...wing(-1)];
+  g.setAttribute('position', new THREE.Float32BufferAttribute(flat.flatMap((v, i) => i % 2 ? [v] : [v, 0]), 3)); g.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4)); g.instanceCount = N;
   const U = { t: { value: 0 } };
   const m = new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide,
     vertexShader: `attribute vec4 seed;uniform float t;
