@@ -221,6 +221,10 @@ body:not([data-device=touch]) #fpsv{top:auto;bottom:4px}
 /* les boutons d'action restent au bas du panneau, même quand il faut faire défiler */
 #settings .panel>[data-back],#help .panel>[data-back],#garage .panel>[data-back]{position:sticky;bottom:0;top:auto;right:auto;z-index:2;width:100%;margin-top:8px;box-shadow:0 0 0 7px rgb(12 19 29/.95)}
 #again:disabled{filter:saturate(.3);opacity:.7;cursor:default}
+/* bilan du match : barres à deux camps, tableau et cartes de chaleur */
+.mstats{margin-top:6px}.vsbar{margin-bottom:6px}.vsbar p{display:flex;justify-content:space-between;gap:8px;margin:0;font-size:14px;color:var(--mut)}.vsbar b{color:var(--ink);font-variant-numeric:tabular-nums}.vsbar i{display:block;height:6px;background:linear-gradient(90deg,var(--a) var(--f),var(--b) var(--f))}
+.twrap{overflow-x:auto}.mstats th{font-size:12px;padding:4px 3px;vertical-align:bottom}.mstats td{font-size:13.5px;white-space:nowrap;padding:4px 3px}
+.heats{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin:10px 0 4px}.heats figure{margin:0;text-align:center;font-size:13px;color:var(--mut)}.heat{display:block;margin:0 auto 4px}
 .foot{position:sticky;bottom:0;z-index:2;display:flex;gap:8px;align-items:stretch;margin-top:8px;background:rgb(12 19 29/.97);box-shadow:0 0 0 7px rgb(12 19 29/.97)}
 .foot .go{flex:1;margin:0;font-size:24px}.foot>button:not(.go){flex:none}
 /* la barre collée en bas ne doit pas recouvrir le choix que la manette ou le clavier vient d'amener à l'écran */

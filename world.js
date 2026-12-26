@@ -7,14 +7,16 @@ const MOODS = {
   nuit: { name: 'Nuit', sun: [0.4, 0.42, 0.8], zen: [0.006, 0.012, 0.035], hor: [0.04, 0.06, 0.115], anti: [0.024, 0.038, 0.085], glow: [0.16, 0.19, 0.26], cl: [0.07, 0.085, 0.13], cd: [0.012, 0.016, 0.03], cover: 0.5, stars: 1, fog: 0x18213a, key: 0xfff3e2, keyI: 2.7, sky: 0x65708a, gnd: 0x2c332a, hemi: 0.42, env: 0.8, flood: 1.7, exp: 0.86, leaf: 0.35 },
   neige: { name: 'Temps de neige', sun: [-0.3, 0.42, 0.86], zen: [0.2, 0.27, 0.38], hor: [0.62, 0.68, 0.78], anti: [0.46, 0.52, 0.64], glow: [1.1, 1.05, 1.0], cl: [0.95, 0.98, 1.05], cd: [0.42, 0.46, 0.55], cover: 0.3, stars: 0, fog: 0xb9c6d6, near: 160, far: 1300, key: 0xe6eeff, keyI: 1.8, sky: 0xc9d6ee, gnd: 0x8793a8, hemi: 0.45, env: 0.9, flood: 0.6, exp: 0.56, leaf: 0.9, rock: [0.3, 0.33, 0.38], wood: [0.12, 0.17, 0.2], snow: [20, 140] },
   lucioles: { name: 'Nuit des lucioles', sun: [-0.32, 0.36, 0.86], zen: [0.004, 0.018, 0.022], hor: [0.03, 0.085, 0.07], anti: [0.016, 0.05, 0.05], glow: [0.24, 0.34, 0.24], cl: [0.05, 0.1, 0.085], cd: [0.008, 0.022, 0.02], cover: 0.55, stars: 0.8, fog: 0x10261e, near: 90, far: 900, key: 0xcfeede, keyI: 2.0, sky: 0x4a7a68, gnd: 0x1a2a1c, hemi: 0.45, env: 0.75, flood: 1.5, exp: 0.9, leaf: 0.3, rock: [0.08, 0.1, 0.09], wood: [0.02, 0.05, 0.025], snow: [5000, 6000] },
-  dunes: { name: 'Soleil des dunes', sun: [-0.42, 0.5, 0.76], zen: [0.08, 0.2, 0.55], hor: [1.05, 0.72, 0.46], anti: [0.7, 0.62, 0.66], glow: [2.2, 1.45, 0.7], cl: [1.5, 1.25, 1.0], cd: [0.6, 0.45, 0.4], cover: 0.62, stars: 0, fog: 0xdcae80, near: 260, far: 1500, key: 0xffe2b0, keyI: 2.6, sky: 0xbfd2ff, gnd: 0x94683f, hemi: 0.42, env: 0.85, flood: 0.25, exp: 0.55, leaf: 1.1, rock: [0.42, 0.2, 0.1], wood: [0.5, 0.32, 0.16], snow: [5000, 6000] }
+  dunes: { name: 'Soleil des dunes', sun: [-0.42, 0.5, 0.76], zen: [0.08, 0.2, 0.55], hor: [1.05, 0.72, 0.46], anti: [0.7, 0.62, 0.66], glow: [2.2, 1.45, 0.7], cl: [1.5, 1.25, 1.0], cd: [0.6, 0.45, 0.4], cover: 0.62, stars: 0, fog: 0xdcae80, near: 260, far: 1500, key: 0xffe2b0, keyI: 2.6, sky: 0xbfd2ff, gnd: 0x94683f, hemi: 0.42, env: 0.85, flood: 0.25, exp: 0.55, leaf: 1.1, rock: [0.42, 0.2, 0.1], wood: [0.5, 0.32, 0.16], snow: [5000, 6000] },
+  orage: { name: 'Soir d’orage', sun: [0.35, 0.3, 0.89], zen: [0.022, 0.03, 0.048], hor: [0.13, 0.16, 0.22], anti: [0.085, 0.105, 0.155], glow: [0.2, 0.22, 0.28], cl: [0.2, 0.23, 0.3], cd: [0.035, 0.044, 0.068], cover: 0.16, stars: 0, fog: 0x2b3546, near: 120, far: 1100, key: 0xcbd8ee, keyI: 1.7, sky: 0x7886a4, gnd: 0x1c241e, hemi: 0.45, env: 0.95, flood: 1.55, exp: 0.86, leaf: 0.45, rock: [0.1, 0.11, 0.13], wood: [0.02, 0.036, 0.026], snow: [5000, 6000] }
 };
 // ce qui change d'un stade à l'autre ; `sky: null` laisse varier le ciel
 const STADES = {
   ruche: { name: 'La Ruche', note: 'Les montagnes, le lac et les chalets.', sky: null, ground: [0.058, 0.135, 0.026], rough: 1, tufts: true, line: 0xf4f2ea, dust: [0.2, 0.25, 0.1], shell: 0x0f4b40, trees: 'sapin', count: 3600, chalets: true, lake: 0x10262e, lakeR: 0.09, weather: null, envg: [0.05, 0.1, 0.035], land: [0x4a6b34, 0x27401f, 0x7c7a45], dunes: 0 },
   givre: { name: 'Pic Givré', note: 'La neige tombe sur la pelouse gelée et les sapins blancs.', sky: 'neige', ground: [0.22, 0.3, 0.44], rough: 0.2, tufts: false, line: 0x08294f, lineW: 1.35, dust: [0.9, 0.95, 1], shell: 0x5b8fa8, trees: 'givre', count: 3000, chalets: true, lake: 0x8fb8c8, lakeR: 0.03, weather: 'neige', envg: [0.3, 0.36, 0.46], land: [0xdfe7ef, 0xaebccb, 0xeef2f6], dunes: 0 },
   marais: { name: 'Marais aux lucioles', note: 'La nuit, la brume et des milliers de lucioles.', sky: 'lucioles', ground: [0.028, 0.07, 0.034], rough: 1, tufts: true, line: 0xbfe8c8, dust: [0.1, 0.18, 0.07], shell: 0x1e3b22, trees: 'mort', count: 1900, chalets: false, lake: 0x0b2018, lakeR: 0.02, weather: 'lucioles', envg: [0.02, 0.06, 0.035], land: [0x263a22, 0x152418, 0x34422a], dunes: 0 },
-  dunes: { name: 'Les Dunes', note: 'Sable brûlant, cactus et vent de sable.', sky: 'dunes', ground: [0.33, 0.19, 0.075], rough: 0.45, tufts: false, line: 0x3b1605, lineW: 1.3, dust: [0.6, 0.42, 0.22], shell: 0x8a3b22, trees: 'cactus', count: 420, chalets: false, lake: null, weather: 'sable', envg: [0.3, 0.19, 0.09], land: [0xc8955a, 0xa9703c, 0xd9ab6c], dunes: 1 }
+  dunes: { name: 'Les Dunes', note: 'Sable brûlant, cactus et vent de sable.', sky: 'dunes', ground: [0.33, 0.19, 0.075], rough: 0.45, tufts: false, line: 0x3b1605, lineW: 1.3, dust: [0.6, 0.42, 0.22], shell: 0x8a3b22, trees: 'cactus', count: 420, chalets: false, lake: null, weather: 'sable', envg: [0.3, 0.19, 0.09], land: [0xc8955a, 0xa9703c, 0xd9ab6c], dunes: 1 },
+  orage: { name: 'Soir d’orage', note: 'Pluie battante, pelouse luisante, éclairs et tonnerre.', sky: 'orage', ground: [0.045, 0.108, 0.03], rough: 1, tufts: true, line: 0xe8edf4, dust: [0.19, 0.23, 0.12], shell: 0x1b3244, trees: 'sapin', count: 3000, chalets: true, lake: 0x0d1a26, lakeR: 0.03, weather: 'pluie', envg: [0.045, 0.085, 0.06], land: [0x35532c, 0x1e3520, 0x5a5a38], dunes: 0, wet: 1, storm: true }
 };
 const SKY = `
 uniform vec3 sun,zen,hor,anti,glow,cl,cd;uniform float cover,stars;
@@ -104,6 +106,28 @@ function outline() {
   let d = 0; pts.forEach((p, k) => { const q = pts[(k + pts.length - 1) % pts.length]; if (k) d += Math.hypot(p.x - q.x, p.z - q.z); p.d = d; });
   return pts;
 }
+// le filet creusé par un choc : une bosse au point d'impact, des ondes qui s'éloignent, le tout qui s'amortit.
+// Il reste tendu sur les barres du cadre.
+const NET_WAVE = `
+uniform float uNow;uniform vec3 uBox;uniform vec4 uHit[3],uImp[3];
+vec3 netPush(vec3 q){
+  float ax=abs(q.x);vec3 B=uBox;
+  float e=min(min(min(length(vec2(ax-B.x,q.y-B.y)),length(vec2(ax-B.x,q.z))),min(length(vec2(ax-B.x,q.z-B.z)),length(vec2(q.y-B.y,q.z)))),min(min(length(vec2(q.y-B.y,q.z-B.z)),length(vec2(q.y-.16,q.z-B.z))),length(vec2(ax-B.x,q.y-.16))));
+  float mk=smoothstep(.2,3.5,e);vec3 d=vec3(0.);
+  for(int i=0;i<3;i++){
+    float t=uNow-uHit[i].w,a=uImp[i].w;
+    if(t<0.||t>2.4||a<=0.)continue;
+    float r=distance(q,uHit[i].xyz);
+    d+=uImp[i].xyz*(a*mk*(1.-exp(-t*34.))*exp(-t*2.7)*(exp(-r*r/40.)*cos(t*13.)+.32*exp(-r*r/300.)*cos(t*13.-r*.5)));
+  }
+  return d;
+}
+`;
+// bruit doux pour les flaques
+const PUDDLES = `
+float h2(vec2 i){return fract(sin(dot(i,vec2(127.1,311.7)))*43758.5453);}
+float vn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+vec2(1.,1.)),f.x),f.y);}
+`;
 const TURF = `
 uniform vec3 cA,cB,gC;uniform float rg;
 float wallD(vec2 w){vec2 q=abs(w);return min(min(${AR.W.toFixed(1)}-q.x,${AR.L.toFixed(1)}-q.y),(${AR.K.toFixed(1)}-q.x-q.y)*.70711);}
@@ -128,7 +152,7 @@ function buildWorld(scene, renderer, stade) {
   const teamMix = (z, k = 1) => lin(z > 0 ? TEAMS[1].glow : TEAMS[0].glow, k);
 
   // ---------- ciel et éclairage ----------
-  const domeMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { map: { value: null }, mtn: { value: null } }, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: `varying vec3 d;uniform sampler2D map,mtn;void main(){vec3 n=normalize(d);float el=asin(clamp(n.y,-1.,1.)),az=atan(n.z,n.x)/6.2831853+.5;vec3 t=texture2D(map,vec2(az,clamp((el+.12)/1.6908,.002,.998))).rgb;t*=t;t/=max(1.-t,.04);float v=(el-(${PAN.e0}))/${(PAN.e1 - PAN.e0).toFixed(4)};vec4 m=texture2D(mtn,vec2(az,clamp(v,.002,.998)));m.rgb*=m.rgb;t=mix(t,m.rgb/max(1.-m.rgb,.04),m.a*step(v,1.));gl_FragColor=vec4(t,1.);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}` });
+  const domeMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { map: { value: null }, mtn: { value: null }, bolt: { value: 0 } }, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}', fragmentShader: `varying vec3 d;uniform sampler2D map,mtn;uniform float bolt;void main(){vec3 n=normalize(d);float el=asin(clamp(n.y,-1.,1.)),az=atan(n.z,n.x)/6.2831853+.5;vec3 t=texture2D(map,vec2(az,clamp((el+.12)/1.6908,.002,.998))).rgb;t*=t;t/=max(1.-t,.04);t+=bolt*vec3(.42,.5,.78)*smoothstep(-.03,.4,n.y);float v=(el-(${PAN.e0}))/${(PAN.e1 - PAN.e0).toFixed(4)};vec4 m=texture2D(mtn,vec2(az,clamp(v,.002,.998)));m.rgb*=m.rgb;t=mix(t,m.rgb/max(1.-m.rgb,.04),m.a*step(v,1.));gl_FragColor=vec4(t,1.);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}` });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(900, 40, 24), domeMat); dome.renderOrder = -10; dome.frustumCulled = false; root.add(dome);
   const skyRT = new THREE.WebGLRenderTarget(2048, 1024, { depthBuffer: false, wrapS: THREE.RepeatWrapping });
   const bakeS = new THREE.Scene(), bakeC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); bakeS.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: skyU, depthTest: false, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 u;${SKY}void main(){float a=(u.x-.5)*6.2831853,e=u.y*1.6908-.12;vec3 c=skyAt(vec3(cos(a)*cos(e),sin(e),sin(a)*cos(e)));gl_FragColor=vec4(sqrt(c/(1.+c)),1.);}` })));
@@ -145,12 +169,13 @@ function buildWorld(scene, renderer, stade) {
   // ---------- pelouse ----------
   const turf = new THREE.TextureLoader().load(ASSETS.turf); turf.wrapS = turf.wrapT = THREE.RepeatWrapping;
   const blades = canvasTex(512, 512, (g) => { g.fillStyle = '#808080'; g.fillRect(0, 0, 512, 512); for (let k = 0; k < 12000; k++) { const x = Math.random() * 512, y = Math.random() * 512, l = 6 + Math.random() * 13, a = Math.random() * 6.28, v = 20 + Math.pow(Math.random(), 1.3) * 235 | 0; g.strokeStyle = `rgba(${v},${v},${v},.75)`; g.lineWidth = 0.8 + Math.random() * 1.3; for (const ox of [0, -512]) for (const oy of [0, -512]) { g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l); g.stroke(); } } }, true, true);
-  const tU = { turf: { value: turf }, bl: { value: blades }, cA: { value: lin(TEAMS[0].c) }, cB: { value: lin(TEAMS[1].c) }, gC: { value: new V3(...T.ground) }, rg: { value: T.rough } };
+  const tU = { turf: { value: turf }, bl: { value: blades }, cA: { value: lin(TEAMS[0].c) }, cB: { value: lin(TEAMS[1].c) }, gC: { value: new V3(...T.ground) }, rg: { value: T.rough }, wet: { value: T.wet || 0 }, tm: { value: 0 } };
+  w.turfU = tU; w.wet = !!(T.wet && w.grass);
   const grassMat = S({ color: 0xffffff, roughness: 0.93, metalness: 0 });
   grassMat.onBeforeCompile = s => {
     Object.assign(s.uniforms, tU);
     s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = 'varying vec3 vW;uniform sampler2D turf,bl;\n' + TURF + s.fragmentShader.replace('#include <map_fragment>', `
+    s.fragmentShader = 'varying vec3 vW;uniform sampler2D turf,bl;uniform float wet,tm;\n' + TURF + PUDDLES + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,mix(.66,.16,pud),wet);').replace('#include <map_fragment>', `
       vec2 w=vW.xz;vec3 ta=(texture2D(turf,w*.05).rgb-vec3(.183,.323,.157)),tb=(texture2D(turf,w.yx*.017+.31).rgb-vec3(.183,.323,.157));
       float ba=texture2D(bl,w*.55).r,bb=texture2D(bl,w.yx*.13+.2).r,bc=texture2D(bl,w*.031).r,bd=texture2D(bl,w*1.9+.37).r;
       float cd=distance(cameraPosition,vW),nr=1.-smoothstep(7.,28.,cd);
@@ -160,7 +185,15 @@ function buildWorld(scene, renderer, stade) {
       float wear=clamp(wg,0.,1.)*smoothstep(.34,.62,bb*.5+bc*.3+ba*.3)*step(.9,rg);
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(2.3,1.35,.85),wear*.7);
       // vue de loin et en rasant, l'herbe renvoie plus de lumière
-      float gz=1.-clamp((cameraPosition.y-vW.y)/max(cd,.001),0.,1.);diffuseColor.rgb*=1.+.14*gz*gz*gz*rg;`);
+      float gz=1.-clamp((cameraPosition.y-vW.y)/max(cd,.001),0.,1.);diffuseColor.rgb*=1.+.14*gz*gz*gz*rg;
+      // sous l'orage : la pelouse fonce et des flaques luisent, ridées par les gouttes
+      float pud=0.;
+      if(wet>0.){
+        pud=wet*smoothstep(.63,.75,vn2(w*.09)*.62+vn2(w*.27+7.)*.38);
+        diffuseColor.rgb*=1.-.45*pud-.14*wet;
+        if(pud>.05&&cd<48.){vec2 c=w*1.5,i=floor(c),f=fract(c)-.5;float h=h2(i),ph=fract(tm*1.7+h);vec2 o=vec2(fract(h*13.),fract(h*71.))*.4-.2;
+          float ring=smoothstep(.06,0.,abs(length(f-o)-ph*.38))*(1.-ph);diffuseColor.rgb+=vec3(.08,.1,.13)*ring*pud*(1.-cd/48.);}
+      }`);
   };
   const flat = (shape, hole) => { const g = new THREE.ShapeGeometry(shape), p = g.attributes.position, n = g.attributes.normal, ix = g.index.array; for (let k = 0; k < p.count; k++) { p.setXYZ(k, p.getX(k), 0, p.getY(k)); n.setXYZ(k, 0, 1, 0); } for (let k = 0; k < ix.length; k += 3) { const t = ix[k]; ix[k] = ix[k + 1]; ix[k + 1] = t; } return g; };
   const field = new THREE.Shape(O.map(o => { const r = filletR(Math.abs(o.x), Math.abs(o.z)); return new THREE.Vector2(o.x + o.nx * r, o.z + o.nz * r); }));
@@ -200,7 +233,7 @@ function buildWorld(scene, renderer, stade) {
     }
   }
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', F32(LN.p, 3)); lg.setAttribute('normal', F32(LN.p.map((_, k) => +(k % 3 === 1)), 3)); lg.setAttribute('color', F32(LN.c, 3)); lg.setIndex(LN.i);
-  const lines = LN.p.length && new THREE.Mesh(lg, S({ vertexColors: true, roughness: 0.9, transparent: true, opacity: 0.86, side: D, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); if (lines) { lines.receiveShadow = true; root.add(lines); }
+  const lines = LN.p.length && new THREE.Mesh(lg, S({ vertexColors: true, roughness: w.wet ? 0.4 : 0.9, transparent: true, opacity: 0.86, side: D, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); if (lines) { lines.receiveShadow = true; root.add(lines); }
 
   // brins d'herbe en relief autour de la caméra : quatre brins fins par touffe, de hauteurs et d'inclinaisons différentes,
   // éclairés par la même matière que la pelouse (sinon ils paraissent sombres et font des piquants)
@@ -211,23 +244,44 @@ function buildWorld(scene, renderer, stade) {
   }
   tg.setAttribute('position', F32(tp, 3)); tg.setAttribute('normal', F32(tp.map((_, k) => +(k % 3 === 1)), 3)); tg.setAttribute('shade', F32(tc, 1)); const off = new Float32Array(nT * 4); for (let k = 0; k < off.length; k++) off[k] = Math.random(); tg.setAttribute('off', new THREE.InstancedBufferAttribute(off, 4)); tg.instanceCount = nT;
   const tuftU = w.tuftU = { focus: { value: new THREE.Vector2() }, time: { value: 0 }, ...tU }, tuftM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.93, metalness: 0, side: D });
+  // empreintes (x, z, rayon, force) des voitures et du ballon près de la caméra : l'herbe s'y couche, puis se relève
+  const PUSH = 24, stamps = [], stamped = new WeakMap(), ahead = new V3(); tuftU.push = { value: Array.from({ length: PUSH }, () => new THREE.Vector4()) }; tuftU.pushN = { value: 0 };
   tuftM.onBeforeCompile = s => {
     Object.assign(s.uniforms, tuftU);
-    s.vertexShader = `attribute vec4 off;attribute float shade;uniform vec2 focus;uniform float time;uniform sampler2D turf,bl;varying vec3 vT;\n${TURF}` + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>', `
+    s.vertexShader = `${PUDDLES}attribute vec4 off;attribute float shade;uniform vec2 focus;uniform float time,wet;uniform vec4 push[${PUSH}];uniform int pushN;uniform sampler2D turf,bl;varying vec3 vT;\n${TURF}` + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);').replace('#include <begin_vertex>', `
       vec2 o0=off.xy*${ST}.,cc=o0+floor((focus-o0)/${ST}.+.5)*${ST}.;float dd=distance(cc,focus),wd=wallD(cc);
       float hh=(.055+off.z*.085)*(1.-smoothstep(${(ST * 0.26).toFixed(1)},${(ST * 0.49).toFixed(1)},dd))*step(${AR.R.toFixed(1)}+.2,wd+step(-1.,wd)*step(${(AR.L - AR.R - 6).toFixed(1)},abs(cc.y))*step(abs(cc.x),${AR.GW.toFixed(1)})*12.);
+      hh*=1.-.94*wet*smoothstep(.6,.73,vn2(cc*.09)*.62+vn2(cc*.27+7.)*.38);
       float an=off.w*6.283;vec2 pq=position.xz*(1.+off.z)*(1.+dd*.06);pq=vec2(pq.x*cos(an)-pq.y*sin(an),pq.x*sin(an)+pq.y*cos(an));
       vec3 transformed=vec3(cc.x+pq.x,position.y*hh,cc.y+pq.y);transformed.x+=position.y*.025*sin(time*2.+cc.x*.7+cc.y*.4);
+      // sous une roue ou le ballon : les pointes s'écartent, s'aplatissent et accrochent la lumière (la trace reste pâle un moment)
+      float bend=0.;vec2 away=vec2(0.);for(int i=0;i<${PUSH};i++){if(i>=pushN)break;vec2 d=cc-push[i].xy;float l=length(d),b=push[i].w*(1.-smoothstep(push[i].z*.6,push[i].z,l));if(b>bend){bend=b;away=d/max(l,.05);}}
+      transformed.xz+=away*position.y*hh*bend*1.1;transformed.y*=1.-.72*bend;
       // même teinte que la pelouse sous chaque brin : le bord de la zone en relief ne se voit plus
       vec3 ta=texture2D(turf,cc*.05).rgb-vec3(.183,.323,.157),tb=texture2D(turf,cc.yx*.017+.31).rgb-vec3(.183,.323,.157);
       float ground=(.55+.9*texture2D(bl,cc.yx*.13+.2).r)*(.6+.8*texture2D(bl,cc*.031).r);
       // pied sombre, pointe éclairée et un peu jaunie ; quelques touffes plus sèches
-      vec3 blade=mix(vec3(.82,.84,.8),vec3(1.34,1.3,.9),shade)*mix(vec3(1.),vec3(1.22,1.07,.74),step(.9,fract(off.x*37.)));
-      vT=gC*max(vec3(.25),1.+(ta*.45+tb*1.4)*7.)*ground*tint(cc)*mix(vec3(1.),blade,smoothstep(${(ST * 0.47).toFixed(1)},3.,dd))*(.9+.2*off.w);`);
+      vec3 blade=mix(vec3(.82,.84,.8),vec3(1.34,1.3,.9),max(shade,bend*.9))*mix(vec3(1.),vec3(1.22,1.07,.74),step(.9,fract(off.x*37.)));
+      vT=gC*max(vec3(.25),1.+(ta*.45+tb*1.4)*7.)*ground*tint(cc)*mix(vec3(1.),blade,smoothstep(${(ST * 0.47).toFixed(1)},3.,dd))*(.9+.2*off.w);vT*=(1.+.7*bend)*mix(vec3(1.),vec3(1.12,1.08,.82),bend)*(1.-.22*wet);`);
     // les deux faces d'un brin sont éclairées comme le sol : la normale vers le haut n'est pas retournée
     s.fragmentShader = 'varying vec3 vT;\n' + s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);geometryNormal=normal;').replace('#include <map_fragment>', 'diffuseColor.rgb*=vT;');
   };
   const tufts = w.tufts = new THREE.Mesh(tg, tuftM); tufts.frustumCulled = false; tufts.receiveShadow = true; tufts.visible = w.tuftsOn; root.add(tufts);
+  // liste [clé, position, rayon] : les voitures (deux essieux) et le ballon au sol, puis leur trace récente qui s'efface
+  w.bend = (now, list) => {
+    const U = tuftU.push.value, f = tuftU.focus.value; let n = 0;
+    const add = (x, z, r, s) => { if (n < PUSH) U[n++].set(x, z, r, s); };
+    while (stamps.length && (now - stamps[0].t > 2.4 || stamps[0].t > now)) stamps.shift();
+    if (tufts.visible) for (const [key, p, r] of list) {
+      const car = !!key.box;
+      if (p.y > (car ? 1.6 : r + 0.35) || Math.abs(p.x - f.x) > 15 || Math.abs(p.z - f.y) > 15) continue;
+      if (car) { ahead.set(0, 0, 0.95).applyQuaternion(key.mesh.quaternion); add(p.x + ahead.x, p.z + ahead.z, 1.4, 1); add(p.x - ahead.x, p.z - ahead.z, 1.4, 1); } else add(p.x, p.z, r * 0.85, 1);
+      const l = stamped.get(key);
+      if (!l || Math.hypot(p.x - l.x, p.z - l.z) > 1.4) { stamped.set(key, { x: p.x, z: p.z }); stamps.push({ x: p.x, z: p.z, r: car ? 1.3 : r * 0.7, t: now }); if (stamps.length > 48) stamps.shift(); }
+    }
+    for (let i = stamps.length - 1; i >= 0; i--) add(stamps[i].x, stamps[i].z, stamps[i].r, 1 - (now - stamps[i].t) / 2.4);
+    tuftU.pushN.value = n;
+  };
 
   // ---------- parois ----------
   const rows = []; for (let k = 0; k <= 9; k++) rows.push(['low', k / 9]);
@@ -245,16 +299,18 @@ function buildWorld(scene, renderer, stade) {
   const curbT = canvasTex(512, 886, g => { g.fillStyle = '#7d8592'; g.fillRect(0, 0, 512, 886); for (let k = 0; k < 9000; k++) { const v = 108 + Math.random() * 40 | 0; g.fillStyle = `rgba(${v},${v + 4},${v + 12},.5)`; g.fillRect(Math.random() * 512, Math.random() * 886, 3, 3); } const s = 128 / Math.sqrt(3); for (let j = 0; j < 9; j++) for (let i = -1; i < 5; i++) { const x = i * 128 + (j & 1 ? 64 : 0), y = 886 - j * s * 1.5; hexPath(g, x, y, s - 5, Math.PI / 6); g.lineWidth = 8; g.strokeStyle = '#3a404b'; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#a9b1bd'; hexPath(g, x, y - 2, s - 10, Math.PI / 6); g.stroke(); } g.fillStyle = '#e9edf2'; g.fillRect(0, 886 - 14, 512, 14); }, true);
   // une seule face : vu de derrière (caméra passée derrière la paroi), le muret ne masque pas le terrain
   const curb = new THREE.Mesh(sheet(0, CURB), S({ map: curbT, roughness: 0.7, metalness: 0.1, envMapIntensity: 0.6 })); curb.receiveShadow = true; walls.add(curb);
-  const gU = w.glassU = { hex: { value: hexTex }, ball: { value: new V3() }, hit: { value: new THREE.Vector4(0, 0, 0, 9) }, lum: { value: 1 }, cA: { value: lin(TEAMS[0].glow) }, cB: { value: lin(TEAMS[1].glow) } };
+  const gU = w.glassU = { hex: { value: hexTex }, ball: { value: new V3() }, hit: { value: new THREE.Vector4(0, 0, 0, 9) }, lum: { value: 1 }, cA: { value: lin(TEAMS[0].glow) }, cB: { value: lin(TEAMS[1].glow) }, wet: { value: T.wet || 0 }, rainT: tU.tm };
   const glassM = new THREE.ShaderMaterial({
     uniforms: gU, transparent: true, depthWrite: false, side: D,
     vertexShader: 'varying vec2 u;varying vec3 p,n;void main(){u=uv;p=position;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec2 u;varying vec3 p,n;uniform sampler2D hex;uniform vec3 ball,cA,cB;uniform vec4 hit;uniform float lum;
+    fragmentShader: `varying vec2 u;varying vec3 p,n;uniform sampler2D hex;uniform vec3 ball,cA,cB;uniform vec4 hit;uniform float lum,wet,rainT;
     void main(){float l=texture2D(hex,u).r;vec3 e=cameraPosition-p;float dc=length(e),fr=pow(1.-abs(dot(e/dc,normalize(n))),4.);
       float a=l*mix(.3,.1,smoothstep(20.,200.,dc))+fr*.13+.012;vec3 c=vec3(.75,.88,1.)*lum;
       vec3 tm=mix(cA,cB,step(0.,p.z));c=mix(c,tm*1.6,smoothstep(90.,160.,abs(p.z))*.45*smoothstep(40.,6.,p.y));
       float nb=smoothstep(20.,3.,distance(p,ball));a+=nb*(.05+l*.5);c+=nb*l*.7;
       float dh=distance(p,hit.xyz),rg=smoothstep(5.,0.,abs(dh-hit.w*70.))*exp(-hit.w*3.2);a+=rg*(.12+l*.9);c+=rg*vec3(1.1,1.3,1.5);
+      // la pluie qui ruisselle sur la verrière
+      if(wet>0.){float q=(p.x+p.z)*1.9,col=floor(q),h=fract(sin(col*91.7)*4375.5),s=fract(p.y*.05+rainT*(.22+h*.4)+h*9.),line=smoothstep(.09,0.,abs(fract(q)-.5-(h-.5)*.5)),drop=smoothstep(0.,.015,s)*smoothstep(.2,.015,s)*line*step(.38,h);a+=drop*.2;c+=drop*.55;}
       gl_FragColor=vec4(c,clamp(a,0.,.95));\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}`
   });
   const glass = new THREE.Mesh(sheet(CURB, rows.length - 1), glassM); glass.renderOrder = 5; walls.add(glass);
@@ -267,12 +323,17 @@ function buildWorld(scene, renderer, stade) {
   const ledG = new THREE.BufferGeometry(); ledG.setAttribute('position', F32(led.p, 3)); ledG.setAttribute('color', F32(led.c, 3)); ledG.setIndex(led.i); walls.add(new THREE.Mesh(ledG, new THREE.MeshBasicMaterial({ vertexColors: true })));
 
   // ---------- buts ----------
-  const cage = unpack(ASSETS.cage).clone(), net = unpack(ASSETS.filet).clone(), frameM = S({ color: lin(0xf2f2f2), roughness: 0.28, metalness: 0.1 });
+  const cage = unpack(ASSETS.cage).clone(), net = unpack(ASSETS.filet).clone(), frameM = S({ color: lin(0xf2f2f2), roughness: 0.28, metalness: 0.1 }), cageK = new V3(1, 1, 1);
   // quelle que soit leur taille d'origine, cage et filet sont ajustés à l'ouverture du terrain
-  cage.computeBoundingBox(); { const b = cage.boundingBox, k = [(2 * AR.GW + 1.8) / (b.max.x - b.min.x), (AR.GH + 1.1) / b.max.y, AR.GD / b.max.z]; cage.scale(...k); net.scale(...k); }
+  cage.computeBoundingBox(); { const b = cage.boundingBox; cageK.set((2 * AR.GW + 1.8) / (b.max.x - b.min.x), (AR.GH + 1.1) / b.max.y, AR.GD / b.max.z); cage.scale(cageK.x, cageK.y, cageK.z); net.scale(cageK.x, cageK.y, cageK.z); }
+  // le filet se creuse là où on le frappe, ondule puis se retend ; calculé sur la carte graphique, trois chocs à la fois par but
+  const netNow = { value: 0 }, netBox = new V3(...ASSETS.netBox).multiply(cageK), nets = [];
   w.goals = [];
   if (AR.GW) for (const s of [1, -1]) {
     const G = new THREE.Group(), t = TEAMS[s > 0 ? 1 : 0], netM = S({ color: lin(0xffffff).lerp(lin(t.glow), 0.25), roughness: 0.8, emissive: lin(t.glow, 0.12) }), lm = new THREE.MeshBasicMaterial({ color: lin(t.glow, 3) });
+    const U = { uNow: netNow, uBox: { value: netBox }, uHit: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, -99)) }, uImp: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
+    netM.onBeforeCompile = c => { Object.assign(c.uniforms, U); c.vertexShader = NET_WAVE + c.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed+=netPush(position);'); };
+    nets[s > 0 ? 0 : 1] = { U, n: 0 };
     const a = new THREE.Mesh(cage, frameM), b = new THREE.Mesh(net, netM); a.castShadow = a.receiveShadow = true; G.add(a, b);
     // portique : cadre sombre à pans coupés et filet lumineux
     const { GW, GH } = AR, pr = (x, y, c) => [[-x, 0], [-x, y - c], [-x + c, y], [x - c, y], [x, y - c], [x, 0]].map(p => new THREE.Vector2(...p)), sh = new THREE.Shape(pr(GW + 4.2, GH + 3.8, 4.6)); sh.holes.push(new THREE.Path(pr(GW + 1.1, GH + 0.9, 0.2).reverse()));
@@ -287,6 +348,35 @@ function buildWorld(scene, renderer, stade) {
     const hm = new THREE.Mesh(hg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: D, fog: false })); G.add(hm);
     G.position.z = s * AR.L; if (s < 0) G.rotation.y = Math.PI; root.add(G); w.goals.push({ lm, base: lin(t.glow, 3), s });
   }
+  // un choc sur le filet, en coordonnées du monde (side : le camp de la cage) ; la cage du fond -z est retournée
+  w.netKick = (side, x, y, z, dx, dy, dz, amp) => {
+    const n = nets[side > 0 ? 0 : 1]; if (!n) return;
+    const i = n.n = (n.n + 1) % 3; n.U.uHit.value[i].set(side * x, y, side * z - AR.L, netNow.value); n.U.uImp.value[i].set(side * dx, dy, side * dz, amp);
+  };
+  // l'explosion d'un but : le souffle gonfle le fond, le toit et le côté le plus proche
+  w.netBlast = p => {
+    const side = Math.sign(p.z) || 1, x = clamp(p.x, -AR.GW * 0.7, AR.GW * 0.7), y = clamp(p.y, 3, AR.GH * 0.7), e = Math.sign(p.x) || 1, mid = side * (AR.L + AR.GD * 0.45);
+    w.netKick(side, x, y, side * (AR.L + netBox.z), 0, 0, side, 3.4); w.netKick(side, x, netBox.y, mid, 0, 1, 0, 1.5); w.netKick(side, e * netBox.x, y, mid, e, 0, 0, 1.3);
+  };
+  // ce qui touche le filet de l'intérieur (voitures, ballon), repéré à sa position à l'écran : en direct comme au ralenti,
+  // chez l'hôte comme chez l'invité. Rend le choc le plus fort de l'image, pour le bruit.
+  const touched = new WeakMap(); // les voitures d'un match terminé ne sont pas retenues
+  w.netStep = (now, dt, list) => {
+    netNow.value = now; let best = null;
+    if (!AR.GW || dt <= 0) return best;
+    for (const [key, p, r] of list) {
+      let m = touched.get(key); if (!m) touched.set(key, m = { p: p.clone(), wait: 0 });
+      const vx = (p.x - m.p.x) / dt, vy = (p.y - m.p.y) / dt, vz = (p.z - m.p.z) / dt; m.p.copy(p); m.wait -= dt;
+      const side = Math.sign(p.z), depth = side * p.z - AR.L;
+      if (m.wait > 0 || vx * vx + vy * vy + vz * vz > 160000 || depth < 0 || Math.abs(p.x) > AR.GW + 1 || p.y > AR.GH + 1) continue; // un grand saut (engagement) n'est pas un choc
+      let amp = 0;
+      if (depth > netBox.z - r - 1.8 && side * vz > 10) { amp = side * vz * 0.05; w.netKick(side, p.x, p.y, side * (AR.L + netBox.z), 0, 0, side, clamp(amp, 0.5, 2.6)); }
+      else if (Math.abs(p.x) > netBox.x - r - 1.4 && Math.sign(p.x) * vx > 8) { amp = Math.abs(vx) * 0.05; w.netKick(side, Math.sign(p.x) * netBox.x, p.y, p.z, Math.sign(p.x), 0, 0, clamp(amp, 0.5, 2.4)); }
+      else if (p.y > netBox.y - r - 1.4 && vy > 8) { amp = vy * 0.05; w.netKick(side, p.x, netBox.y, p.z, 0, 1, 0, clamp(amp, 0.5, 2.4)); }
+      if (amp) { m.wait = 0.35; if (!best || amp > best.amp) best = { p, amp: clamp(amp, 0.5, 2.6) }; }
+    }
+    return best;
+  };
 
   // paniers en alvéole : cercle à six pans, filet jusqu'au sol, écusson sur le mur du fond
   if (AR.hoop) for (const s of [1, -1]) {
@@ -385,6 +475,7 @@ function buildWorld(scene, renderer, stade) {
     s.fragmentShader = 'uniform sampler2D atlas;varying vec3 vC,vK;varying vec2 vA,vQ;varying float vF;\n' + s.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb+=vF*vec3(9.,9.5,11.)*(1.-smoothstep(.16,.7,length((vQ-vec2(.5,.68))*vec2(1.,2.))));\n#include <tonemapping_fragment>').replace(/gl_FrontFacing/g, 'true').replace('#include <map_fragment>', 'vec4 k=texture2D(atlas,vA);if(k.a<.5)discard;diffuseColor.rgb*=(vC*max(0.,1.-k.g-k.b)+mix(vec3(.6,.34,.23),vec3(.1,.05,.03),vK.x*vK.x)*k.g+mix(vec3(.02,.014,.01),vec3(.3,.17,.06),vK.y*vK.y)*k.b)*k.r*1.15;');
   };
   const crowd = w.crowd = new THREE.Mesh(pgm, cm); crowd.frustumCulled = false; stage.add(crowd);
+  w.show = makeShow(w, stage, seats, !AR.pit);
 
   // ---------- paysage ----------
   const terr = (x, z) => { const r = Math.hypot(x, z); let h = -2 + smooth(280, 440, r) * 9 * vn(x * 0.03, z * 0.03) + smooth(380, 800, r) * (8 + 62 * vn(x * 0.009 + 3, z * 0.009)) + T.dunes * smooth(250, 330, r) * 10 * Math.abs(Math.sin(x * 0.017 + 2.2 * Math.sin(z * 0.012))); const d = Math.hypot((x + 100) * 0.72, Math.max(0, 460 - z) + Math.max(0, z - 610)); return lerp(-9, h, smooth(130, 210, d)); };
@@ -431,6 +522,7 @@ function buildWorld(scene, renderer, stade) {
 
   // ---------- le temps qu'il fait ----------
   if (T.weather) { w.weather = weather(T.weather); root.add(w.weather.points); }
+  if (T.storm) w.storm = makeStorm(root, domeMat.uniforms.bolt, hemi, renderer, () => w.mood);
 
   // ---------- décor propre au mode ----------
   w.view = buildModeView(root, AR.mode);
@@ -485,6 +577,7 @@ function snowOn(g) {
 // Neige et sable tombent ou filent dans une boîte qui suit la caméra et se referme sur elle-même ; les lucioles dansent
 // autour du terrain. Tout est animé sur la carte graphique à partir d'une graine par point.
 function weather(kind) {
+  if (kind === 'pluie') return rain();
   const n = { neige: 2600, sable: 1600, lucioles: 320 }[kind], seed = new Float32Array(n * 4);
   for (let k = 0; k < seed.length; k++) seed[k] = Math.random();
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('seed', new THREE.BufferAttribute(seed, 4));
@@ -502,6 +595,65 @@ function weather(kind) {
   }));
   points.frustumCulled = false; points.renderOrder = 6;
   return { points, count: n, update(t, eye, h) { U.t.value = t; U.eye.value.copy(eye); U.h.value = h; } };
+}
+
+// la pluie : des traits qui tombent en biais autour de la caméra, et des éclaboussures au sol
+function rain() {
+  const n = 2400, seed = new Float32Array(n * 8), end = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { const r = [Math.random(), Math.random(), Math.random(), Math.random()]; seed.set(r, i * 8); seed.set(r, i * 8 + 4); end[i * 2 + 1] = 1; }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); geo.setAttribute('seed', new THREE.BufferAttribute(seed, 4)); geo.setAttribute('end', new THREE.BufferAttribute(end, 1));
+  const U = { t: { value: 0 }, eye: { value: new V3() }, h: { value: 600 } };
+  const drops = new THREE.LineSegments(geo, new THREE.ShaderMaterial({
+    uniforms: U, transparent: true, depthWrite: false,
+    vertexShader: 'attribute vec4 seed;attribute float end;uniform float t;uniform vec3 eye;varying float vA;void main(){vec3 box=vec3(72.,30.,72.);vec3 v=vec3(7.,-(40.+16.*seed.w),2.5);vec3 p=seed.xyz*box+v*t;p.y=mod(p.y,box.y);p.xz=mod(p.xz-eye.xz+box.xz*.5,box.xz)+eye.xz-box.xz*.5;float d=length(p.xz-eye.xz);p-=end*v*.03;vec4 mv=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;vA=(.42-.34*end)*smoothstep(36.,8.,d)*smoothstep(.5,3.,-mv.z);}',
+    fragmentShader: 'varying float vA;void main(){gl_FragColor=vec4(.68,.76,.92,vA);}'
+  }));
+  const m = 420, s2 = new Float32Array(m * 4); for (let k = 0; k < s2.length; k++) s2[k] = Math.random();
+  const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.BufferAttribute(new Float32Array(m * 3), 3)); g2.setAttribute('seed', new THREE.BufferAttribute(s2, 4));
+  // à chaque cycle, une goutte frappe ailleurs : un petit anneau qui s'ouvre et s'efface
+  const splash = new THREE.Points(g2, new THREE.ShaderMaterial({
+    uniforms: U, transparent: true, depthWrite: false,
+    vertexShader: 'attribute vec4 seed;uniform float t,h;uniform vec3 eye;varying float vA;void main(){float q=t*2.6+seed.w*7.,k=floor(q),f=q-k;vec2 r=fract(sin(vec2(k*12.9898+seed.x*78.233,k*4.1414+seed.z*31.7))*43758.5453);vec2 box=vec2(44.,44.);vec2 xz=mod(r*box+seed.xy*box-eye.xz+box*.5,box)+eye.xz-box*.5;vec4 mv=viewMatrix*vec4(xz.x,.06,xz.y,1.);gl_Position=projectionMatrix*mv;float size=.06+.24*f;gl_PointSize=size*projectionMatrix[1][1]*h*.5/max(.6,-mv.z);vA=(1.-f)*.34*smoothstep(22.,6.,length(xz-eye.xz))*step(abs(xz.x),128.)*step(abs(xz.y),160.);}',
+    fragmentShader: 'varying float vA;void main(){vec2 u=gl_PointCoord-.5;u.y*=2.6;float d=length(u);float ring=smoothstep(.5,.4,d)*smoothstep(.22,.34,d);gl_FragColor=vec4(.75,.83,.95,vA*ring);}'
+  }));
+  for (const o of [drops, splash]) { o.frustumCulled = false; o.renderOrder = 6; }
+  drops.add(splash);
+  return { points: drops, count: n * 2, update(t, eye, h) { U.t.value = t; U.eye.value.copy(eye); U.h.value = h; } };
+}
+// l'orage : des éclairs au loin, le ciel et le stade qui s'illuminent, puis le tonnerre après un temps selon la distance
+function makeStorm(root, sky, hemi, renderer, mood) {
+  const SEG = 18, pos = new Float32Array((SEG + 14) * 12), idx = [];
+  for (let k = 0; k < SEG + 14; k++) idx.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4 + 1, k * 4 + 3, k * 4 + 2);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
+  const M = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 3.7, 4.8), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const bolt = new THREE.Mesh(g, M); bolt.frustumCulled = false; bolt.visible = false; bolt.renderOrder = -9; root.add(bolt);
+  const a = new V3(), b = new V3(), side = new V3(), pts = [];
+  let next = 0, at = -9, power = 0, thunder = null, n = 0;
+  const seg = (p, q, wd) => { side.subVectors(q, p).cross(p).normalize().multiplyScalar(wd); pos.set([p.x + side.x, p.y + side.y, p.z + side.z, p.x - side.x, p.y - side.y, p.z - side.z, q.x + side.x, q.y + side.y, q.z + side.z, q.x - side.x, q.y - side.y, q.z - side.z], n++ * 12); };
+  const draw = (ang, dist) => {
+    const top = new V3(Math.cos(ang) * dist, 260 + Math.random() * 60, Math.sin(ang) * dist), foot = new V3(Math.cos(ang + 0.06 * (Math.random() - 0.5)) * dist * 0.97, -6, Math.sin(ang + 0.06 * (Math.random() - 0.5)) * dist * 0.97);
+    pts.length = 0; for (let i = 0; i <= SEG; i++) { const p = top.clone().lerp(foot, i / SEG); if (i && i < SEG) p.add(a.set((Math.random() - 0.5) * 34, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 34)); pts.push(p); }
+    n = 0; for (let i = 0; i < SEG; i++) seg(pts[i], pts[i + 1], 1.7 * (1 - i / SEG * 0.6));
+    for (const k of [5, 11]) { a.copy(pts[k]); for (let j = 0; j < 7; j++) { b.copy(a).add(side.set((Math.random() - 0.2) * 26 * (k === 5 ? 1 : -1), -12 - Math.random() * 14, (Math.random() - 0.5) * 26)); seg(a.clone(), b.clone(), 0.55); a.copy(b); } }
+    g.setDrawRange(0, n * 6); g.attributes.position.needsUpdate = true;
+  };
+  const pulse = x => x < 0 ? 0 : Math.max(Math.exp(-x * 17), x > 0.09 ? 0.75 * Math.exp(-(x - 0.09) * 15) : 0, x > 0.23 ? 0.5 * Math.exp(-(x - 0.23) * 9) : 0);
+  return {
+    // rend le tonnerre à faire entendre maintenant (proche : 0 à 1), ou rien ; calm : ni éclair ni flash (animations réduites)
+    step(t, calm) {
+      if (!next) next = t + 1.5 + Math.random() * 3;
+      if (t >= next) {
+        next = t + 5 + Math.random() * 11; at = t; const near = Math.random(); power = 0.45 + near * 0.55;
+        thunder = { when: t + 0.35 + (1 - near) * 2.6, near };
+        if (!calm) draw(Math.random() * 6.283, 620 - near * 180);
+      }
+      const e = calm ? 0 : pulse(t - at) * power, m = mood();
+      sky.value = e * 0.7; bolt.visible = e > 0.04; M.opacity = Math.min(1, e * 1.4);
+      if (m) { hemi.intensity = m.hemi + e * 1.2; renderer.toneMappingExposure = m.exp * (1 + e * 0.18); }
+      if (thunder && t >= thunder.when) { const out = thunder; thunder = null; return out; }
+      return null;
+    }
+  };
 }
 
 // sols du hockey et du basket, peints à la volée

@@ -41,9 +41,9 @@ Les formats vont du 1 contre 1 au 4 contre 4. Les terrains du basket, du hockey,
 
 La ligne **Variante** change les règles des jeux à ballon : Ballon de plage, Boulets de canon, Clair de lune, Démons de vitesse, Balle folle, Ballon fantôme ou Avec pouvoirs.
 
-## Quatre stades
+## Cinq stades
 
-La ligne **Stade** choisit le décor, ou « Au hasard » : **La Ruche** (montagnes, lac et chalets), **Pic Givré** (neige qui tombe, sapins blancs), **Marais aux lucioles** (la nuit et la brume) et **Les Dunes** (sable, cactus et vent). Les dimensions et la physique sont les mêmes partout. En ligne, l'hôte choisit pour tout le salon ; en classé, le stade est tiré au hasard.
+La ligne **Stade** choisit le décor, ou « Au hasard » : **La Ruche** (montagnes, lac et chalets), **Pic Givré** (neige qui tombe, sapins blancs), **Marais aux lucioles** (la nuit et la brume), **Les Dunes** (sable, cactus et vent) et **Soir d’orage** (pluie battante, flaques qui se rident, pelouse luisante, éclairs puis tonnerre). Les dimensions et la physique sont les mêmes partout. En ligne, l'hôte choisit pour tout le salon ; en classé, le stade est tiré au hasard.
 
 ## Coupe de la Ruche
 
@@ -122,6 +122,14 @@ Dans les packs et les exercices de l'atelier, le ballon attend que tu démarres 
 
 Une présentation montre les deux équipes et leurs voitures pendant le survol du stade (✕ pour passer). Au but, une carte donne le buteur, la passe et la vitesse du tir.
 
+- **Filet** : il se creuse où une voiture le heurte, ondule, se retend, et se gonfle sous le souffle d’un but.
+- **Voitures** : les feux stop s’allument au freinage, les feux de recul en marche arrière, les phares de nuit et sous l’orage.
+- **Pelouse** : l’herbe se couche sous les roues et le ballon, et garde la trace un instant.
+- **Tribunes et abords** : drapeaux, chants rythmés quand le jeu se calme, confettis à chaque but, feu d’artifice le soir, photographes derrière les buts et caméra sur câbles qui suit le ballon.
+- **Commentateur** : la voix française de l’appareil annonce le coup d’envoi, les buts, les arrêts, les poteaux, la dernière minute et la fin. Sans voix française installée, il se tait ; il se coupe dans les réglages.
+
+En fin de match, **Statistiques du match** compare les deux équipes (possession, présence dans chaque camp, tirs, arrêts, touches), détaille chaque voiture (vitesses, boost, temps en l’air, mètres parcourus) et dessine deux cartes de chaleur : tes déplacements et le ballon.
+
 ## Revoir le match
 
 À la fin d'un match, **Revoir le match** rejoue la partie entière (les vingt dernières minutes au plus) : pause, avance et recul de 5 secondes, vitesses de ×0,25 à ×4, saut d'un but à l'autre et cinq vues (Télé, Suivi, Voiture de n'importe quel joueur, Orbite, Dessus). À la manette : ✕ pause, ○ fermer, △ vue, □ pilote ou zoom, L1 et R1 les buts, ◀ ▶ le temps, ▲ ▼ la vitesse. L'Éjection n'a pas de relecture.
@@ -139,7 +147,8 @@ Les valeurs par défaut sont celles, courantes, des joueurs confirmés du genre 
 - caméra, sensibilités, zones mortes, taille et opacité des boutons tactiles ;
 - boutons réassignables pour la manette et le tactile (saut, boost, glisse, caméra, tonneaux, gaz, frein, regard arrière) ; choisir un bouton déjà pris échange les deux ;
 - taille du score et de la jauge, noms au-dessus des voitures, messages rapides ;
-- volumes séparés : général, moteur et boost, public, musique des menus.
+- volumes séparés : général, moteur et boost, public, musique des menus ;
+- commentateur avec ou sans.
 
 L'écran Match propose des options spéciales (boost, gravité, ballon, démolitions, vitesse, limite de buts) ; un match ainsi modifié ne compte pas dans le palmarès.
 
@@ -165,7 +174,7 @@ Au doigt, les commandes sont placées comme sur une vraie manette : L2 et R2 aux
 
 Ouvrir le lien, puis dans le menu du navigateur « Ajouter à l'écran d'accueil » : le jeu se lance ensuite en plein écran, sans barre d'adresse (sur iPhone, c'est la seule façon d'avoir le plein écran). La connexion reste nécessaire.
 
-L'écran reste allumé pendant une partie et le son se coupe quand on quitte l'application. En match, tout est synthétisé par le code : écho du stade, foule qui gronde puis explose au but, pneus qui raclent en glisse (et crissent sur le parquet), moteur qui crépite au lever de pied, nitro d'un rival proche entendu de son côté. La musique des menus, composée pour le jeu, démarre au premier toucher et se tait pendant les matchs. La qualité d'image se règle seule et baisse si l'image rame ; *Réglages → Afficher les images par seconde* montre ce que donne le téléphone.
+L'écran reste allumé pendant une partie et le son se coupe quand on quitte l'application. En match, tous les bruitages sont synthétisés par le code : écho du stade, foule qui gronde, chante puis explose au but, pneus qui raclent en glisse (et crissent sur le parquet), un moteur différent pour chaque voiture, celui de la voiture la plus proche entendu au passage, nitro d'un rival entendu de son côté, poteau qui sonne, filet qui claque, pluie et tonnerre. La musique des menus, composée pour le jeu, démarre au premier toucher et se tait pendant les matchs. La qualité d'image se règle seule et baisse si l'image rame ; *Réglages → Afficher les images par seconde* montre ce que donne le téléphone.
 
 ## Lancer
 
@@ -186,11 +195,14 @@ Dans une application Blazor, copier `index.html`, `style.css` et les fichiers `.
 | `eject.js` | Règles du mode Éjection : plateforme, charge, manches |
 | `bots.js` | Adversaires et coéquipiers ; la table `LEVELS` règle la difficulté |
 | `cars.js` | Les six voitures : carrosserie, peinture, jantes, animation |
-| `world.js` | Les quatre stades : ciel, météo, montagnes, public, pelouse, éclairage |
+| `world.js` | Les cinq stades : ciel, météo, orage, montagnes, public, pelouse, filets, éclairage |
+| `ambiance.js` | Drapeaux, photographes, caméra sur câbles, confettis et feu d’artifice |
 | `fx.js` | Particules, traînées, explosions, post-traitement |
 | `modefx.js` | Décors et effets des modes spéciaux |
 | `garage.js` | Traînées, accessoires, explosions de but, niveaux et déblocages |
 | `input.js` | Tactile, clavier, manette et sons |
+| `voix.js` | Le commentateur : ses phrases et le moment de les dire |
+| `bilan.js` | Les statistiques et les cartes de chaleur de fin de match |
 | `music.js` | La musique des menus : partition et synthèse |
 | `camera.js` | Caméra de jeu, de ralenti et de menu |
 | `duo.js` | Écran partagé : manettes des deux joueurs, deux images, affichage de chacun |

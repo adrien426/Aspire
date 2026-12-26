@@ -417,6 +417,49 @@ function trimHulls(keep = 14) {
     delete HULLS[k];
   }
 }
+// ---------- feux : halos de stop et de recul ; la nuit, veilleuses, phares et leur tache au sol ----------
+const LIGHT = { night: false, geo: {}, tex: {} };
+const LAMP_AT = { // r : demi-écart et hauteur des feux arrière ; f : position (z) et tour de section (s) des phares sur la coque, ou front : sur la face avant
+  cetoine: { r: [0.46, 0.69], f: [1.33, 0.55] }, carabe: { r: [0.85, 0.69], f: [1.69, 0.545] }, frelon: { r: [0.62, 0.6], f: [1.45, 0.565] },
+  mante: { r: [0.6, 0.71], f: [1.775, 0.65] }, lucane: { r: [0.85, 0.83], front: [0.66, 0.6] }, dytique: { r: [0.66, 0.57], f: [1.48, 0.515] }
+};
+const lampTex = () => LIGHT.tex.dot || (LIGHT.tex.dot = canvasTex(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.3, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }));
+// le faisceau au sol : plus fort devant le pare-chocs, fondu sur les côtés et au loin
+const beamTex = () => LIGHT.tex.beam || (LIGHT.tex.beam = canvasTex(64, 128, g => { const im = g.createImageData(64, 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const t = 1 - y / 127, side = Math.abs(x / 63 - 0.5) * 2, spread = 0.42 + 0.58 * t, a = Math.max(0, 1 - (side / spread) ** 2) * Math.pow(1 - t, 1.5) * Math.min(1, t * 9), o = (y * 64 + x) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = 255; im.data[o + 3] = 255 * a; } g.putImageData(im, 0, 0); }));
+// petits rectangles lumineux posés sur la carrosserie : [centre, normale] de chacun
+function lampQuads(list, w, h) {
+  const pos = [], uv = [], idx = [], up = new V3(0, 1, 0);
+  list.forEach(([p, n], k) => {
+    const x = new V3().crossVectors(up, n).normalize(), y = new V3().crossVectors(n, x);
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const v = p.clone().addScaledVector(x, i * w / 2).addScaledVector(y, j * h / 2); pos.push(v.x, v.y, v.z); uv.push((i + 1) / 2, (j + 1) / 2); }
+    const o = k * 4; idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
+}
+function lampGeo(type, B) {
+  if (LIGHT.geo[type]) return LIGHT.geo[type];
+  const c = B.shape, at = LAMP_AT[type], back = new V3(0, 0, -1), ahead = new V3(0, 0, 1), rear = (x, y) => [new V3(...c.rear(x, y, 0.06)), back];
+  const head = [1, -1].map(m => {
+    if (at.front) return [new V3(...c.front(m * at.front[0], at.front[1], 0.07)), ahead];
+    const [z, s] = at.f, n = B.normal((a, b) => c.body(a, b), z, s * m); if (n.y < 0) n.negate();
+    return [new V3(...c.body(z, s * m).slice(0, 3)).addScaledVector(n, 0.03), n];
+  });
+  ahead.set(0, 0, 0.08); const [x, y] = at.r, z0 = c.H - 0.15, z1 = c.H + 8.5, beam = new THREE.BufferGeometry();
+  beam.setAttribute('position', new THREE.Float32BufferAttribute([-2.3, 0.06, z1, 2.3, 0.06, z1, 2.3, 0.06, z0, -2.3, 0.06, z0], 3)); beam.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2)); beam.setIndex([0, 2, 1, 0, 3, 2]);
+  return LIGHT.geo[type] = { tail: lampQuads([rear(x, y), rear(-x, y)], 0.62, 0.36), rev: lampQuads([rear(x * 0.55, y - 0.17), rear(-x * 0.55, y - 0.17)], 0.3, 0.18), head: head.map(([p, n]) => p.clone().addScaledVector(n, 0.14).add(ahead)), beam };
+}
+const LAMP_LOOK = { tail: [2.4, 0.015, 0.03, 1], rev: [1.5, 1.55, 1.7, 0.9], head: [1.5, 1.42, 1.2, 0.9], beam: [1, 0.93, 0.72, 0.055] };
+function addLamps(type, B, body, G) {
+  const geo = lampGeo(type, B), out = { mats: [] };
+  for (const k in LAMP_LOOK) {
+    const [r, g, b, a] = LAMP_LOOK[k], look = { map: k === 'beam' ? beamTex() : lampTex(), color: new THREE.Color(r, g, b), opacity: a, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending };
+    // les phares : un halo qui fait face à la caméra ; le reste est posé sur la carrosserie ou au sol
+    const m = k === 'head' ? new THREE.SpriteMaterial(look) : new THREE.MeshBasicMaterial({ ...look, polygonOffset: true, polygonOffsetFactor: -2 });
+    const o = out[k] = k === 'head' ? new THREE.Group() : new THREE.Mesh(geo[k], m); out.mats.push(m); o.visible = false; o.renderOrder = 3; (k === 'beam' ? G : body).add(o);
+    if (k === 'head') for (const p of geo.head) { const sp = new THREE.Sprite(m); sp.position.copy(p); sp.scale.setScalar(0.8); o.add(sp); }
+  }
+  return out;
+}
 function carMesh(type, team, look = {}) {
   const { livery = 'uni', accent = 'ivoire', rim = 'cinq', finish = 'vernis', big = false, trail = 'flamme', topper = 'aucun', paint = null, glow = 'aucune' } = look;
   const M = { ...sharedMats() }, B = BODY_CACHE[type] || (BODY_CACHE[type] = buildBody(type)), c = B.shape, G = new THREE.Group(), body = new THREE.Group(), acc = lin(ACCENTS[accent].c);
@@ -454,9 +497,10 @@ function carMesh(type, team, look = {}) {
     for (const [m, w] of [[j.o, 1.25], [j.c, 0.62]]) { m.position.set(x, y, -c.H - 0.12); m.scale.set(r * w, r * w, r * 12); }
     j.h.position.set(x, y, -c.H - 0.2); body.add(j.o, j.c, j.h); j.o.visible = j.c.visible = j.h.visible = false; jets.push(j);
   }
+  const lamps = addLamps(type, B, body, G);
   const top = buildTopper(topper, team, type, c, hull, paint); if (top) body.add(top);
   const under = underglow(glow, box); if (under) { under.position.set(0, 0.06 - REST, box.ox); root.add(under); }
-  root.userData = { wheels, flaps, jets, body, top, trail, glow: M.glow, open: 0, roll: 0, pitch: 0, lean: 0, vf: 0, lift: 0, sy: 0, sv: 0, vn: 0, air: false, own: [M.paint, M.glow, ...(under ? [under.material] : [])], tex: M.paint.map };
+  root.userData = { wheels, flaps, jets, body, top, trail, glow: M.glow, open: 0, roll: 0, pitch: 0, lean: 0, vf: 0, lift: 0, sy: 0, sv: 0, vn: 0, air: false, lamps, brake: 0, own: [M.paint, M.glow, ...lamps.mats, ...(under ? [under.material] : [])], tex: M.paint.map };
   return root;
 }
 // flammes de nitro : panache ambre, cœur blanc bleuté à « diamants de choc » et halo à la tuyère
@@ -496,6 +540,10 @@ function animCar(g, s, dt, t) {
   for (const { g: f, s: m } of u.flaps) f.rotation.set(u.open * 0.62, 0, -m * u.open * 0.22);
   // transfert de masse : la caisse pique au freinage, se cabre à l'accélération, penche en virage
   const acc = dt > 0 ? clamp((s.vf - u.vf) / Math.max(dt, 1 / 120), -50, 50) : 0; u.vf = s.vf;
+  // feux : stop quand la voiture freine franchement, recul en marche arrière, et la nuit veilleuses et phares
+  u.brake = !s.air && Math.abs(s.vf) > 1.5 && acc * Math.sign(s.vf) < -30 ? 1 : Math.max(0, u.brake - dt * 6);
+  const tail = Math.max(u.brake, LIGHT.night ? 0.34 : 0), P_ = u.lamps;
+  P_.tail.visible = tail > 0.02; P_.tail.material.opacity = tail; P_.rev.visible = !s.air && s.vf < -2.5; P_.head.visible = LIGHT.night; P_.beam.visible = LIGHT.night && !s.air;
   u.pitch += ((s.air ? 0 : -acc * 0.0016) - u.pitch) * k; u.lean += ((s.air ? 0 : s.steer * clamp(s.vf / 30, -1, 1) * 0.075) - u.lean) * k;
   u.body.rotation.set(u.pitch, 0, u.lean); u.lift += ((s.air ? 0.05 : 0) - u.lift) * k;
   // suspension : à la réception la caisse s'écrase, puis revient en rebondissant une fois

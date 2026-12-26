@@ -133,7 +133,7 @@ function duoRender(dt) {
     me = v.car; SET.ballcam = v.ballcam; G.rivalCam = v.rivalCam; G.spec = v.spec; G.shake = Math.max(v.shake, quakeAll); camSnap = snapAll || v.snap;
     cam.fov = v.fov; cam.aspect = r.w / r.h; Object.assign(CAM, v.cam); look.copy(v.look); [PAD.lx, PAD.ly, PAD.r3] = [v.pad.lx, v.pad.ly, v.pad.r3];
     camera(dt); cam.updateProjectionMatrix();
-    ghost(); placeTags(); followCam(); W.weather?.update(clockT, cam.position, r.h * px); fx.u.h.value = halo.h.value = r.h * px; W.view?.face?.(cam);
+    ghost(); placeTags(); followCam(); W.weather?.update(clockT, cam.position, r.h * px); W.show.view(r.h * px); fx.u.h.value = halo.h.value = r.h * px; W.view?.face?.(cam);
     renderer.setViewport(r.x, h - r.y - r.h, r.w, r.h); renderer.setScissor(r.x, h - r.y - r.h, r.w, r.h); renderer.render(scene, cam);
     duoHud(v, k, r);
     v.fov = cam.fov; Object.assign(v.cam, CAM); v.look.copy(look); v.shake = G.shake; v.spec = G.spec; v.snap = false;
@@ -148,5 +148,5 @@ function duoRender(dt) {
 function duoEnd(team) {
   const [a, b] = DUO.views.map(v => v.car), same = a.team === b.team;
   $('endT').textContent = AR.pit ? `${standings()[0].name} gagne` : same ? `${team === a.team ? 'Victoire' : 'Défaite'} ${G.score[a.team]} à ${G.score[1 - a.team]}` : `${team === a.team ? a.name : b.name} gagne ${G.score[team]} à ${G.score[1 - team]}`;
-  $('endP').textContent = 'Partie à deux sur le même écran : elle ne compte pas au palmarès.'; $('endBody').innerHTML = table(); SND.goal(); show('end');
+  $('endP').textContent = 'Partie à deux sur le même écran : elle ne compte pas au palmarès.'; $('endBody').innerHTML = table(); BILAN.render($('endBody')); SND.goal(); show('end');
 }
