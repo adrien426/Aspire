@@ -156,9 +156,9 @@ function seekView(root) {
       const on = live && !!MX.seek && !MX.off && ballM.visible; g.visible = head.visible = on; if (!on) return;
       // la couleur est celle de l'équipe qui attaque ; la pointe montre le but visé
       c.copy(lin(TEAMS[MX.seek > 0 ? 0 : 1].glow, 1.3)); m.color.copy(c);
-      const fast = clamp((MX.speed - 34) / 62, 0, 1);
+      const fast = clamp(TUNE.seekSoft ? (MX.speed - 34) / 62 : (MX.speed - SEEK.start) / (SEEK.top - SEEK.start), 0, 1); // 0 à la première touche, 1 à fond
       g.position.copy(ballM.position); g.quaternion.copy(cam.quaternion); g.scale.setScalar(ball.r); a.rotation.z = t * (2 + fast * 6); b.rotation.z = -t * (1.5 + fast * 4);
-      to.set(0, 4, MX.seek * STADE.L).sub(ballM.position).normalize();
+      to.set(0, TUNE.seekSoft ? 4 : SEEK.y, MX.seek * STADE.L).sub(ballM.position).normalize();
       head.position.copy(ballM.position).addScaledVector(to, ball.r * 2.6); head.quaternion.setFromUnitVectors(up, to); head.scale.setScalar(ball.r / 2.9);
       if (Math.random() < dt * (30 + fast * 80)) fx.emit(ballM.position.x + rnd(1.4), ballM.position.y + rnd(1.4), ballM.position.z + rnd(1.4), -ball.v.x * 0.12, -ball.v.y * 0.12, -ball.v.z * 0.12, c, 0.35 + fast * 0.25, 1.1 + fast, 0.1, 0.9);
     }
