@@ -95,7 +95,7 @@ function botDrive(car, cars, ball, L, dt, kickoff) {
   b.ko = kickoff ? (b.ko || 0) + step : 0;
   b.t -= step;
   if (b.t <= 0) { b.t = 0.6 + Math.random() * 0.6; b.ex = (Math.random() - 0.5) * 2 * L.err; b.go = Math.random() < L.boost; b.hop = Math.random() < L.jump; b.tt = 0.26 + Math.random() * 0.14; if (Math.random() < L.doze) b.nap = 0.5 + Math.random(); }
-  if (b.air > 0) { b.air -= dt; return flyTo(car, b, dt); }
+  if (b.air > 0) { b.air -= dt; return flyTo(car, b, ball, dt); }
   if (!car.grounded) { if (b.seq > 0) return jumpSeq(car, b, ball, dt); return level_(car); }
   b.seq = 0;
   if (b.nap > 0 && !kickoff) { b.nap -= step; i.thr = car.v.length() < 15 ? 0.6 : 0; return; }
@@ -144,7 +144,10 @@ function botDrive(car, cars, ball, L, dt, kickoff) {
       if (!L.aerial || q.y > 45 || car.boost < 40 || t < 0.6 || t > 2.6 || car.n.y < 0.95) continue;
       _bh.copy(q).sub(car.p).addScaledVector(car.v, -t); _bh.y += 0.5 * TUNE.g * t * t - (TUNE.jump + TUNE.hold * TUNE.holdT) * t;
       const need = _bh.multiplyScalar(2 / (t * t)).length(); _bt.copy(q).sub(car.p).setY(0).normalize();
-      if (need < 28 && _bt.dot(car.f) > 0.9 && (q.z - car.p.z) * side < 0 && _bt.dot(strike(n, 0, goalZ, _bm)) > 0.5) { b.air = t + 0.15; b.left = t; b.tgt.copy(q).addScaledVector(_bm, -ball.r * 0.6); b.hold = 0; return flyTo(car, b, dt); }
+      if (need < 32 && _bt.dot(car.f) > 0.9 && (q.z - car.p.z) * side < 0 && _bt.dot(strike(n, 0, goalZ, _bm)) > 0.5) {
+        // viser nettement en arrière du ballon, dans l'axe de la frappe : c'est ce qui l'envoie au but au lieu de le dévier
+        b.air = t + 0.15; b.left = t; (b.aim || (b.aim = new V3())).copy(_bm); b.tgt.copy(q).addScaledVector(_bm, -ball.r * 1.6); b.tgt.y -= 0.5; b.hold = 0; b.dj = false; return flyTo(car, b, ball, dt);
+      }
       continue;
     }
     const line = _bt.set(q.x - car.p.x, 0, q.z - car.p.z).normalize().dot(goalward(n, _bm));
@@ -219,15 +222,20 @@ function level_(car) {
   if (_bg.lengthSq() < 0.01) _bg.set(0, 0, 1);
   steerAir(car, _bg.normalize(), car.p.y > 10 ? _bh.set(0, 1, 0) : car.n);
 }
-function flyTo(car, b, dt) {
+function flyTo(car, b, ball, dt) {
   const i = car.in; b.hold += dt; b.left -= dt;
   const t = Math.max(b.left, 0.12);
   _bg.copy(b.tgt).sub(car.p).addScaledVector(car.v, -t); _bg.y += 0.5 * TUNE.g * t * t;
   _bg.multiplyScalar(2 / (t * t));
   const need = _bg.length();
   i.jump = b.hold < 0.2;
-  steerAir(car, _bg.normalize(), null);
+  _bg.normalize();
+  // juste avant le contact, le nez se tourne vers le ballon, dans l'axe de la frappe
+  if (b.left < 0.35 && car.p.distanceTo(ball.p) < ball.r + 9) { _bs.copy(ball.p).sub(car.p).normalize().add(b.aim).normalize(); _bg.lerp(_bs, 0.7).normalize(); }
+  steerAir(car, _bg, null);
   i.boost = b.hold > 0.05 && need > 8 && car.f.dot(_bg) > 0.75;
+  // second saut au décollage pour monter vite ; manettes au neutre à cet instant, sinon ce serait une pirouette
+  if (!b.dj && b.hold >= 0.215 && b.hold < 0.3 && car.canDodge && need > 14 && car.u.y > 0.3) { i.jump = true; i.sx = i.sy = i.roll = 0; b.dj = true; }
   if (car.grounded && b.hold > 0.4) b.air = 0;
 }
 function nearPad(car, side, ball) {
