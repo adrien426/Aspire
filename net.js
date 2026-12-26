@@ -3,7 +3,7 @@
 // présenter les appareils), puis tout passe directement d'un appareil à l'autre (WebRTC).
 // L'hôte fait tourner le match. Chaque invité envoie ses commandes datées, prédit l'action et se recale sur les photos de l'hôte.
 
-const NET_V = 13; // à augmenter dès que les messages ou la physique changent
+const NET_V = 14; // à augmenter dès que les messages ou la physique changent
 const PEERJS = ['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js', 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu'];
 const ROOM = 'scarabolide-v1-', ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const PHASES = ['count', 'play', 'goal', 'replay', 'end'];
@@ -415,7 +415,7 @@ function netWorld(t, live, fresh) {
   for (const p of PADS) if (p.t > 0) p.t -= STEP;
   for (let a = 0; a < G.cars.length; a++) for (let b = a + 1; b < G.cars.length; b++) hitCars(G.cars[a], G.cars[b]);
   if (live && !AR.pit) {
-    if (t === NET.startTick && (AR.hoop || AR.tiles)) ball.v.y = TOSS; // entre-deux, comme chez l'hôte
+    if (t === NET.startTick) { if (AR.hoop || AR.tiles) ball.v.y = TOSS; else if (AR.mode === 'chercheur' && !TUNE.seekSoft) seekToss(ball); } // entre-deux, comme chez l'hôte
     MX.off = !!G.timed && !G.over && G.clock <= 0;
     modeBall(G.cars, ball, STEP);
     if (fresh && ball.impact > 8) bounceFx();

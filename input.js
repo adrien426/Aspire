@@ -215,10 +215,14 @@ const SND = {
       o.type = 'sawtooth'; o2.type = 'square'; o3.type = 'triangle'; drive.gain.value = 0.45; lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0;
       for (const q of [o, o2, o3]) { q.connect(drive); q.start(); }
       drive.connect(shape).connect(lp).connect(g).connect(out);
+      // un petit haut-parleur de téléphone ne rend rien sous 300 Hz : le même moteur joue aussi ses harmoniques 6 à 20, pour l'y entendre
+      const re = new Float32Array(21), im = new Float32Array(21); for (let n = 6; n <= 20; n++) { const a = (n % 2 ? 1 : 0.55) / Math.sqrt(n), ph = n * n * 0.21; re[n] = a * Math.cos(ph); im[n] = a * Math.sin(ph); } // phases étalées : plus de volume sans pointes
+      const buzz = A.createPeriodicWave(re, im), voice = (to, k) => { const h = A.createOscillator(), hp = A.createBiquadFilter(), top = A.createBiquadFilter(), v = A.createGain(); h.setPeriodicWave(buzz); h.frequency.value = 50; hp.type = 'highpass'; hp.frequency.value = 350; top.type = 'lowpass'; top.frequency.value = 2400; v.gain.value = k; h.connect(hp).connect(top).connect(v).connect(to); h.start(); return h; };
+      const o4 = voice(g, 0.9);
       // battement des cylindres : le volume du moteur palpite avec le régime
-      const beat = A.createOscillator(), depth = A.createGain(); beat.type = 'square'; beat.frequency.value = 20; depth.gain.value = 0; beat.connect(depth).connect(g.gain); beat.start(); this.eng = { o, o2, o3, lp, g, beat, depth };
+      const beat = A.createOscillator(), depth = A.createGain(); beat.type = 'square'; beat.frequency.value = 20; depth.gain.value = 0; beat.connect(depth).connect(g.gain); beat.start(); this.eng = { o, o2, o3, o4, lp, g, beat, depth };
       // la voiture la plus proche : un moteur plus simple, placé de son côté
-      const n1 = A.createOscillator(), n2 = A.createOscillator(), nlp = A.createBiquadFilter(), ng = A.createGain(), npan = A.createStereoPanner ? A.createStereoPanner() : null; n1.type = 'sawtooth'; n2.type = 'square'; nlp.type = 'lowpass'; nlp.frequency.value = 500; ng.gain.value = 0; n1.connect(nlp); n2.connect(nlp); nlp.connect(ng); if (npan) ng.connect(npan).connect(out); else ng.connect(out); n1.start(); n2.start(); this.other = { n1, n2, lp: nlp, g: ng, pan: npan };
+      const n1 = A.createOscillator(), n2 = A.createOscillator(), nlp = A.createBiquadFilter(), ng = A.createGain(), npan = A.createStereoPanner ? A.createStereoPanner() : null; n1.type = 'sawtooth'; n2.type = 'square'; nlp.type = 'lowpass'; nlp.frequency.value = 500; ng.gain.value = 0; n1.connect(nlp); n2.connect(nlp); nlp.connect(ng); const n3 = voice(ng, 0.55); if (npan) ng.connect(npan).connect(out); else ng.connect(out); n1.start(); n2.start(); this.other = { n1, n2, n3, lp: nlp, g: ng, pan: npan };
     } catch { this.ctx = null; }
   },
   volume() { if (this.out) this.out.gain.value = 0.34 * (window.SET?.vol ?? 100) / 100; }, // le compresseur remonte le niveau de lui-même : 0,34 garde celui d'avant
@@ -227,9 +231,9 @@ const SND = {
     // moteur à quatre rapports : le régime monte, retombe au passage ; il force quand on accélère
     const sp = car ? car.v.length() / 72 : 0, gear = Math.min(3, Math.floor(sp * 4.2)), rpm = clamp(sp * 4.2 - gear, 0, 1), load = car && (Math.abs(car.in.thr) > 0.1 || car.boosting) ? 1 : 0.35, E = ENGINES[car?.type] || ENGINES.cetoine, f = (44 + rpm * (58 + gear * 6) + gear * 13 + load * 6) * E.k;
     if (this.eng.o.type !== E.wave) this.eng.o.type = E.wave;
-    s(this.eng.o.frequency, f); s(this.eng.o2.frequency, f * E.o2); s(this.eng.o3.frequency, f * E.o3); s(this.eng.lp.frequency, 230 + rpm * 620 + gear * 100 + load * 420 + E.lp); s(this.eng.beat.frequency, f * E.beat);
+    s(this.eng.o.frequency, f); s(this.eng.o2.frequency, f * E.o2); s(this.eng.o3.frequency, f * E.o3); s(this.eng.o4.frequency, f); s(this.eng.lp.frequency, 230 + rpm * 620 + gear * 100 + load * 420 + E.lp); s(this.eng.beat.frequency, f * E.beat);
     s(this.eng.g.gain, on ? (0.058 + load * 0.04) * motor : 0); s(this.eng.depth.gain, on ? (0.017 + load * 0.008) * E.thump * motor : 0);
-    if (near) { const N = ENGINES[near.type] || ENGINES.cetoine, q = Math.min(1, near.speed / 72), g2 = Math.min(3, Math.floor(q * 4.2)), r2 = clamp(q * 4.2 - g2, 0, 1), f2 = (44 + r2 * (58 + g2 * 6) + g2 * 13) * N.k * near.doppler; s(this.other.n1.frequency, f2); s(this.other.n2.frequency, f2 * N.o2); s(this.other.lp.frequency, 260 + r2 * 500 + g2 * 120 + N.lp); if (this.other.pan) s(this.other.pan.pan, near.pan); }
+    if (near) { const N = ENGINES[near.type] || ENGINES.cetoine, q = Math.min(1, near.speed / 72), g2 = Math.min(3, Math.floor(q * 4.2)), r2 = clamp(q * 4.2 - g2, 0, 1), f2 = (44 + r2 * (58 + g2 * 6) + g2 * 13) * N.k * near.doppler; s(this.other.n1.frequency, f2); s(this.other.n2.frequency, f2 * N.o2); s(this.other.n3.frequency, f2); s(this.other.lp.frequency, 260 + r2 * 500 + g2 * 120 + N.lp); if (this.other.pan) s(this.other.pan.pan, near.pan); }
     s(this.other.g.gain, on && near ? near.v * 0.06 * motor : 0);
     // lever de pied à haut régime : l'échappement crépite
     if (on && this.load === 1 && load < 1 && sp > 0.55) for (let k = 0; k < 3; k++) this.tone(120 + Math.random() * 60, 0.05, 'square', 0.07 * motor, 45, 0.03 + k * 0.06 + Math.random() * 0.02);
@@ -255,9 +259,9 @@ const SND = {
   place(node, pan) { if (pan && this.ctx.createStereoPanner) { const up = this.ctx.createGain(), p = this.ctx.createStereoPanner(); up.gain.value = 1.41; p.pan.value = pan; node.connect(up).connect(p); node = p; } node.connect(this.out); node.connect(this.send); }, // placé à droite ou à gauche, un bruit garde sa force
   tone(f, d = 0.15, type = 'sine', vol = 0.3, to = f, at = 0, pan = 0) { if (!this.ctx || !this.on) return; const A = this.ctx, t = A.currentTime + at, o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g); this.place(g, pan); o.start(t); o.stop(t + d); },
   // ballon frappé : un coup grave, un claquement de cuir
-  hit(s, pan = 0) { const v = clamp(s / 40, 0.05, 1); this.tone(190, 0.2, 'sine', v * 0.8, 55, 0, pan); this.tone(900, 0.05, 'triangle', v * 0.25, 300, 0, pan); this.puff(0.045, 3800, v * 0.4, 900, pan); },
+  hit(s, pan = 0) { const v = clamp(s / 40, 0.05, 1); this.tone(190, 0.2, 'sine', v * 0.8, 55, 0, pan); this.tone(460, 0.07, 'triangle', v * 0.4, 230, 0, pan); this.tone(900, 0.05, 'triangle', v * 0.25, 300, 0, pan); this.puff(0.045, 3800, v * 0.4, 900, pan); },
   // rebond du ballon : sourd sur l'herbe, sec et sonore contre la verrière ; near baisse avec l'éloignement
-  bounce(v, floor, near, pan = 0) { const k = clamp(v / 45, 0.08, 1) * near; if (floor) { this.tone(125, 0.17, 'sine', 0.6 * k, 46, 0, pan); this.puff(0.08, 900, 0.22 * k, 200, pan); } else { this.tone(330, 0.24, 'triangle', 0.26 * k, 140, 0, pan); this.tone(1150, 0.1, 'sine', 0.08 * k, 640, 0, pan); this.puff(0.16, 3400, 0.34 * k, 500, pan); } },
+  bounce(v, floor, near, pan = 0) { const k = clamp(v / 45, 0.08, 1) * near; if (floor) { this.tone(125, 0.17, 'sine', 0.6 * k, 46, 0, pan); this.tone(380, 0.06, 'triangle', 0.24 * k, 190, 0, pan); this.puff(0.08, 900, 0.22 * k, 200, pan); } else { this.tone(330, 0.24, 'triangle', 0.26 * k, 140, 0, pan); this.tone(1150, 0.1, 'sine', 0.08 * k, 640, 0, pan); this.puff(0.16, 3400, 0.34 * k, 500, pan); } },
   // le tonnerre : un grondement qui roule, précédé d'un claquement sec quand l'éclair est proche
   thunder(near = 0.5) {
     if (!this.ctx || !this.on) return; const A = this.ctx, t = A.currentTime, s = A.createBufferSource(), l = A.createBiquadFilter(), g = A.createGain(), v = 0.3 + near * 0.5;

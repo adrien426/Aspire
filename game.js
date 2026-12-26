@@ -15,7 +15,8 @@ const MUT = {
   mDemo: ['Démolitions', [['normal', 'Normales'], ['non', 'Aucune'], ['contact', 'Au contact']]],
   mSpeed: ['Vitesse du jeu', [['0.6', 'Ralentie'], ['1', 'Normale'], ['1.25', 'Rapide']]],
   mGhost: ['Ballon fantôme', [['non', 'Non'], ['oui', 'Oui']]],
-  mRumble: ['Pouvoirs', [['non', 'Non'], ['oui', 'Oui']]]
+  mRumble: ['Pouvoirs', [['non', 'Non'], ['oui', 'Oui']]],
+  mSeek: ['Vitesse du ballon chercheur', [['reel', 'Comme le vrai jeu'], ['douce', 'Douce']]]
 };
 // les variantes : des réglages d'options spéciales tout prêts
 const VARIANTS = {
@@ -35,7 +36,7 @@ const MODE_NOTES = {
   foot: 'Le jeu de base : des voitures, un ballon, deux cages.',
   pouvoirs: 'Un pouvoir tombe toutes les dix secondes : aimant, givre, miel, rafale… L3 (ou F) pour le lancer.',
   alveoles: 'Pas de cages : frappe le ballon au sol chez l’adversaire pour briser ses alvéoles, puis fais-le tomber dans le trou.',
-  chercheur: 'Après la première touche, le ballon fonce tout seul vers le but adverse, de plus en plus vite. Renvoie-le !',
+  chercheur: 'Après la première touche, le ballon fonce tout seul vers le but adverse, et plus vite à chaque reprise. Renvoie-le !',
   aiguillon: 'Le ballon se plante sur la voiture qui le touche : file au but avec lui, ou lance-le (L3 ou F). Un choc adverse te l’arrache, et au bout de sept secondes il s’échappe.',
   basket: 'Deux paniers, un terrain en bois : saute pour marquer.',
   hockey: 'Un palet qui glisse sur la glace.',
@@ -56,7 +57,7 @@ const PRESETS = {
   large: ['Vue large', { dist: 340, height: 140, angle: -6, stiff: 0.35 }]
 };
 const CAMKEYS = ['fov', 'dist', 'height', 'angle', 'stiff', 'swivel', 'trans'];
-const RULES = { goals: '0', mBoost: 'normal', mPower: '1', mGrav: '1', mSize: '1', mWeight: '1', mBounce: '0.6', mDemo: 'normal', mSpeed: '1', mGhost: 'non', mRumble: 'non' };
+const RULES = { goals: '0', mBoost: 'normal', mPower: '1', mGrav: '1', mSize: '1', mWeight: '1', mBounce: '0.6', mDemo: 'normal', mSpeed: '1', mGhost: 'non', mRumble: 'non', mSeek: 'reel' };
 // la variante que décrivent ces réglages (le nombre de buts pour gagner n'en fait pas partie), ou rien
 // là où les pouvoirs sont déjà le jeu (ou n'y ont pas leur place), on ne les propose pas
 const variantList = mode => Object.entries(VARIANTS).filter(([k]) => k !== 'pouvoirs' || mode !== 'pouvoirs' && mode !== 'aiguillon').map(([k, v]) => [k, v[0]]);
@@ -76,7 +77,7 @@ const special = () => Object.keys(RULES).some(k => SET[k] !== RULES[k]) || SET.t
 function rules(std, o = SET) {
   Object.assign(TUNE, BASE); TUNE.dz = SET.dzDodge; if (std) return;
   TUNE.g *= +o.mGrav; TUNE.ballR *= +o.mSize; TUNE.mass *= +o.mWeight; TUNE.bounce = +o.mBounce; TUNE.boostGround *= +o.mPower; TUNE.boostAir *= +o.mPower;
-  TUNE.boost = o.mBoost; TUNE.demo = o.mDemo; TUNE.speed = +o.mSpeed; TUNE.ghost = o.mGhost === 'oui'; TUNE.powers = o.mRumble === 'oui';
+  TUNE.boost = o.mBoost; TUNE.demo = o.mDemo; TUNE.speed = +o.mSpeed; TUNE.ghost = o.mGhost === 'oui'; TUNE.powers = o.mRumble === 'oui'; TUNE.seekSoft = o.mSeek === 'douce';
 }
 const PROF = store.get('prof', { elo: 300, m: 0, w: 0, but: 0, tir: 0, passe: 0, arret: 0, demo: 0, best: 0, rings: 0, slalom: 0 });
 initXp(); lockedOut(SET);
@@ -268,7 +269,7 @@ function setup(o) {
 }
 // engagements : deux en diagonale, deux en retrait, un au fond (côté -z ; l'autre équipe en symétrie centrale)
 const SPOTS = { foot: [[-64, -80], [64, -80], [-8, -120], [8, -120], [0, -144]], basket: [[-48, -56], [48, -56], [-30, -86], [30, -86], [0, -60]] };
-const TOSS = 30; // entre-deux du basket : le ballon est lancé en l'air au coup d'envoi
+const TOSS = 31; // entre-deux du basket : le ballon est lancé en l'air au coup d'envoi (1 000 unités/s dans le vrai jeu)
 function kickoff() {
   if (AR.pit) return newRound();
   ball.p.set(0, ball.hh, 0); ball.v.set(0, 0, 0); ball.w.set(0, 0, 0);
@@ -291,7 +292,8 @@ function kickoffShow() {
   ballM.visible = !AR.pit; G.spec = null; for (const c of G.cars) c.mesh.visible = true;
   for (const p of PADS) p.t = TUNE.boost === 'aucun' ? 1e9 : 0;
   modeReset(G.cars); ball.sunk = false; // pouvoirs remis à zéro, alvéoles réparées
-  G.phase = 'count'; G.wait = 3.01; G.count = 0; G.kick = true; G.toss = !!(AR.hoop || AR.tiles); G.rec.length = 0; G.touches = []; G.lastTouch = null; G.save = null; camSnap = true; big(); W.drawAds(); HC.scr = '';
+  const hunt = AR.mode === 'chercheur' && !TUNE.seekSoft; if (hunt) seekPlace(ball);
+  G.phase = 'count'; G.wait = 3.01; G.count = 0; G.kick = true; G.toss = !!(AR.hoop || AR.tiles || hunt); G.rec.length = 0; G.touches = []; G.lastTouch = null; G.save = null; camSnap = true; big(); W.drawAds(); HC.scr = '';
 }
 // anneaux de voltige, créés au premier besoin ; le prochain à franchir est le plus vif
 const gates = [];
@@ -647,7 +649,7 @@ function tick(dt) {
   if (AR.pit) return ejectTick(dt);
   // au tutoriel, le ballon peut être absent ou attendre, immobile, qu'on le touche
   if (!G.freeze && (!G.tuto || (G.tuto.ball && !G.tuto.frozen))) {
-    if (G.toss) { G.toss = false; ball.v.y = TOSS; }
+    if (G.toss) { G.toss = false; AR.mode === 'chercheur' ? seekToss(ball) : ball.v.y = TOSS; }
     MX.off = !!G.timed && !G.over && G.clock <= 0; // à zéro, le ballon chercheur redevient un ballon : il finira par toucher le sol
     modeBall(G.cars, ball, dt);
     if (ball.impact > 8) bounceFx();
@@ -895,7 +897,7 @@ const drawSetup = () => {
   const open = $('mut')?.open ? ' open' : '';
   const solo = SET.mode === 'ejection';
   $('setup').innerHTML = '<div class="mcol">' + seg('mode', 'Jeu', MODES, 0, SET.mode, 'grid') + `<p class="note" id="modeNote">${MODE_NOTES[SET.mode]}</p>` + (solo ? '' : seg('variant', 'Variante', variantList(SET.mode), 0, variantOf(SET), 'grid') + `<p class="note">${VARIANTS[variantOf(SET)]?.[1] || 'Réglages sur mesure, dans les options spéciales.'}</p>`) + '</div><div class="mcol">' + seg('size', solo ? 'Joueurs' : 'Format', solo ? { 1: '2', 2: '4', 3: '6', 4: '8' } : { 1: '1 v 1', 2: '2 v 2', 3: '3 v 3', 4: '4 v 4' }) + seg('level', 'Niveau des bots', names(LEVELS)) + seg('duo', 'Écran partagé', DUO_CHOICES) + (SET.duo === 'non' ? '' : seg('split', 'Découpage', DUO_SPLITS) + seg('car2', 'Voiture du joueur 2', names(CHASSIS), 0, SET.car2, 'grid') + '<p class="note">Joueur 1 : manette ou clavier. Joueur 2 : une manette, qui rejoint en appuyant sur un bouton. Ces parties ne comptent pas au palmarès.</p>') + (solo ? seg('rounds', 'Manches pour gagner', [['1', '1'], ['3', '3'], ['5', '5']]) : seg('time', 'Durée', [['2', '2 min'], ['3', '3 min'], ['5', '5 min'], ['10', '10 min'], ['0', 'Sans fin']])) + seg('stade', 'Stade', STADE_CHOICES, 0, SET.stade, 'grid') + `<p class="note">${STADES[SET.stade]?.note || 'Un stade différent à chaque match.'}</p>` + (STADES[SET.stade]?.sky ? '' : seg('mood', 'Ciel', SKIES)) +
-    `<details id="mut"${open}><summary>Options spéciales</summary>${Object.entries(MUT).map(([k, [label, opts]]) => seg(k, label, opts)).join('')}<button data-reset="rules">Règles standard</button></details></div>`;
+    `<details id="mut"${open}><summary>Options spéciales</summary>${Object.entries(MUT).filter(([k]) => k !== 'mSeek' || SET.mode === 'chercheur').map(([k, [label, opts]]) => seg(k, label, opts)).join('')}<button data-reset="rules">Règles standard</button></details></div>`;
 };
 drawSetup();
 function drawGarage() {
@@ -1065,7 +1067,7 @@ function buttons() {
   for (const k of [...DIRS, 'share', 'cross', 'l3']) before[k] = PAD[k];
 }
 // les noms au-dessus des voitures, à la bonne taille pour la caméra qui regarde (pas le sien, sauf au podium)
-function placeTags() { for (const c of G.cars) if (c.tag) { const t = c.tag, d = cam.position.distanceTo(c.mesh.position), s = clamp(d / 22, 0.6, 7) * (cam.aspect < 1 ? 1.35 : 1); t.visible = SET.tags && c.mesh.visible && G.phase !== 'replay' && d > 9 && (c !== me || !!G.viewing || G.phase === 'end'); t.position.copy(c.mesh.position); t.position.y += 2 + s * 0.42; if (cam.position.distanceTo(t.position) < 8) t.visible = false; t.scale.set(3 * s, 0.75 * s * t.userData.tall, 1); } }
+function placeTags() { for (const c of G.cars) if (c.tag) { const t = c.tag, d = cam.position.distanceTo(c.mesh.position), s = clamp(d / 22, 0.6, 7) * (cam.aspect < 1 ? 1.35 : 1) * (G.phase === 'end' && cam.aspect < 1 ? 0.5 : 1); t.visible = SET.tags && c.mesh.visible && G.phase !== 'replay' && d > 9 && (c !== me || !!G.viewing || G.phase === 'end'); t.position.copy(c.mesh.position); t.position.y += 2 + s * 0.42; if (cam.position.distanceTo(t.position) < 8) t.visible = false; t.scale.set(3 * s, 0.75 * s * t.userData.tall, 1); } }
 // voitures et ballon dans la cage : le filet se creuse, avec un froissement du bon côté
 const netList = [];
 function netTouches(dt) {

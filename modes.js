@@ -189,9 +189,22 @@ function walls(ball) {
 }
 
 // ---------- ballon chercheur ----------
-// Après la première touche, le ballon file vers le but adverse de l'équipe qui l'a touché, de plus en plus vite.
+// Après la première touche, le ballon file vers le but adverse de l'équipe qui l'a touché, comme dans le vrai jeu :
+// 93 m/s d'emblée, 2,7 m/s de plus à chaque reprise par l'autre camp (une fois par seconde au plus), jusqu'à 144.
+// L'option « vitesse douce » garde un ballon bien plus lent, à hauteur de capot.
+const SEEK = { start: U(2900), step: U(85), top: U(4600), y: U(320), yaw: 1.45, pitch: 0.78, blend: 0.3, tilt: 7000 * Math.PI / 32768, wall: U(300), kick: [U(1000), U(92.75), U(2220), U(650), U(65)] };
 function seek(ball, dt) {
   if (!MX.seek || MX.off || ball.sunk) return;
+  if (TUNE.seekSoft) return seekSoft(ball, dt);
+  const v = ball.v, sp = v.length(); if (sp < 1e-3) return;
+  // le cap et la pente tournent vers le milieu de la cage, d'autant plus vite que le ballon va vite
+  const x = -ball.p.x, y = SEEK.y - ball.p.y, z = MX.seek * AR.L - ball.p.z, k = sp / SEEK.top * dt;
+  let yaw = Math.atan2(v.x, v.z), turn = Math.atan2(x, z) - yaw; turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI; yaw += turn * k * SEEK.yaw;
+  let pitch = Math.asin(clamp(v.y / sp, -1, 1)); pitch = clamp(pitch + (Math.atan2(y, Math.hypot(x, z)) - pitch) * k * SEEK.pitch, -SEEK.tilt, SEEK.tilt);
+  const s = sp + (MX.speed - sp) * (1 - Math.pow(1 - SEEK.blend, dt * 120)), c = Math.cos(pitch);
+  v.set(Math.sin(yaw) * c, Math.sin(pitch), Math.cos(yaw) * c).multiplyScalar(s);
+}
+function seekSoft(ball, dt) {
   // il vole bas, à hauteur de capot : on peut toujours se mettre en travers
   const to = _ma.set(clamp(ball.p.x * 0.45, -AR.GW * 0.55, AR.GW * 0.55), 4, MX.seek * (AR.L + 8)).sub(ball.p).normalize();
   const sp = ball.v.length(), dir = sp > 1e-3 ? _mb.copy(ball.v).multiplyScalar(1 / sp) : _mb.copy(to);
@@ -201,10 +214,19 @@ function seek(ball, dt) {
   ball.v.copy(dir).multiplyScalar(lerp(sp, MX.speed, 1 - Math.exp(-2.2 * dt)));
   ball.v.y += TUNE.g * dt; // un ballon qui se dirige ne tombe pas
 }
-// manqué : contre le mur du fond visé, il repart vers l'autre camp
+// manqué : contre le mur du fond visé, il repart vers l'autre camp, relancé vers le haut et la cage d'en face
 function seekBounce(ball) {
-  if (MX.seek && ball.p.z * MX.seek > AR.L - ball.r - 1 && (Math.abs(ball.p.x) > AR.GW || ball.p.y > AR.GH)) { MX.seek = -MX.seek; MX.ev.push(['turn']); }
+  if (!MX.seek || !(Math.abs(ball.p.x) > AR.GW || ball.p.y > AR.GH) || !(ball.p.z * MX.seek > AR.L - (TUNE.seekSoft ? ball.r + 1 : SEEK.wall))) return;
+  if (!TUNE.seekSoft && !(ball.impact > 0 && Math.abs(ball.p.z) > AR.L - ball.r - 0.5)) return; // le vrai jeu attend le choc contre le mur
+  MX.seek = -MX.seek; MX.ev.push(['turn']);
+  if (TUNE.seekSoft) return;
+  const to = _ma.set(0, SEEK.y, MX.seek * AR.L).sub(ball.p).normalize().multiplyScalar(0.7); to.y += 0.3;
+  ball.v.addScaledVector(to, ball.v.length() / 3);
 }
+// engagement du vrai jeu : le ballon part d'un côté, lancé en l'air ; le côté change à chaque engagement
+const seekSide = () => (G.score[0] + G.score[1]) % 2 ? 1 : -1;
+function seekPlace(ball) { const [x, y, z] = SEEK.kick; ball.p.set(-x, Math.max(y, ball.r), seekSide() * z); }
+function seekToss(ball) { ball.v.set(0, SEEK.kick[3], seekSide() * SEEK.kick[4]); }
 
 // ---------- alvéoles ----------
 // un choc au sol abîme le camp d'en face, une fois par touche ; plus le ballon est chargé, plus la zone est large
@@ -290,9 +312,11 @@ function modeTouch(cars, c, ball, force) {
     MX.touched = true;
     if (MX.arm <= 0 && MX.carrier < 0 && !(c.stk > 0)) stick(cars, k, ball, STING_HOLD);
   } else if (AR.mode === 'chercheur') {
-    MX.seek = c.team ? -1 : 1;
-    // chaque nouvelle touche accélère ; une frappe forte donne déjà de l'élan
-    if (MX.bump <= 0) { MX.speed = Math.min(96, Math.max(MX.speed ? MX.speed + 3.5 : 34, Math.min(ball.v.length() * 0.6, 44))); MX.bump = 0.3; }
+    const to = c.team ? -1 : 1;
+    if (TUNE.seekSoft) { if (MX.bump <= 0) { MX.speed = Math.min(96, Math.max(MX.speed ? MX.speed + 3.5 : 34, Math.min(ball.v.length() * 0.6, 44))); MX.bump = 0.3; } }
+    // le vrai jeu n'accélère que lorsque l'autre camp reprend le ballon, et au plus une fois par seconde
+    else if (to !== MX.seek && (MX.bump <= 0 || !MX.seek)) { MX.speed = Math.min(SEEK.top, (MX.speed || SEEK.start) + SEEK.step); MX.bump = 1; }
+    MX.seek = to;
   } else if (AR.tiles) { MX.side = c.team; MX.charge = Math.min(400, MX.charge + force); }
 }
 // prévision de trajectoire : sol percé, gel et ballon chercheur

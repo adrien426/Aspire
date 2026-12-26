@@ -23,7 +23,8 @@ const ARENAS = {
   alveoles: { ...STADE, GW: 0, GH: 0, GD: 0, tiles: true }, // pas de cage : le but est dans le sol
   // l'éjection : ni parois ni buts, le sol n'existe que là où la plateforme tient encore (pit)
   ejection: { W: 80, L: 80, H: 48, K: 130, R: 8, RT: 8, GW: 0, GH: 0, GD: 0, hoop: null, tiles: false, pit: true },
-  basket: { W: 96, L: 124, H: 64, K: 190, R: 8, RT: 8, GW: 0, GH: 0, GD: 0, hoop: { r: 21, y: 12, z: 104.9, tube: 0.9 }, tiles: false }
+  // cotes du vrai jeu (2 966,7 × 3 581 × 1 820 unités) ; le panier : rayon 716 unités, au ras du mur du fond
+  basket: { W: 92.7, L: 111.9, H: 56.9, K: 175, R: 8, RT: 8, GW: 0, GH: 0, GD: 0, hoop: { r: 22.4, y: 11.4, z: 92, tube: 0.9 }, tiles: false }
 };
 const AR = { mode: 'foot', pit: false, ...STADE };
 const HEX = [0, 1, 2, 3, 4, 5].map(k => [Math.cos(k * Math.PI / 3), Math.sin(k * Math.PI / 3)]);
@@ -32,6 +33,7 @@ const TUNE = {
   boostGround: U(2975 / 3), boostAir: U(3175 / 3), burn: 100 / 3, airThr: U(200 / 3),
   jump: U(875 / 3), hold: U(4375 / 3), holdT: 0.2, dodge: U(500), flipT: 0.65, dodgeWindow: 1.25, dz: 0.5,
   ghost: false, powers: false, // variantes : ballon fantôme, pouvoirs dans les autres jeux
+  seekSoft: false, // ballon chercheur plus lent que dans le vrai jeu (option de match)
   ballR: U(92.75), ballMax: U(6000), drag: 0.03, bounce: 0.6,
   mass: 30, lift: 0.35, pop: 0, popV: 0, boost: 'normal', demo: 'normal', speed: 1 // options de match
 };
@@ -158,7 +160,7 @@ function scoredSide(b, depth = 1) {
   if (AR.tiles) return b.sunk && y < -b.r * depth ? Math.sign(z) || 1 : 0; // tombé dans le trou de ce côté
   if (!h) return Math.abs(z) > AR.L + b.r * depth ? Math.sign(z) : 0;
   const lz = Math.abs(Math.abs(z) - h.z), k = Math.sqrt(3);
-  return y < h.y - b.r * 0.5 && lz < h.r * k / 2 - 0.2 && k * Math.abs(x) + lz < k * h.r - 0.4 ? Math.sign(z) : 0;
+  return y < U(270) && lz < h.r * k / 2 - 0.2 && k * Math.abs(x) + lz < k * h.r - 0.4 ? Math.sign(z) : 0; // comme le vrai jeu : sous 270 unités, dans le cercle
 }
 
 // Mêmes performances pour toutes ; seule la boîte de collision change : longueur, largeur, hauteur,
@@ -451,8 +453,8 @@ function layPads() {
   const add = (x, z, big) => PADS.push({ x, z, big, t: 0 });
   if (AR.tiles || AR.pit) return; // sur les alvéoles, pas de fleurs
   if (AR.mode === 'basket') {
-    for (const s of [-1, 1]) { add(74, 80 * s, true); add(-74, 80 * s, true); add(80 * s, 0, true); }
-    for (const s of [-1, 1]) { add(0, 30 * s); add(0, 66 * s); add(30 * s, 0); for (const t of [-1, 1]) { add(26 * s, 52 * t); add(54 * s, 34 * t); add(46 * s, 84 * t); } }
+    for (const s of [-1, 1]) { add(72, 72 * s, true); add(-72, 72 * s, true); add(77 * s, 0, true); }
+    for (const s of [-1, 1]) { add(0, 27 * s); add(0, 60 * s); add(29 * s, 0); for (const t of [-1, 1]) { add(25 * s, 47 * t); add(52 * s, 31 * t); add(44 * s, 76 * t); } }
     return;
   }
   for (const s of [-1, 1]) { add(98, 124 * s, true); add(-98, 124 * s, true); add(110 * s, 0, true); }

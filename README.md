@@ -31,9 +31,9 @@ Dans **Régler le match** (ou dans le salon en ligne), la ligne **Jeu** choisit 
 - **Football** : le grand terrain et ses deux buts.
 - **Pouvoirs** : toutes les dix secondes, chaque voiture reçoit un pouvoir à lancer (**L3**, la touche **F** ou le bouton à l'écran) : aimant, givre, miel, gelée, essaim, rempart, rafale ou criquet.
 - **Alvéoles** : pas de cages. Le sol adverse est fait d'alvéoles de cire ; le ballon les fissure puis les brise, d'autant plus largement qu'il est chargé. Le point est marqué quand il tombe dans un trou.
-- **Chercheur** : après la première touche, le ballon fonce tout seul vers le but adverse, de plus en plus vite. Le toucher le renvoie de l'autre côté.
+- **Chercheur** : après la première touche, le ballon fonce tout seul vers le but adverse, et plus vite à chaque reprise : 93 m/s d'emblée, jusqu'à 144. Le toucher le renvoie de l'autre côté. L'engagement se fait d'un côté du terrain, ballon lancé en l'air. L'option de match **Vitesse du ballon chercheur : Douce** garde un ballon nettement plus lent.
 - **Aiguillon** : après la première touche, le ballon se plante sur la voiture qui le touche. Le porteur file au but avec lui ou le lance (**L3** / **F**) ; un choc adverse le lui arrache, et au bout de sept secondes il s'échappe.
-- **Basket** : un parquet plus petit et deux paniers hexagonaux en alvéole. Coup d'envoi par un entre-deux (le ballon est lancé en l'air). **Tir en saut** : percuter le ballon pendant que la voiture monte le soulève franchement.
+- **Basket** : un parquet plus petit (185 × 224 m, les cotes du jeu de référence) et deux paniers hexagonaux en alvéole, au ras des murs du fond. Coup d'envoi par un entre-deux (le ballon est lancé en l'air). **Tir en saut** : percuter le ballon pendant que la voiture monte le soulève franchement.
 - **Hockey** : une patinoire à la taille du football et un palet plat, lourd, qui glisse et rebondit sur les bandes.
 - **Éjection** : sans ballon, chacun pour soi, à 2, 4, 6 ou 8 sur une plateforme d'alvéoles au-dessus d'un lac de miel. Les alvéoles cèdent sous les roues et le bord s'effrite ; on charge (**L3** / **F**) pour pousser les autres dans le vide. Le dernier en jeu gagne la manche ; 1, 3 ou 5 manches pour gagner.
 
@@ -178,6 +178,7 @@ Au doigt, les commandes sont placées comme sur une vraie manette : L2 et R2 aux
 - Share maintenu affiche le tableau des scores (nouveau ballon en entraînement libre).
 - Le stick droit regarde autour ; tenu sans bouger, il regarde derrière (R3).
 - Des boutons de tonneau en plus, près du pouce, s'activent dans Réglages.
+- Le moteur et les chocs ont des harmoniques qu'un petit haut-parleur de téléphone rend aussi.
 - Les vibrations suivent les frappes, les buts et les démolitions (téléphone Android et manette branchée).
 
 ## Sur téléphone
