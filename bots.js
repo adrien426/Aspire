@@ -91,6 +91,8 @@ function botDrive(car, cars, ball, L, dt, kickoff) {
   b.wait = L.lag;
   i.jump = i.boost = i.slide = false; i.roll = 0; i.sy = 0; i.sx = 0; i.thr = 1;
   const step = b.step = Math.max(dt, L.lag); // temps écoulé depuis la décision précédente
+  // engagement resté sans touche : un coéquipier humain qui n’y va pas ne doit pas bloquer la partie, au bout de 5 s le bot y va
+  b.ko = kickoff ? (b.ko || 0) + step : 0;
   b.t -= step;
   if (b.t <= 0) { b.t = 0.6 + Math.random() * 0.6; b.ex = (Math.random() - 0.5) * 2 * L.err; b.go = Math.random() < L.boost; b.hop = Math.random() < L.jump; b.tt = 0.26 + Math.random() * 0.14; if (Math.random() < L.doze) b.nap = 0.5 + Math.random(); }
   if (b.air > 0) { b.air -= dt; return flyTo(car, b, dt); }
@@ -106,6 +108,7 @@ function botDrive(car, cars, ball, L, dt, kickoff) {
   const mine = time(car); let role = 0, foe = 9;
   for (const c of cars) if (c.team !== car.team) foe = Math.min(foe, eta(c, near, ball, 1, c.boost > 15, B) + (c.dead > 0 ? 9 : 0)); else if (c !== car) { const t = time(c); if (t < mine || (t === mine && cars.indexOf(c) < cars.indexOf(car))) role++; }
 
+  if (b.ko > 5) role = 0;
   if (role > 0 && !danger) {
     if (car.boost < 45) { const pad = nearPad(car, side, ball); if (pad) return go(car, _bg.set(pad.x, 0, pad.z), L, b, false); }
     if (role === 1) _bg.set(clamp(ball.p.x * 0.5, -70, 70), 0, clamp(ball.p.z + side * (60 + 25 * B), -AR.L + 20, AR.L - 20));
@@ -174,7 +177,7 @@ function botDrive(car, cars, ball, L, dt, kickoff) {
 function seekDrive(car, cars, ball, L, b) {
   const hz = homeZ(car), side = Math.sign(hz), mates = cars.filter(c => c.team === car.team && c.dead <= 0), place = mates.indexOf(car);
   // à l'engagement, seul le plus proche va au ballon
-  if (!MX.seek) return car !== mates.reduce((a, c) => c.p.distanceToSquared(ball.p) < a.p.distanceToSquared(ball.p) ? c : a) && guardGoal(car, ball, L, b, mates.length, place);
+  if (!MX.seek) return !(b.ko > 5) && car !== mates.reduce((a, c) => c.p.distanceToSquared(ball.p) < a.p.distanceToSquared(ball.p) ? c : a) && guardGoal(car, ball, L, b, mates.length, place);
   if (MX.seek !== side) return guardGoal(car, ball, L, b, mates.length, place);
   for (let n = 1; n < PRED.n; n += 2) {
     const q = PRED.pts[n], t = n * PRED.dt;
